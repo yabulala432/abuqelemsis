@@ -12,7 +12,7 @@ export interface AuthPayload {
 }
 
 export interface CustomRequest extends Request {
-  user?: AuthPayload;
+  user?: AuthPayload; //| Express.User;
   token?: string;
 }
 
@@ -21,7 +21,7 @@ export const authenticateHeader = (
   res: Response,
   next: NextFunction,
 ) => {
-  const authHeader = req.headers.Authorization;
+  const authHeader = req.headers.Authorization as string;
   const token = authHeader && authHeader.split(" ")[1];
 
   if (!token)
