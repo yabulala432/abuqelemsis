@@ -1,0 +1,5 @@
+export const UserStatus = {
+  PENDING: "PENDING",
+  ACTIVATED: "ACTIVATED",
+  TERMINATED: "TERMINATED",
+};

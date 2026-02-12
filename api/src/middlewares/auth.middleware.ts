@@ -1,0 +1,98 @@
+import { Request, Response, NextFunction } from "express";
+import jwt from "jsonwebtoken";
+
+import { User } from "../modules/user/user.model";
+import config from "../config/api.config";
+
+export interface AuthPayload {
+  id: string;
+  email: string;
+  role: "SUPER_ADMIN" | "ADMIN";
+  is_active: boolean;
+}
+
+export interface CustomRequest extends Request {
+  user?: AuthPayload;
+  token?: string;
+}
+
+export const authenticateHeader = (
+  req: CustomRequest,
+  res: Response,
+  next: NextFunction,
+) => {
+  const authHeader = req.headers.Authorization;
+  const token = authHeader && authHeader.split(" ")[1];
+
+  if (!token)
+    return res.status(401).json({ message: "Unauthorized: Token missing" });
+
+  jwt.verify(token, config.JWT_SECRET, (err, user) => {
+    if (err)
+      return res.status(403).json({ message: "Forbidden: Invalid token" });
+
+    req.user = user as AuthPayload;
+
+    next();
+  });
+};
+
+export const superUserOnly = async (
+  req: CustomRequest,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ message: "User not authenticated" });
+    }
+
+    const user_id = req.user.id;
+    const user = await User.findByPk(user_id);
+
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    if (user.role !== "SUPER_ADMIN") {
+      return res
+        .status(403)
+        .json({ message: "Access denied. Super admin only." });
+    }
+
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const authorize =
+  (_action: string, _resource: string) =>
+  async (req: CustomRequest, res: Response, next: NextFunction) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "User not authenticated" });
+      }
+
+      const user_id = req.user.id;
+      const user = await User.findByPk(user_id);
+
+      if (!user) return res.status(404).json({ message: "User not found" });
+
+      if (!user.is_active) {
+        return res.status(403).json({ message: "Account is inactive" });
+      }
+
+      // With only ADMIN and SUPER_ADMIN, allow both for now.
+      return next();
+    } catch (error) {
+      next(error);
+    }
+  };
+
+export const getUserHeader = authenticateHeader;
+
+export default {
+  authenticateHeader,
+  authorize,
+  getUserHeader,
+  superUserOnly,
+};

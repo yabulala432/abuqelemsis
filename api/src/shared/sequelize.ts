@@ -1,0 +1,14 @@
+import { Sequelize } from "sequelize";
+import config from "../config/db.config";
+import { DBLogger } from "../utils/loggers/winston";
+
+const sequelize = new Sequelize(config.DB, config.USER, config.PASSWORD, {
+	host: config.HOST,
+	dialect: "postgres",
+	...config.pool,
+
+	dialectOptions: { decimalNumbers: true },
+	logging: DBLogger,
+});
+
+export default sequelize;
