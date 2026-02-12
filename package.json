@@ -1,0 +1,18 @@
+{
+	"name": "condigital-wing",
+	"version": "1.0.0",
+	"description": "",
+	"main": "index.js",
+	"scripts": {
+		"test": "echo \"Error: no test specified\" && exit 1",
+		"dev": "concurrently -k -n \"API,APP\" -c \"blue,green\" \"pnpm --filter api dev\" \"pnpm --filter app dev\"",
+		"build": "pnpm --filter app build"
+	},
+	"keywords": [],
+	"author": "",
+	"license": "ISC",
+	"packageManager": "pnpm@10.13.1",
+	"devDependencies": {
+		"concurrently": "^9.2.0"
+	}
+}

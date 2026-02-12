@@ -1,6 +1,4 @@
-import { supabase } from '../lib/supabase';
-
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
 export interface LoginResponse {
   user: {
@@ -15,7 +13,7 @@ export interface LoginResponse {
 
 export const authService = {
   async login(email: string, password: string): Promise<LoginResponse> {
-    const response = await fetch(`${SUPABASE_URL}/functions/v1/auth-login`, {
+    const response = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -25,7 +23,7 @@ export const authService = {
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.error || 'Login failed');
+      throw new Error(error.error || error.message || 'Login failed');
     }
 
     return response.json();
@@ -45,7 +43,11 @@ export const authService = {
 
   decodeToken(token: string) {
     try {
-      return JSON.parse(atob(token));
+      const payload = token.split('.')[1];
+      if (!payload) return null;
+      const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+      return JSON.parse(atob(padded));
     } catch {
       return null;
     }
@@ -54,7 +56,7 @@ export const authService = {
   isTokenValid(token: string): boolean {
     const decoded = this.decodeToken(token);
     if (!decoded || !decoded.exp) return false;
-    return decoded.exp > Date.now();
+    return decoded.exp * 1000 > Date.now();
   },
 
   getCurrentUser() {
