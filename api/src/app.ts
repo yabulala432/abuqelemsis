@@ -22,10 +22,9 @@ const app: Application = express();
 const allowedOrigins: string[] = [
   "http://localhost:3000",
   "http://localhost:5173",
+  "http://127.0.0.1:5173/",
   "http://localhost:5174",
   "http://localhost:5176",
-  "http://wing.condigital.cloud",
-  "https://wing.condigital.cloud",
   "http://10.98.35.175",
 ];
 
@@ -34,6 +33,9 @@ const allowedOrigins: string[] = [
  */
 const corsOptions: cors.CorsOptions = {
   origin: (origin, callback) => {
+    if (NODE_ENV !== "production") {
+      return callback(null, true);
+    }
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
@@ -74,7 +76,7 @@ app.use(
       httpOnly: true,
       maxAge: 24 * 60 * 60 * 1000, // 1 day
     },
-  })
+  }),
 );
 app.use(cookieParser());
 app.use(passport.initialize());

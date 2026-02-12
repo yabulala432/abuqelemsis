@@ -1,6 +1,6 @@
 export default {
   VERSION: process.env.VERSION || "v1",
-  PORT: parseInt(process.env.PORT || "5432", 10),
+  PORT: parseInt(process.env.PORT || "3000", 10),
   NODE_ENV: process.env.NODE_ENV || "development",
   JWT_SECRET: process.env.JWT_SECRET || "s-*ret*te",
   REFRESH_SECRET: process.env.REFRESH_SECRET || "-*ret*teQ",
