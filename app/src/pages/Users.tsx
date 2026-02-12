@@ -13,6 +13,7 @@ import {
 } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
+import type { TablePaginationConfig } from 'antd/es/table/interface';
 import { apiService } from '../services/api.service';
 import type { User } from '../types/entities';
 import dayjs from 'dayjs';
@@ -21,17 +22,21 @@ export const Users = () => {
   const [users, setUsers] = useState<Omit<User, 'password'>[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [total, setTotal] = useState(0);
   const [form] = Form.useForm();
 
   useEffect(() => {
     loadUsers();
-  }, []);
+  }, [page, pageSize]);
 
   const loadUsers = async () => {
     setLoading(true);
     try {
-      const data = await apiService.getUsers();
-      setUsers(data);
+      const result = await apiService.getUsersPaged(page, pageSize);
+      setUsers(result.data);
+      setTotal(result.pagination.total);
     } catch (error) {
       message.error('Failed to load users');
     } finally {
@@ -69,6 +74,13 @@ export const Users = () => {
     } catch (error) {
       message.error('Failed to update user status');
     }
+  };
+
+  const handleTableChange = (pagination: TablePaginationConfig) => {
+    const current = pagination.current || 1;
+    const size = pagination.pageSize || 10;
+    setPage(current);
+    setPageSize(size);
   };
 
   const columns: ColumnsType<Omit<User, 'password'>> = [
@@ -140,7 +152,13 @@ export const Users = () => {
         dataSource={users}
         rowKey="id"
         loading={loading}
-        pagination={{ pageSize: 10 }}
+        pagination={{
+          current: page,
+          pageSize,
+          total,
+          showSizeChanger: true,
+        }}
+        onChange={handleTableChange}
       />
 
       <Modal

@@ -1,3 +1,4 @@
+import { Op } from "sequelize";
 import { BaseService } from "../../shared/base.service";
 import { Book } from "./book.model";
 
@@ -18,9 +19,15 @@ export class BookService extends BaseService<Book> {
   }
 
   async findAll(filters: any = {}) {
-    const where = {
-      ...filters,
-    };
+    const { search, ...rest } = filters;
+    const where: any = { ...rest };
+    if (search) {
+      where[Op.or] = [
+        { title: { [Op.iLike]: `%${search}%` } },
+        { author: { [Op.iLike]: `%${search}%` } },
+        { accession_number: { [Op.iLike]: `%${search}%` } },
+      ];
+    }
 
     return Book.findAll({
       where,
@@ -31,9 +38,15 @@ export class BookService extends BaseService<Book> {
 
   async findAllPaginated(page: number, limit: number, filters: any = {}) {
     const offset = (page - 1) * limit;
-    const where = {
-      ...filters,
-    };
+    const { search, ...rest } = filters;
+    const where: any = { ...rest };
+    if (search) {
+      where[Op.or] = [
+        { title: { [Op.iLike]: `%${search}%` } },
+        { author: { [Op.iLike]: `%${search}%` } },
+        { accession_number: { [Op.iLike]: `%${search}%` } },
+      ];
+    }
 
     return Book.findAndCountAll({
       where,

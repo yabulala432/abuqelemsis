@@ -11,6 +11,7 @@ import {
 } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
+import type { TablePaginationConfig } from 'antd/es/table/interface';
 import { apiService } from '../services/api.service';
 import type { Subject } from '../types/entities';
 import type { Database } from '../types/database';
@@ -20,17 +21,21 @@ export const Subjects = () => {
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [total, setTotal] = useState(0);
   const [form] = Form.useForm();
 
   useEffect(() => {
     loadSubjects();
-  }, []);
+  }, [page, pageSize]);
 
   const loadSubjects = async () => {
     setLoading(true);
     try {
-      const data = await apiService.getSubjects();
-      setSubjects(data);
+      const result = await apiService.getSubjectsPaged(page, pageSize);
+      setSubjects(result.data);
+      setTotal(result.pagination.total);
     } catch (error) {
       message.error('Failed to load subjects');
     } finally {
@@ -81,6 +86,13 @@ export const Subjects = () => {
     } catch (error) {
       message.error('Failed to save subject');
     }
+  };
+
+  const handleTableChange = (pagination: TablePaginationConfig) => {
+    const current = pagination.current || 1;
+    const size = pagination.pageSize || 10;
+    setPage(current);
+    setPageSize(size);
   };
 
   const columns: ColumnsType<Subject> = [
@@ -142,7 +154,13 @@ export const Subjects = () => {
         dataSource={subjects}
         rowKey="id"
         loading={loading}
-        pagination={{ pageSize: 10 }}
+        pagination={{
+          current: page,
+          pageSize,
+          total,
+          showSizeChanger: true,
+        }}
+        onChange={handleTableChange}
       />
 
       <Modal

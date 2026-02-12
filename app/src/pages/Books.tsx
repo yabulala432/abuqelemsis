@@ -13,6 +13,7 @@ import {
 } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
+import type { TablePaginationConfig } from 'antd/es/table/interface';
 import { apiService } from '../services/api.service';
 import type { BookWithRelations, Category, Subject } from '../types/entities';
 import type { Database } from '../types/database';
@@ -25,23 +26,42 @@ export const Books = () => {
   const [modalVisible, setModalVisible] = useState(false);
   const [editingBook, setEditingBook] = useState<BookWithRelations | null>(null);
   const [searchText, setSearchText] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<string | undefined>(undefined);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [total, setTotal] = useState(0);
   const [form] = Form.useForm();
 
   useEffect(() => {
-    loadData();
+    loadLookups();
   }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [page, pageSize, searchText, categoryFilter]);
+
+  const loadLookups = async () => {
+    try {
+      const [categoriesData, subjectsData] = await Promise.all([
+        apiService.getCategories(),
+        apiService.getSubjects(),
+      ]);
+      setCategories(categoriesData);
+      setSubjects(subjectsData);
+    } catch (error) {
+      message.error('Failed to load categories/subjects');
+    }
+  };
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const [booksData, categoriesData, subjectsData] = await Promise.all([
-        apiService.getBooks(),
-        apiService.getCategories(),
-        apiService.getSubjects(),
-      ]);
-      setBooks(booksData);
-      setCategories(categoriesData);
-      setSubjects(subjectsData);
+      const result = await apiService.getBooksPaged(page, pageSize, {
+        search: searchText || undefined,
+        category_id: categoryFilter || undefined,
+      });
+      setBooks(result.data);
+      setTotal(result.pagination.total);
     } catch (error) {
       message.error('Failed to load data');
     } finally {
@@ -89,6 +109,7 @@ export const Books = () => {
         shelf_location: values.shelf_location || null,
         category_id: values.category_id || null,
         subject_id: values.subject_id || null,
+        book_count: values.book_count ?? 1,
       };
 
       if (editingBook) {
@@ -105,17 +126,19 @@ export const Books = () => {
     }
   };
 
+  const handleTableChange = (pagination: TablePaginationConfig) => {
+    const current = pagination.current || 1;
+    const size = pagination.pageSize || 10;
+    setPage(current);
+    setPageSize(size);
+  };
+
   const columns: ColumnsType<BookWithRelations> = [
     {
       title: 'Title',
       dataIndex: 'title',
       key: 'title',
       sorter: (a, b) => a.title.localeCompare(b.title),
-      filteredValue: searchText ? [searchText] : null,
-      onFilter: (value, record) =>
-        record.title.toLowerCase().includes(value.toString().toLowerCase()) ||
-        (record.author?.toLowerCase().includes(value.toString().toLowerCase()) || false) ||
-        record.accession_number.toLowerCase().includes(value.toString().toLowerCase()),
     },
     {
       title: 'Author',
@@ -142,6 +165,11 @@ export const Books = () => {
       title: 'Accession Number',
       dataIndex: 'accession_number',
       key: 'accession_number',
+    },
+    {
+      title: 'Book Count',
+      dataIndex: 'book_count',
+      key: 'book_count',
     },
     {
       title: 'Actions',
@@ -179,13 +207,32 @@ export const Books = () => {
         </Button>
       </div>
 
-      <div className="mb-4">
+      <div className="mb-4 flex items-center gap-4 flex-wrap">
         <Input
           placeholder="Search by title, author, or accession number"
           prefix={<SearchOutlined />}
-          onChange={(e) => setSearchText(e.target.value)}
+          onChange={(e) => {
+            setSearchText(e.target.value);
+            setPage(1);
+          }}
           style={{ width: 300 }}
         />
+        <Select
+          allowClear
+          placeholder="Filter by category"
+          value={categoryFilter}
+          onChange={(value) => {
+            setCategoryFilter(value);
+            setPage(1);
+          }}
+          style={{ width: 260 }}
+        >
+          {categories.map((cat) => (
+            <Select.Option key={cat.id} value={cat.id}>
+              {cat.name}
+            </Select.Option>
+          ))}
+        </Select>
       </div>
 
       <Table
@@ -193,7 +240,13 @@ export const Books = () => {
         dataSource={books}
         rowKey="id"
         loading={loading}
-        pagination={{ pageSize: 10 }}
+        pagination={{
+          current: page,
+          pageSize,
+          total,
+          showSizeChanger: true,
+        }}
+        onChange={handleTableChange}
       />
 
       <Modal
@@ -235,6 +288,9 @@ export const Books = () => {
           </Form.Item>
           <Form.Item name="shelf_location" label="Shelf Location">
             <Input />
+          </Form.Item>
+          <Form.Item name="book_count" label="Book Count">
+            <InputNumber style={{ width: '100%' }} min={0} />
           </Form.Item>
           <Form.Item name="category_id" label="Category">
             <Select allowClear placeholder="Select category">

@@ -98,6 +98,7 @@ export interface Database {
           isbn: string | null;
           accession_number: string;
           shelf_location: string | null;
+          book_count: number;
           category_id: string | null;
           subject_id: string | null;
           created_at: string;
@@ -112,6 +113,7 @@ export interface Database {
           isbn?: string | null;
           accession_number: string;
           shelf_location?: string | null;
+          book_count?: number;
           category_id?: string | null;
           subject_id?: string | null;
           created_at?: string;
@@ -126,6 +128,7 @@ export interface Database {
           isbn?: string | null;
           accession_number?: string;
           shelf_location?: string | null;
+          book_count?: number;
           category_id?: string | null;
           subject_id?: string | null;
           created_at?: string;

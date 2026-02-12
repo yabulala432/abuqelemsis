@@ -12,7 +12,7 @@ export interface AuthPayload {
 }
 
 export interface CustomRequest extends Request {
-  user?: AuthPayload; //| Express.User;
+  user?: AuthPayload | Express.User;
   token?: string;
 }
 
@@ -21,8 +21,16 @@ export const authenticateHeader = (
   res: Response,
   next: NextFunction,
 ) => {
-  const authHeader = req.headers.Authorization as string;
-  const token = authHeader && authHeader.split(" ")[1];
+  const rawAuthHeader =
+    req.headers.authorization || (req.headers as any).Authorization;
+  const authHeader = Array.isArray(rawAuthHeader)
+    ? rawAuthHeader[0]
+    : rawAuthHeader;
+  const token = authHeader
+    ? authHeader.startsWith("Bearer ")
+      ? authHeader.slice(7)
+      : authHeader
+    : null;
 
   if (!token)
     return res.status(401).json({ message: "Unauthorized: Token missing" });

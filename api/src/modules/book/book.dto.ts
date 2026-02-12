@@ -9,6 +9,7 @@ export const CreateBookSchema = z.object({
   isbn: z.string().max(100).optional().nullable(),
   accession_number: z.string().min(1, "Accession number is required").max(100).trim(),
   shelf_location: z.string().max(100).optional().nullable(),
+  book_count: z.number().int().min(0).optional(),
   category_id: z.string().uuid().optional().nullable(),
   subject_id: z.string().uuid().optional().nullable(),
 });

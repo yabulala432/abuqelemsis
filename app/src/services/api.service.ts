@@ -4,6 +4,18 @@ import { authService } from './auth.service';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
+type Pagination = {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+};
+
+type PaginatedResponse<T> = {
+  data: T[];
+  pagination: Pagination;
+};
+
 const request = async <T>(path: string, options: RequestInit = {}): Promise<T> => {
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
@@ -40,9 +52,30 @@ const request = async <T>(path: string, options: RequestInit = {}): Promise<T> =
   return response.json() as Promise<T>;
 };
 
+const buildQuery = (params: Record<string, string | number | undefined | null>) => {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value === undefined || value === null || value === '') return;
+    query.set(key, String(value));
+  });
+  const qs = query.toString();
+  return qs ? `?${qs}` : '';
+};
+
 export const apiService = {
   async getDashboardStats(): Promise<DashboardStats> {
     return request<DashboardStats>('/dashboard/stats', {
+      method: 'GET',
+    });
+  },
+
+  async getBooksPaged(
+    page = 1,
+    limit = 10,
+    params: { search?: string; category_id?: string } = {},
+  ): Promise<PaginatedResponse<BookWithRelations>> {
+    const query = buildQuery({ page, limit, search: params.search, category_id: params.category_id });
+    return request<PaginatedResponse<BookWithRelations>>(`/books/paged${query}`, {
       method: 'GET',
     });
   },
@@ -73,6 +106,13 @@ export const apiService = {
     });
   },
 
+  async getCategoriesPaged(page = 1, limit = 10): Promise<PaginatedResponse<Category>> {
+    const query = buildQuery({ page, limit });
+    return request<PaginatedResponse<Category>>(`/categories/paged${query}`, {
+      method: 'GET',
+    });
+  },
+
   async getCategories(): Promise<Category[]> {
     return request<Category[]>('/categories', {
       method: 'GET',
@@ -99,6 +139,13 @@ export const apiService = {
     });
   },
 
+  async getSubjectsPaged(page = 1, limit = 10): Promise<PaginatedResponse<Subject>> {
+    const query = buildQuery({ page, limit });
+    return request<PaginatedResponse<Subject>>(`/subjects/paged${query}`, {
+      method: 'GET',
+    });
+  },
+
   async getSubjects(): Promise<Subject[]> {
     return request<Subject[]>('/subjects', {
       method: 'GET',
@@ -122,6 +169,13 @@ export const apiService = {
   async deleteSubject(id: string): Promise<void> {
     await request<void>(`/subjects/${id}`, {
       method: 'DELETE',
+    });
+  },
+
+  async getUsersPaged(page = 1, limit = 10): Promise<PaginatedResponse<Omit<User, 'password'>>> {
+    const query = buildQuery({ page, limit });
+    return request<PaginatedResponse<Omit<User, 'password'>>>(`/users/paged${query}`, {
+      method: 'GET',
     });
   },
 

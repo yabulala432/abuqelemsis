@@ -16,4 +16,18 @@ export class CategoryService extends BaseService<Category> {
       order: [["name", "ASC"]],
     });
   }
+
+  async findAllPaginated(page: number, limit: number, filters: any = {}) {
+    const offset = (page - 1) * limit;
+    const where = {
+      ...filters,
+    };
+
+    return Category.findAndCountAll({
+      where,
+      offset,
+      limit,
+      order: [["name", "ASC"]],
+    });
+  }
 }

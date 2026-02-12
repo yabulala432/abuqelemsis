@@ -10,6 +10,7 @@ interface BookAttributes {
   isbn?: string | null;
   accession_number: string;
   shelf_location?: string | null;
+  book_count: number;
   category_id?: string | null;
   subject_id?: string | null;
 }
@@ -26,6 +27,7 @@ interface BookCreationAttributes
     | "shelf_location"
     | "category_id"
     | "subject_id"
+    | "book_count"
   > {}
 
 export class Book
@@ -41,6 +43,7 @@ export class Book
   public isbn?: string | null;
   public accession_number!: string;
   public shelf_location?: string | null;
+  public book_count!: number;
   public category_id?: string | null;
   public subject_id?: string | null;
 
@@ -102,6 +105,11 @@ export default (sequelize: Sequelize): typeof Book => {
       shelf_location: {
         type: DataTypes.STRING(100),
         allowNull: true,
+      },
+      book_count: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 1,
       },
       category_id: {
         type: DataTypes.UUID,

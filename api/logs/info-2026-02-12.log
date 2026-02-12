@@ -151,3 +151,158 @@
 {"level":"info","message":"✅ Database models synchronized successfully.","timestamp":"2026-02-12 22:57:44"}
 {"level":"info","message":"🚀 Server running on http://localhost:3000","timestamp":"2026-02-12 22:57:44"}
 {"details":{"isOperational":true,"statusCode":401},"level":"warn","message":"Operational Error (401): Invalid credentials","timestamp":"2026-02-12T19:58:00.838Z"}
+{"level":"info","message":"Attempting to authenticate database connection...","timestamp":"2026-02-12 23:07:03"}
+{"level":"info","message":"✅ Database connection authenticated successfully.","timestamp":"2026-02-12 23:07:03"}
+{"level":"info","message":"Attempting to synchronize models with database (creating/updating tables)...","timestamp":"2026-02-12 23:07:03"}
+{"level":"info","message":"✅ Database models synchronized successfully (tables created/updated).","timestamp":"2026-02-12 23:07:03"}
+{"level":"info","message":"✅ Database connected successfully.development","timestamp":"2026-02-12 23:07:03"}
+{"level":"info","message":"✅ Loaded model: Book from /home/yeab/projects/abuqelemsis/api/src/modules/book/book.model.ts","timestamp":"2026-02-12 23:07:03"}
+{"level":"info","message":"✅ Loaded model: BookCopy from /home/yeab/projects/abuqelemsis/api/src/modules/book-copy/book-copy.model.ts","timestamp":"2026-02-12 23:07:03"}
+{"level":"info","message":"✅ Loaded model: Category from /home/yeab/projects/abuqelemsis/api/src/modules/category/category.model.ts","timestamp":"2026-02-12 23:07:03"}
+{"level":"info","message":"✅ Loaded model: Subject from /home/yeab/projects/abuqelemsis/api/src/modules/subject/subject.model.ts","timestamp":"2026-02-12 23:07:03"}
+{"level":"info","message":"✅ Loaded model: User from /home/yeab/projects/abuqelemsis/api/src/modules/user/user.model.ts","timestamp":"2026-02-12 23:07:03"}
+{"0":"Book","1":"BookCopy","2":"Category","3":"Subject","4":"User","level":"info","message":"All loaded models:","timestamp":"2026-02-12 23:07:03"}
+{"level":"info","message":"✅ Model associations set up successfully.","timestamp":"2026-02-12 23:07:03"}
+{"level":"info","message":"✅ Database models synchronized successfully.","timestamp":"2026-02-12 23:07:03"}
+{"level":"info","message":"🚀 Server running on http://localhost:3000","timestamp":"2026-02-12 23:07:03"}
+{"level":"info","message":"Attempting to authenticate database connection...","timestamp":"2026-02-12 23:20:23"}
+{"level":"info","message":"✅ Database connection authenticated successfully.","timestamp":"2026-02-12 23:20:23"}
+{"level":"info","message":"Attempting to synchronize models with database (creating/updating tables)...","timestamp":"2026-02-12 23:20:23"}
+{"level":"info","message":"✅ Database models synchronized successfully (tables created/updated).","timestamp":"2026-02-12 23:20:23"}
+{"level":"info","message":"✅ Database connected successfully.development","timestamp":"2026-02-12 23:20:23"}
+{"level":"info","message":"✅ Loaded model: Book from /home/yeab/projects/abuqelemsis/api/src/modules/book/book.model.ts","timestamp":"2026-02-12 23:20:23"}
+{"level":"info","message":"✅ Loaded model: BookCopy from /home/yeab/projects/abuqelemsis/api/src/modules/book-copy/book-copy.model.ts","timestamp":"2026-02-12 23:20:23"}
+{"level":"info","message":"✅ Loaded model: Category from /home/yeab/projects/abuqelemsis/api/src/modules/category/category.model.ts","timestamp":"2026-02-12 23:20:23"}
+{"level":"info","message":"✅ Loaded model: Subject from /home/yeab/projects/abuqelemsis/api/src/modules/subject/subject.model.ts","timestamp":"2026-02-12 23:20:23"}
+{"level":"info","message":"✅ Loaded model: User from /home/yeab/projects/abuqelemsis/api/src/modules/user/user.model.ts","timestamp":"2026-02-12 23:20:23"}
+{"0":"Book","1":"BookCopy","2":"Category","3":"Subject","4":"User","level":"info","message":"All loaded models:","timestamp":"2026-02-12 23:20:23"}
+{"level":"info","message":"✅ Model associations set up successfully.","timestamp":"2026-02-12 23:20:23"}
+{"level":"info","message":"✅ Database models synchronized successfully.","timestamp":"2026-02-12 23:20:23"}
+{"level":"info","message":"🚀 Server running on http://localhost:3000","timestamp":"2026-02-12 23:20:23"}
+{"level":"info","message":"Attempting to authenticate database connection...","timestamp":"2026-02-12 23:20:47"}
+{"level":"info","message":"✅ Database connection authenticated successfully.","timestamp":"2026-02-12 23:20:47"}
+{"level":"info","message":"Attempting to synchronize models with database (creating/updating tables)...","timestamp":"2026-02-12 23:20:47"}
+{"level":"info","message":"✅ Database models synchronized successfully (tables created/updated).","timestamp":"2026-02-12 23:20:47"}
+{"level":"info","message":"✅ Database connected successfully.development","timestamp":"2026-02-12 23:20:47"}
+{"level":"info","message":"✅ Loaded model: Book from /home/yeab/projects/abuqelemsis/api/src/modules/book/book.model.ts","timestamp":"2026-02-12 23:20:47"}
+{"level":"info","message":"✅ Loaded model: BookCopy from /home/yeab/projects/abuqelemsis/api/src/modules/book-copy/book-copy.model.ts","timestamp":"2026-02-12 23:20:47"}
+{"level":"info","message":"✅ Loaded model: Category from /home/yeab/projects/abuqelemsis/api/src/modules/category/category.model.ts","timestamp":"2026-02-12 23:20:47"}
+{"level":"info","message":"✅ Loaded model: Subject from /home/yeab/projects/abuqelemsis/api/src/modules/subject/subject.model.ts","timestamp":"2026-02-12 23:20:47"}
+{"level":"info","message":"✅ Loaded model: User from /home/yeab/projects/abuqelemsis/api/src/modules/user/user.model.ts","timestamp":"2026-02-12 23:20:47"}
+{"0":"Book","1":"BookCopy","2":"Category","3":"Subject","4":"User","level":"info","message":"All loaded models:","timestamp":"2026-02-12 23:20:47"}
+{"level":"info","message":"✅ Model associations set up successfully.","timestamp":"2026-02-12 23:20:47"}
+{"level":"info","message":"✅ Database models synchronized successfully.","timestamp":"2026-02-12 23:20:47"}
+{"level":"info","message":"🚀 Server running on http://localhost:3000","timestamp":"2026-02-12 23:20:47"}
+{"level":"info","message":"Attempting to authenticate database connection...","timestamp":"2026-02-12 23:23:24"}
+{"level":"info","message":"✅ Database connection authenticated successfully.","timestamp":"2026-02-12 23:23:24"}
+{"level":"info","message":"Attempting to synchronize models with database (creating/updating tables)...","timestamp":"2026-02-12 23:23:24"}
+{"level":"info","message":"✅ Database models synchronized successfully (tables created/updated).","timestamp":"2026-02-12 23:23:24"}
+{"level":"info","message":"✅ Database connected successfully.development","timestamp":"2026-02-12 23:23:24"}
+{"level":"info","message":"✅ Loaded model: Book from /home/yeab/projects/abuqelemsis/api/src/modules/book/book.model.ts","timestamp":"2026-02-12 23:23:24"}
+{"level":"info","message":"✅ Loaded model: BookCopy from /home/yeab/projects/abuqelemsis/api/src/modules/book-copy/book-copy.model.ts","timestamp":"2026-02-12 23:23:24"}
+{"level":"info","message":"✅ Loaded model: Category from /home/yeab/projects/abuqelemsis/api/src/modules/category/category.model.ts","timestamp":"2026-02-12 23:23:24"}
+{"level":"info","message":"✅ Loaded model: Subject from /home/yeab/projects/abuqelemsis/api/src/modules/subject/subject.model.ts","timestamp":"2026-02-12 23:23:24"}
+{"level":"info","message":"✅ Loaded model: User from /home/yeab/projects/abuqelemsis/api/src/modules/user/user.model.ts","timestamp":"2026-02-12 23:23:24"}
+{"0":"Book","1":"BookCopy","2":"Category","3":"Subject","4":"User","level":"info","message":"All loaded models:","timestamp":"2026-02-12 23:23:24"}
+{"level":"info","message":"✅ Model associations set up successfully.","timestamp":"2026-02-12 23:23:24"}
+{"level":"info","message":"✅ Database models synchronized successfully.","timestamp":"2026-02-12 23:23:24"}
+{"level":"info","message":"🚀 Server running on http://localhost:3000","timestamp":"2026-02-12 23:23:24"}
+{"level":"info","message":"Attempting to authenticate database connection...","timestamp":"2026-02-12 23:23:54"}
+{"level":"info","message":"✅ Database connection authenticated successfully.","timestamp":"2026-02-12 23:23:54"}
+{"level":"info","message":"Attempting to synchronize models with database (creating/updating tables)...","timestamp":"2026-02-12 23:23:54"}
+{"level":"info","message":"✅ Database models synchronized successfully (tables created/updated).","timestamp":"2026-02-12 23:23:54"}
+{"level":"info","message":"✅ Database connected successfully.development","timestamp":"2026-02-12 23:23:54"}
+{"level":"info","message":"✅ Loaded model: Book from /home/yeab/projects/abuqelemsis/api/src/modules/book/book.model.ts","timestamp":"2026-02-12 23:23:54"}
+{"level":"info","message":"✅ Loaded model: BookCopy from /home/yeab/projects/abuqelemsis/api/src/modules/book-copy/book-copy.model.ts","timestamp":"2026-02-12 23:23:54"}
+{"level":"info","message":"✅ Loaded model: Category from /home/yeab/projects/abuqelemsis/api/src/modules/category/category.model.ts","timestamp":"2026-02-12 23:23:54"}
+{"level":"info","message":"✅ Loaded model: Subject from /home/yeab/projects/abuqelemsis/api/src/modules/subject/subject.model.ts","timestamp":"2026-02-12 23:23:54"}
+{"level":"info","message":"✅ Loaded model: User from /home/yeab/projects/abuqelemsis/api/src/modules/user/user.model.ts","timestamp":"2026-02-12 23:23:54"}
+{"0":"Book","1":"BookCopy","2":"Category","3":"Subject","4":"User","level":"info","message":"All loaded models:","timestamp":"2026-02-12 23:23:54"}
+{"level":"info","message":"✅ Model associations set up successfully.","timestamp":"2026-02-12 23:23:54"}
+{"level":"info","message":"[DB] CREATE TABLE → IF","timestamp":"2026-02-12 23:23:54"}
+{"level":"info","message":"✅ Database models synchronized successfully.","timestamp":"2026-02-12 23:23:54"}
+{"level":"info","message":"🚀 Server running on http://localhost:3000","timestamp":"2026-02-12 23:23:54"}
+{"level":"info","message":"Attempting to authenticate database connection...","timestamp":"2026-02-12 23:29:52"}
+{"level":"info","message":"✅ Database connection authenticated successfully.","timestamp":"2026-02-12 23:29:52"}
+{"level":"info","message":"Attempting to synchronize models with database (creating/updating tables)...","timestamp":"2026-02-12 23:29:52"}
+{"level":"info","message":"✅ Database models synchronized successfully (tables created/updated).","timestamp":"2026-02-12 23:29:52"}
+{"level":"info","message":"✅ Database connected successfully.development","timestamp":"2026-02-12 23:29:52"}
+{"level":"info","message":"✅ Loaded model: Book from /home/yeab/projects/abuqelemsis/api/src/modules/book/book.model.ts","timestamp":"2026-02-12 23:29:52"}
+{"level":"info","message":"✅ Loaded model: BookCopy from /home/yeab/projects/abuqelemsis/api/src/modules/book-copy/book-copy.model.ts","timestamp":"2026-02-12 23:29:52"}
+{"level":"info","message":"✅ Loaded model: Category from /home/yeab/projects/abuqelemsis/api/src/modules/category/category.model.ts","timestamp":"2026-02-12 23:29:52"}
+{"level":"info","message":"✅ Loaded model: Subject from /home/yeab/projects/abuqelemsis/api/src/modules/subject/subject.model.ts","timestamp":"2026-02-12 23:29:52"}
+{"level":"info","message":"✅ Loaded model: User from /home/yeab/projects/abuqelemsis/api/src/modules/user/user.model.ts","timestamp":"2026-02-12 23:29:52"}
+{"0":"Book","1":"BookCopy","2":"Category","3":"Subject","4":"User","level":"info","message":"All loaded models:","timestamp":"2026-02-12 23:29:52"}
+{"level":"info","message":"✅ Model associations set up successfully.","timestamp":"2026-02-12 23:29:52"}
+{"level":"info","message":"✅ Database models synchronized successfully.","timestamp":"2026-02-12 23:29:52"}
+{"level":"info","message":"🚀 Server running on http://localhost:3000","timestamp":"2026-02-12 23:29:52"}
+{"level":"info","message":"Attempting to authenticate database connection...","timestamp":"2026-02-12 23:29:57"}
+{"level":"info","message":"✅ Database connection authenticated successfully.","timestamp":"2026-02-12 23:29:57"}
+{"level":"info","message":"Attempting to synchronize models with database (creating/updating tables)...","timestamp":"2026-02-12 23:29:57"}
+{"level":"info","message":"✅ Database models synchronized successfully (tables created/updated).","timestamp":"2026-02-12 23:29:57"}
+{"level":"info","message":"✅ Database connected successfully.development","timestamp":"2026-02-12 23:29:57"}
+{"level":"info","message":"✅ Loaded model: Book from /home/yeab/projects/abuqelemsis/api/src/modules/book/book.model.ts","timestamp":"2026-02-12 23:29:57"}
+{"level":"info","message":"✅ Loaded model: BookCopy from /home/yeab/projects/abuqelemsis/api/src/modules/book-copy/book-copy.model.ts","timestamp":"2026-02-12 23:29:57"}
+{"level":"info","message":"✅ Loaded model: Category from /home/yeab/projects/abuqelemsis/api/src/modules/category/category.model.ts","timestamp":"2026-02-12 23:29:57"}
+{"level":"info","message":"✅ Loaded model: Subject from /home/yeab/projects/abuqelemsis/api/src/modules/subject/subject.model.ts","timestamp":"2026-02-12 23:29:57"}
+{"level":"info","message":"✅ Loaded model: User from /home/yeab/projects/abuqelemsis/api/src/modules/user/user.model.ts","timestamp":"2026-02-12 23:29:57"}
+{"0":"Book","1":"BookCopy","2":"Category","3":"Subject","4":"User","level":"info","message":"All loaded models:","timestamp":"2026-02-12 23:29:57"}
+{"level":"info","message":"✅ Model associations set up successfully.","timestamp":"2026-02-12 23:29:57"}
+{"level":"info","message":"✅ Database models synchronized successfully.","timestamp":"2026-02-12 23:29:57"}
+{"level":"info","message":"🚀 Server running on http://localhost:3000","timestamp":"2026-02-12 23:29:57"}
+{"level":"info","message":"Attempting to authenticate database connection...","timestamp":"2026-02-12 23:30:06"}
+{"level":"info","message":"✅ Database connection authenticated successfully.","timestamp":"2026-02-12 23:30:06"}
+{"level":"info","message":"Attempting to synchronize models with database (creating/updating tables)...","timestamp":"2026-02-12 23:30:06"}
+{"level":"info","message":"✅ Database models synchronized successfully (tables created/updated).","timestamp":"2026-02-12 23:30:06"}
+{"level":"info","message":"✅ Database connected successfully.development","timestamp":"2026-02-12 23:30:06"}
+{"level":"info","message":"✅ Loaded model: Book from /home/yeab/projects/abuqelemsis/api/src/modules/book/book.model.ts","timestamp":"2026-02-12 23:30:06"}
+{"level":"info","message":"✅ Loaded model: BookCopy from /home/yeab/projects/abuqelemsis/api/src/modules/book-copy/book-copy.model.ts","timestamp":"2026-02-12 23:30:06"}
+{"level":"info","message":"✅ Loaded model: Category from /home/yeab/projects/abuqelemsis/api/src/modules/category/category.model.ts","timestamp":"2026-02-12 23:30:06"}
+{"level":"info","message":"✅ Loaded model: Subject from /home/yeab/projects/abuqelemsis/api/src/modules/subject/subject.model.ts","timestamp":"2026-02-12 23:30:06"}
+{"level":"info","message":"✅ Loaded model: User from /home/yeab/projects/abuqelemsis/api/src/modules/user/user.model.ts","timestamp":"2026-02-12 23:30:06"}
+{"0":"Book","1":"BookCopy","2":"Category","3":"Subject","4":"User","level":"info","message":"All loaded models:","timestamp":"2026-02-12 23:30:06"}
+{"level":"info","message":"✅ Model associations set up successfully.","timestamp":"2026-02-12 23:30:06"}
+{"level":"info","message":"✅ Database models synchronized successfully.","timestamp":"2026-02-12 23:30:06"}
+{"level":"info","message":"🚀 Server running on http://localhost:3000","timestamp":"2026-02-12 23:30:06"}
+{"level":"info","message":"Attempting to authenticate database connection...","timestamp":"2026-02-12 23:30:36"}
+{"level":"info","message":"✅ Database connection authenticated successfully.","timestamp":"2026-02-12 23:30:36"}
+{"level":"info","message":"Attempting to synchronize models with database (creating/updating tables)...","timestamp":"2026-02-12 23:30:36"}
+{"level":"info","message":"✅ Database models synchronized successfully (tables created/updated).","timestamp":"2026-02-12 23:30:36"}
+{"level":"info","message":"✅ Database connected successfully.development","timestamp":"2026-02-12 23:30:36"}
+{"level":"info","message":"✅ Loaded model: Book from /home/yeab/projects/abuqelemsis/api/src/modules/book/book.model.ts","timestamp":"2026-02-12 23:30:36"}
+{"level":"info","message":"✅ Loaded model: BookCopy from /home/yeab/projects/abuqelemsis/api/src/modules/book-copy/book-copy.model.ts","timestamp":"2026-02-12 23:30:36"}
+{"level":"info","message":"✅ Loaded model: Category from /home/yeab/projects/abuqelemsis/api/src/modules/category/category.model.ts","timestamp":"2026-02-12 23:30:36"}
+{"level":"info","message":"✅ Loaded model: Subject from /home/yeab/projects/abuqelemsis/api/src/modules/subject/subject.model.ts","timestamp":"2026-02-12 23:30:36"}
+{"level":"info","message":"✅ Loaded model: User from /home/yeab/projects/abuqelemsis/api/src/modules/user/user.model.ts","timestamp":"2026-02-12 23:30:36"}
+{"0":"Book","1":"BookCopy","2":"Category","3":"Subject","4":"User","level":"info","message":"All loaded models:","timestamp":"2026-02-12 23:30:36"}
+{"level":"info","message":"✅ Model associations set up successfully.","timestamp":"2026-02-12 23:30:36"}
+{"level":"info","message":"✅ Database models synchronized successfully.","timestamp":"2026-02-12 23:30:36"}
+{"level":"info","message":"🚀 Server running on http://localhost:3000","timestamp":"2026-02-12 23:30:36"}
+{"level":"info","message":"Attempting to authenticate database connection...","timestamp":"2026-02-12 23:30:42"}
+{"level":"info","message":"✅ Database connection authenticated successfully.","timestamp":"2026-02-12 23:30:43"}
+{"level":"info","message":"Attempting to synchronize models with database (creating/updating tables)...","timestamp":"2026-02-12 23:30:43"}
+{"level":"info","message":"✅ Database models synchronized successfully (tables created/updated).","timestamp":"2026-02-12 23:30:43"}
+{"level":"info","message":"✅ Database connected successfully.development","timestamp":"2026-02-12 23:30:43"}
+{"level":"info","message":"✅ Loaded model: Book from /home/yeab/projects/abuqelemsis/api/src/modules/book/book.model.ts","timestamp":"2026-02-12 23:30:43"}
+{"level":"info","message":"✅ Loaded model: BookCopy from /home/yeab/projects/abuqelemsis/api/src/modules/book-copy/book-copy.model.ts","timestamp":"2026-02-12 23:30:43"}
+{"level":"info","message":"✅ Loaded model: Category from /home/yeab/projects/abuqelemsis/api/src/modules/category/category.model.ts","timestamp":"2026-02-12 23:30:43"}
+{"level":"info","message":"✅ Loaded model: Subject from /home/yeab/projects/abuqelemsis/api/src/modules/subject/subject.model.ts","timestamp":"2026-02-12 23:30:43"}
+{"level":"info","message":"✅ Loaded model: User from /home/yeab/projects/abuqelemsis/api/src/modules/user/user.model.ts","timestamp":"2026-02-12 23:30:43"}
+{"0":"Book","1":"BookCopy","2":"Category","3":"Subject","4":"User","level":"info","message":"All loaded models:","timestamp":"2026-02-12 23:30:43"}
+{"level":"info","message":"✅ Model associations set up successfully.","timestamp":"2026-02-12 23:30:43"}
+{"level":"info","message":"✅ Database models synchronized successfully.","timestamp":"2026-02-12 23:30:43"}
+{"level":"info","message":"🚀 Server running on http://localhost:3000","timestamp":"2026-02-12 23:30:43"}
+{"level":"info","message":"Attempting to authenticate database connection...","timestamp":"2026-02-12 23:30:50"}
+{"level":"info","message":"✅ Database connection authenticated successfully.","timestamp":"2026-02-12 23:30:50"}
+{"level":"info","message":"Attempting to synchronize models with database (creating/updating tables)...","timestamp":"2026-02-12 23:30:50"}
+{"level":"info","message":"✅ Database models synchronized successfully (tables created/updated).","timestamp":"2026-02-12 23:30:50"}
+{"level":"info","message":"✅ Database connected successfully.development","timestamp":"2026-02-12 23:30:50"}
+{"level":"info","message":"✅ Loaded model: Book from /home/yeab/projects/abuqelemsis/api/src/modules/book/book.model.ts","timestamp":"2026-02-12 23:30:50"}
+{"level":"info","message":"✅ Loaded model: BookCopy from /home/yeab/projects/abuqelemsis/api/src/modules/book-copy/book-copy.model.ts","timestamp":"2026-02-12 23:30:50"}
+{"level":"info","message":"✅ Loaded model: Category from /home/yeab/projects/abuqelemsis/api/src/modules/category/category.model.ts","timestamp":"2026-02-12 23:30:50"}
+{"level":"info","message":"✅ Loaded model: Subject from /home/yeab/projects/abuqelemsis/api/src/modules/subject/subject.model.ts","timestamp":"2026-02-12 23:30:50"}
+{"level":"info","message":"✅ Loaded model: User from /home/yeab/projects/abuqelemsis/api/src/modules/user/user.model.ts","timestamp":"2026-02-12 23:30:50"}
+{"0":"Book","1":"BookCopy","2":"Category","3":"Subject","4":"User","level":"info","message":"All loaded models:","timestamp":"2026-02-12 23:30:50"}
+{"level":"info","message":"✅ Model associations set up successfully.","timestamp":"2026-02-12 23:30:50"}
+{"level":"info","message":"✅ Database models synchronized successfully.","timestamp":"2026-02-12 23:30:50"}
+{"level":"info","message":"🚀 Server running on http://localhost:3000","timestamp":"2026-02-12 23:30:50"}
