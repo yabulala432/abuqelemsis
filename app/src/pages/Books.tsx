@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Table,
   Button,
@@ -15,18 +15,19 @@ import { PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined } from '@ant
 import type { ColumnsType } from 'antd/es/table';
 import type { TablePaginationConfig } from 'antd/es/table/interface';
 import { apiService } from '../services/api.service';
-import type { BookWithRelations, Category, Subject } from '../types/entities';
+import type { BookWithRelations, Content, Section } from '../types/entities';
 import type { Database } from '../types/database';
 
 export const Books = () => {
   const [books, setBooks] = useState<BookWithRelations[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [contents, setContents] = useState<Content[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editingBook, setEditingBook] = useState<BookWithRelations | null>(null);
   const [searchText, setSearchText] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<string | undefined>(undefined);
+  const [sectionFilter, setSectionFilter] = useState<string | undefined>(undefined);
+  const [contentFilter, setContentFilter] = useState<string | undefined>(undefined);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
@@ -38,18 +39,18 @@ export const Books = () => {
 
   useEffect(() => {
     loadData();
-  }, [page, pageSize, searchText, categoryFilter]);
+  }, [page, pageSize, searchText, sectionFilter, contentFilter]);
 
   const loadLookups = async () => {
     try {
-      const [categoriesData, subjectsData] = await Promise.all([
-        apiService.getCategories(),
-        apiService.getSubjects(),
+      const [sectionsData, contentsData] = await Promise.all([
+        apiService.getSections(),
+        apiService.getContents(),
       ]);
-      setCategories(categoriesData);
-      setSubjects(subjectsData);
+      setSections(sectionsData);
+      setContents(contentsData);
     } catch (error) {
-      message.error('Failed to load categories/subjects');
+      message.error('Failed to load sections/contents');
     }
   };
 
@@ -58,7 +59,8 @@ export const Books = () => {
     try {
       const result = await apiService.getBooksPaged(page, pageSize, {
         search: searchText || undefined,
-        category_id: categoryFilter || undefined,
+        section_id: sectionFilter || undefined,
+        content_id: contentFilter || undefined,
       });
       setBooks(result.data);
       setTotal(result.pagination.total);
@@ -79,8 +81,12 @@ export const Books = () => {
     setEditingBook(record);
     form.setFieldsValue({
       ...record,
-      category_id: record.category_id || undefined,
-      subject_id: record.subject_id || undefined,
+      section_id: record.section_id,
+      content_ids: record.contents?.map((content) => content.id) || [],
+      price:
+        record.price !== null && record.price !== undefined
+          ? Number(record.price)
+          : undefined,
     });
     setModalVisible(true);
   };
@@ -98,18 +104,25 @@ export const Books = () => {
   const handleSubmit = async () => {
     try {
       const values = await form.validateFields();
-      const bookData: Database['public']['Tables']['books']['Insert'] = {
+      const bookData: Database['public']['Tables']['books']['Insert'] & {
+        content_ids?: string[];
+      } = {
+        code: values.code,
         title: values.title,
         author: values.author || null,
         publisher: values.publisher || null,
-        year: values.year || null,
-        language: values.language || null,
-        isbn: values.isbn || null,
-        accession_number: values.accession_number,
-        shelf_location: values.shelf_location || null,
-        category_id: values.category_id || null,
-        subject_id: values.subject_id || null,
-        book_count: values.book_count ?? 1,
+        published_year: values.published_year || null,
+        translator: values.translator || null,
+        donor_name: values.donor_name || null,
+        price: values.price ?? null,
+        received_by: values.received_by || null,
+        received_month: values.received_month || null,
+        received_year: values.received_year || null,
+        design_illustration: values.design_illustration || null,
+        age_range: values.age_range || null,
+        total_copies: values.total_copies ?? 1,
+        section_id: values.section_id,
+        content_ids: values.content_ids || [],
       };
 
       if (editingBook) {
@@ -133,47 +146,59 @@ export const Books = () => {
     setPageSize(size);
   };
 
+  const sectionMap = useMemo(() => {
+    const map = new Map<string, Section>();
+    sections.forEach((section) => map.set(section.id, section));
+    return map;
+  }, [sections]);
+
   const columns: ColumnsType<BookWithRelations> = [
+    {
+      title: 'Code',
+      dataIndex: 'code',
+      key: 'code',
+      sorter: (a, b) => a.code.localeCompare(b.code),
+      width: 140,
+    },
     {
       title: 'Title',
       dataIndex: 'title',
       key: 'title',
       sorter: (a, b) => a.title.localeCompare(b.title),
+      width: 260,
+    },
+    {
+      title: 'Section',
+      key: 'section',
+      render: (_, record) => record.section?.name || sectionMap.get(record.section_id)?.name || '-',
+      width: 220,
+    },
+    {
+      title: 'Contents',
+      key: 'contents',
+      render: (_, record) =>
+        record.contents && record.contents.length
+          ? record.contents.map((item) => item.name).join(', ')
+          : '-',
+      width: 280,
     },
     {
       title: 'Author',
       dataIndex: 'author',
       key: 'author',
-      sorter: (a, b) => (a.author || '').localeCompare(b.author || ''),
+      width: 200,
     },
     {
-      title: 'Category',
-      key: 'category',
-      render: (_, record) => record.category?.name || '-',
-    },
-    {
-      title: 'Subject',
-      key: 'subject',
-      render: (_, record) => record.subject?.name || '-',
-    },
-    {
-      title: 'Shelf Location',
-      dataIndex: 'shelf_location',
-      key: 'shelf_location',
-    },
-    {
-      title: 'Accession Number',
-      dataIndex: 'accession_number',
-      key: 'accession_number',
-    },
-    {
-      title: 'Book Count',
-      dataIndex: 'book_count',
-      key: 'book_count',
+      title: 'Total Copies',
+      dataIndex: 'total_copies',
+      key: 'total_copies',
+      width: 120,
     },
     {
       title: 'Actions',
       key: 'actions',
+      fixed: 'right',
+      width: 140,
       render: (_, record) => (
         <Space>
           <Button
@@ -209,7 +234,7 @@ export const Books = () => {
 
       <div className="mb-4 flex items-center gap-4 flex-wrap">
         <Input
-          placeholder="Search by title, author, or accession number"
+          placeholder="Search by title, author, or code"
           prefix={<SearchOutlined />}
           onChange={(e) => {
             setSearchText(e.target.value);
@@ -219,17 +244,33 @@ export const Books = () => {
         />
         <Select
           allowClear
-          placeholder="Filter by category"
-          value={categoryFilter}
+          placeholder="Filter by section"
+          value={sectionFilter}
           onChange={(value) => {
-            setCategoryFilter(value);
+            setSectionFilter(value);
             setPage(1);
           }}
           style={{ width: 260 }}
         >
-          {categories.map((cat) => (
-            <Select.Option key={cat.id} value={cat.id}>
-              {cat.name}
+          {sections.map((section) => (
+            <Select.Option key={section.id} value={section.id}>
+              {section.name}
+            </Select.Option>
+          ))}
+        </Select>
+        <Select
+          allowClear
+          placeholder="Filter by content"
+          value={contentFilter}
+          onChange={(value) => {
+            setContentFilter(value);
+            setPage(1);
+          }}
+          style={{ width: 260 }}
+        >
+          {contents.map((content) => (
+            <Select.Option key={content.id} value={content.id}>
+              {content.name}
             </Select.Option>
           ))}
         </Select>
@@ -247,6 +288,7 @@ export const Books = () => {
           showSizeChanger: true,
         }}
         onChange={handleTableChange}
+        scroll={{ x: 1200 }}
       />
 
       <Modal
@@ -254,62 +296,83 @@ export const Books = () => {
         open={modalVisible}
         onOk={handleSubmit}
         onCancel={() => setModalVisible(false)}
-        width={600}
+        width={800}
       >
         <Form form={form} layout="vertical">
-          <Form.Item
-            name="title"
-            label="Title"
-            rules={[{ required: true, message: 'Please enter title' }]}
-          >
-            <Input />
-          </Form.Item>
-          <Form.Item name="author" label="Author">
-            <Input />
-          </Form.Item>
-          <Form.Item name="publisher" label="Publisher">
-            <Input />
-          </Form.Item>
-          <Form.Item name="year" label="Year">
-            <InputNumber style={{ width: '100%' }} min={1000} max={9999} />
-          </Form.Item>
-          <Form.Item name="language" label="Language">
-            <Input />
-          </Form.Item>
-          <Form.Item name="isbn" label="ISBN">
-            <Input />
-          </Form.Item>
-          <Form.Item
-            name="accession_number"
-            label="Accession Number"
-            rules={[{ required: true, message: 'Please enter accession number' }]}
-          >
-            <Input />
-          </Form.Item>
-          <Form.Item name="shelf_location" label="Shelf Location">
-            <Input />
-          </Form.Item>
-          <Form.Item name="book_count" label="Book Count">
-            <InputNumber style={{ width: '100%' }} min={0} />
-          </Form.Item>
-          <Form.Item name="category_id" label="Category">
-            <Select allowClear placeholder="Select category">
-              {categories.map((cat) => (
-                <Select.Option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </Select.Option>
-              ))}
-            </Select>
-          </Form.Item>
-          <Form.Item name="subject_id" label="Subject">
-            <Select allowClear placeholder="Select subject">
-              {subjects.map((sub) => (
-                <Select.Option key={sub.id} value={sub.id}>
-                  {sub.name}
-                </Select.Option>
-              ))}
-            </Select>
-          </Form.Item>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Form.Item
+              name="code"
+              label="Code"
+              rules={[{ required: true, message: 'Please enter code' }]}
+            >
+              <Input />
+            </Form.Item>
+            <Form.Item
+              name="title"
+              label="Title"
+              rules={[{ required: true, message: 'Please enter title' }]}
+            >
+              <Input />
+            </Form.Item>
+            <Form.Item name="author" label="Author">
+              <Input />
+            </Form.Item>
+            <Form.Item name="publisher" label="Publisher">
+              <Input />
+            </Form.Item>
+            <Form.Item name="published_year" label="Published Year">
+              <Input />
+            </Form.Item>
+            <Form.Item name="translator" label="Translator">
+              <Input />
+            </Form.Item>
+            <Form.Item name="donor_name" label="Donor Name">
+              <Input />
+            </Form.Item>
+            <Form.Item name="price" label="Price">
+              <InputNumber style={{ width: '100%' }} min={0} />
+            </Form.Item>
+            <Form.Item name="received_by" label="Received By">
+              <Input />
+            </Form.Item>
+            <Form.Item name="received_month" label="Received Month">
+              <Input />
+            </Form.Item>
+            <Form.Item name="received_year" label="Received Year">
+              <Input />
+            </Form.Item>
+            <Form.Item name="design_illustration" label="Design / Illustration">
+              <Input />
+            </Form.Item>
+            <Form.Item name="age_range" label="Age Range">
+              <Input />
+            </Form.Item>
+            <Form.Item name="total_copies" label="Total Copies">
+              <InputNumber style={{ width: '100%' }} min={0} />
+            </Form.Item>
+            <Form.Item
+              name="section_id"
+              label="Section"
+              rules={[{ required: true, message: 'Please select section' }]}
+            >
+              <Select placeholder="Select section">
+                {sections.map((section) => (
+                  <Select.Option key={section.id} value={section.id}>
+                    {section.name}
+                  </Select.Option>
+                ))}
+              </Select>
+            </Form.Item>
+            <Form.Item name="content_ids" label="Contents">
+              <Select mode="multiple" placeholder="Select contents">
+                {contents.map((content) => (
+                  <Select.Option key={content.id} value={content.id}>
+                    {content.name}
+                  </Select.Option>
+                ))}
+              </Select>
+            </Form.Item>
+          </div>
         </Form>
       </Modal>
     </div>

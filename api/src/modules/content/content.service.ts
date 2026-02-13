@@ -1,9 +1,9 @@
 import { BaseService } from "../../shared/base.service";
-import { Category } from "./category.model";
+import { Content } from "./content.model";
 
-export class CategoryService extends BaseService<Category> {
+export class ContentService extends BaseService<Content> {
   constructor() {
-    super(Category);
+    super(Content);
   }
 
   async findAll(filters: any = {}) {
@@ -11,7 +11,7 @@ export class CategoryService extends BaseService<Category> {
       ...filters,
     };
 
-    return Category.findAll({
+    return Content.findAll({
       where,
       order: [["name", "ASC"]],
     });
@@ -23,7 +23,7 @@ export class CategoryService extends BaseService<Category> {
       ...filters,
     };
 
-    return Category.findAndCountAll({
+    return Content.findAndCountAll({
       where,
       offset,
       limit,

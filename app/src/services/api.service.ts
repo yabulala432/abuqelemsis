@@ -1,4 +1,13 @@
-import type { Book, Category, Subject, User, BookWithRelations, DashboardStats } from '../types/entities';
+import type {
+  Book,
+  BookWithRelations,
+  Content,
+  Section,
+  User,
+  DashboardStats,
+  InventoryCount,
+  InventoryCountItemWithBook,
+} from '../types/entities';
 import type { Database } from '../types/database';
 import { authService } from './auth.service';
 
@@ -14,6 +23,14 @@ type Pagination = {
 type PaginatedResponse<T> = {
   data: T[];
   pagination: Pagination;
+};
+
+type BookUpsertInput = Database['public']['Tables']['books']['Insert'] & {
+  content_ids?: string[];
+};
+
+type BookUpdateInput = Database['public']['Tables']['books']['Update'] & {
+  content_ids?: string[];
 };
 
 const request = async <T>(path: string, options: RequestInit = {}): Promise<T> => {
@@ -72,9 +89,15 @@ export const apiService = {
   async getBooksPaged(
     page = 1,
     limit = 10,
-    params: { search?: string; category_id?: string } = {},
+    params: { search?: string; section_id?: string; content_id?: string } = {},
   ): Promise<PaginatedResponse<BookWithRelations>> {
-    const query = buildQuery({ page, limit, search: params.search, category_id: params.category_id });
+    const query = buildQuery({
+      page,
+      limit,
+      search: params.search,
+      section_id: params.section_id,
+      content_id: params.content_id,
+    });
     return request<PaginatedResponse<BookWithRelations>>(`/books/paged${query}`, {
       method: 'GET',
     });
@@ -86,14 +109,14 @@ export const apiService = {
     });
   },
 
-  async createBook(book: Database['public']['Tables']['books']['Insert']): Promise<Book> {
+  async createBook(book: BookUpsertInput): Promise<Book> {
     return request<Book>('/books', {
       method: 'POST',
       body: JSON.stringify(book),
     });
   },
 
-  async updateBook(id: string, book: Database['public']['Tables']['books']['Update']): Promise<Book> {
+  async updateBook(id: string, book: BookUpdateInput): Promise<Book> {
     return request<Book>(`/books/${id}`, {
       method: 'PUT',
       body: JSON.stringify(book),
@@ -106,69 +129,121 @@ export const apiService = {
     });
   },
 
-  async getCategoriesPaged(page = 1, limit = 10): Promise<PaginatedResponse<Category>> {
+  async getSectionsPaged(page = 1, limit = 10): Promise<PaginatedResponse<Section>> {
     const query = buildQuery({ page, limit });
-    return request<PaginatedResponse<Category>>(`/categories/paged${query}`, {
+    return request<PaginatedResponse<Section>>(`/sections/paged${query}`, {
       method: 'GET',
     });
   },
 
-  async getCategories(): Promise<Category[]> {
-    return request<Category[]>('/categories', {
+  async getSections(): Promise<Section[]> {
+    return request<Section[]>('/sections', {
       method: 'GET',
     });
   },
 
-  async createCategory(category: Database['public']['Tables']['categories']['Insert']): Promise<Category> {
-    return request<Category>('/categories', {
+  async createSection(section: Database['public']['Tables']['sections']['Insert']): Promise<Section> {
+    return request<Section>('/sections', {
       method: 'POST',
-      body: JSON.stringify(category),
+      body: JSON.stringify(section),
     });
   },
 
-  async updateCategory(id: string, category: Database['public']['Tables']['categories']['Update']): Promise<Category> {
-    return request<Category>(`/categories/${id}`, {
+  async updateSection(id: string, section: Database['public']['Tables']['sections']['Update']): Promise<Section> {
+    return request<Section>(`/sections/${id}`, {
       method: 'PUT',
-      body: JSON.stringify(category),
+      body: JSON.stringify(section),
     });
   },
 
-  async deleteCategory(id: string): Promise<void> {
-    await request<void>(`/categories/${id}`, {
+  async deleteSection(id: string): Promise<void> {
+    await request<void>(`/sections/${id}`, {
       method: 'DELETE',
     });
   },
 
-  async getSubjectsPaged(page = 1, limit = 10): Promise<PaginatedResponse<Subject>> {
+  async getContentsPaged(page = 1, limit = 10): Promise<PaginatedResponse<Content>> {
     const query = buildQuery({ page, limit });
-    return request<PaginatedResponse<Subject>>(`/subjects/paged${query}`, {
+    return request<PaginatedResponse<Content>>(`/contents/paged${query}`, {
       method: 'GET',
     });
   },
 
-  async getSubjects(): Promise<Subject[]> {
-    return request<Subject[]>('/subjects', {
+  async getContents(): Promise<Content[]> {
+    return request<Content[]>('/contents', {
       method: 'GET',
     });
   },
 
-  async createSubject(subject: Database['public']['Tables']['subjects']['Insert']): Promise<Subject> {
-    return request<Subject>('/subjects', {
+  async createContent(content: Database['public']['Tables']['contents']['Insert']): Promise<Content> {
+    return request<Content>('/contents', {
       method: 'POST',
-      body: JSON.stringify(subject),
+      body: JSON.stringify(content),
     });
   },
 
-  async updateSubject(id: string, subject: Database['public']['Tables']['subjects']['Update']): Promise<Subject> {
-    return request<Subject>(`/subjects/${id}`, {
+  async updateContent(id: string, content: Database['public']['Tables']['contents']['Update']): Promise<Content> {
+    return request<Content>(`/contents/${id}`, {
       method: 'PUT',
-      body: JSON.stringify(subject),
+      body: JSON.stringify(content),
     });
   },
 
-  async deleteSubject(id: string): Promise<void> {
-    await request<void>(`/subjects/${id}`, {
+  async deleteContent(id: string): Promise<void> {
+    await request<void>(`/contents/${id}`, {
       method: 'DELETE',
+    });
+  },
+
+  async getInventoryCounts(): Promise<InventoryCount[]> {
+    return request<InventoryCount[]>('/inventory-counts', {
+      method: 'GET',
+    });
+  },
+
+  async createInventoryCount(payload: { name: string; notes?: string | null }): Promise<InventoryCount> {
+    return request<InventoryCount>('/inventory-counts', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateInventoryCount(
+    id: string,
+    payload: { name?: string; status?: string; notes?: string | null; started_at?: string | null; ended_at?: string | null },
+  ): Promise<InventoryCount> {
+    return request<InventoryCount>(`/inventory-counts/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getInventoryCountItems(id: string): Promise<InventoryCountItemWithBook[]> {
+    return request<InventoryCountItemWithBook[]>(`/inventory-counts/${id}/items`, {
+      method: 'GET',
+    });
+  },
+
+  async updateInventoryCountItem(
+    countId: string,
+    itemId: string,
+    payload: { actual_count?: number | null; notes?: string | null },
+  ): Promise<InventoryCountItemWithBook> {
+    return request<InventoryCountItemWithBook>(`/inventory-counts/${countId}/items/${itemId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getInventoryCountReport(id: string): Promise<{
+    total_expected: number;
+    total_actual: number;
+    total_difference: number;
+    missing_count: number;
+    mismatched_count: number;
+  }> {
+    return request(`/inventory-counts/${id}/report`, {
+      method: 'GET',
     });
   },
 

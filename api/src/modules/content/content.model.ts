@@ -1,21 +1,19 @@
 import { Sequelize, Model, DataTypes, Optional } from "sequelize";
 
-interface CategoryAttributes {
+interface ContentAttributes {
   id: string;
-  code: string;
   name: string;
   description?: string | null;
 }
 
-interface CategoryCreationAttributes
-  extends Optional<CategoryAttributes, "id" | "description"> {}
+interface ContentCreationAttributes
+  extends Optional<ContentAttributes, "id" | "description"> {}
 
-export class Category
-  extends Model<CategoryAttributes, CategoryCreationAttributes>
-  implements CategoryAttributes
+export class Content
+  extends Model<ContentAttributes, ContentCreationAttributes>
+  implements ContentAttributes
 {
   public id!: string;
-  public code!: string;
   public name!: string;
   public description?: string | null;
 
@@ -23,26 +21,27 @@ export class Category
   public readonly updated_at!: Date;
 
   static associate(models: any) {
-    this.hasMany(models.Book, { foreignKey: "category_id", as: "books" });
+    this.belongsToMany(models.Book, {
+      through: models.BookContent,
+      foreignKey: "content_id",
+      otherKey: "book_id",
+      as: "books",
+    });
   }
 }
 
-export default (sequelize: Sequelize): typeof Category => {
-  Category.init(
+export default (sequelize: Sequelize): typeof Content => {
+  Content.init(
     {
       id: {
         type: DataTypes.UUID,
         primaryKey: true,
         defaultValue: DataTypes.UUIDV4,
       },
-      code: {
-        type: DataTypes.STRING(50),
-        allowNull: false,
-        unique: true,
-      },
       name: {
         type: DataTypes.STRING(255),
         allowNull: false,
+        unique: true,
       },
       description: {
         type: DataTypes.TEXT,
@@ -51,7 +50,7 @@ export default (sequelize: Sequelize): typeof Category => {
     },
     {
       sequelize,
-      tableName: "categories",
+      tableName: "contents",
       timestamps: true,
       underscored: true,
       createdAt: "created_at",
@@ -59,5 +58,5 @@ export default (sequelize: Sequelize): typeof Category => {
     }
   );
 
-  return Category;
+  return Content;
 };

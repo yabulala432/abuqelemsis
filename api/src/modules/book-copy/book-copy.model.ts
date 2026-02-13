@@ -4,20 +4,22 @@ export type CopyStatus = "AVAILABLE" | "LOST" | "DAMAGED";
 
 interface BookCopyAttributes {
   id: string;
-  barcode: string;
+  copy_label?: string | null;
+  copy_number?: number | null;
   status: CopyStatus;
   book_id: string;
 }
 
 interface BookCopyCreationAttributes
-  extends Optional<BookCopyAttributes, "id" | "status"> {}
+  extends Optional<BookCopyAttributes, "id" | "status" | "copy_label" | "copy_number"> {}
 
 export class BookCopy
   extends Model<BookCopyAttributes, BookCopyCreationAttributes>
   implements BookCopyAttributes
 {
   public id!: string;
-  public barcode!: string;
+  public copy_label?: string | null;
+  public copy_number?: number | null;
   public status!: CopyStatus;
   public book_id!: string;
 
@@ -37,10 +39,13 @@ export default (sequelize: Sequelize): typeof BookCopy => {
         primaryKey: true,
         defaultValue: DataTypes.UUIDV4,
       },
-      barcode: {
-        type: DataTypes.STRING(100),
-        allowNull: false,
-        unique: true,
+      copy_label: {
+        type: DataTypes.STRING(50),
+        allowNull: true,
+      },
+      copy_number: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
       },
       status: {
         type: DataTypes.ENUM("AVAILABLE", "LOST", "DAMAGED"),
@@ -65,6 +70,12 @@ export default (sequelize: Sequelize): typeof BookCopy => {
       underscored: true,
       createdAt: "created_at",
       updatedAt: "updated_at",
+      indexes: [
+        {
+          unique: true,
+          fields: ["book_id", "copy_label"],
+        },
+      ],
     }
   );
 

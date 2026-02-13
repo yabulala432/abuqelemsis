@@ -1,23 +1,25 @@
 import { Request, Response } from "express";
 import { Book } from "../book/book.model";
-import { Category } from "../category/category.model";
-import { Subject } from "../subject/subject.model";
+import { Content } from "../content/content.model";
+import { Section } from "../section/section.model";
 import { User } from "../user/user.model";
 
 export class DashboardController {
   getStats = async (_req: Request, res: Response) => {
-    const [totalBooks, totalCategories, totalSubjects, totalAdmins] =
+    const [totalBooks, totalSections, totalContents, totalCopiesRaw, totalAdmins] =
       await Promise.all([
         Book.count(),
-        Category.count(),
-        Subject.count(),
+        Section.count(),
+        Content.count(),
+        Book.sum("total_copies"),
         User.count(),
       ]);
 
     return res.json({
       totalBooks,
-      totalCategories,
-      totalSubjects,
+      totalSections,
+      totalContents,
+      totalCopies: totalCopiesRaw ? Number(totalCopiesRaw) : 0,
       totalAdmins,
     });
   };

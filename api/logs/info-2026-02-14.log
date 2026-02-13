@@ -1,0 +1,170 @@
+{"level":"info","message":"Attempting to authenticate database connection...","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"✅ Database connection authenticated successfully.","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"Attempting to synchronize models with database (creating/updating tables)...","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"✅ Database models synchronized successfully (tables created/updated).","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"✅ Database connected successfully.development","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"✅ Loaded model: Book from /home/yeab/projects/abuqelemsis/api/src/modules/book/book.model.ts","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"✅ Loaded model: BookContent from /home/yeab/projects/abuqelemsis/api/src/modules/book-content/book-content.model.ts","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"✅ Loaded model: BookCopy from /home/yeab/projects/abuqelemsis/api/src/modules/book-copy/book-copy.model.ts","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"✅ Loaded model: Content from /home/yeab/projects/abuqelemsis/api/src/modules/content/content.model.ts","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"✅ Loaded model: InventoryCountItem from /home/yeab/projects/abuqelemsis/api/src/modules/inventory-count/inventory-count-item.model.ts","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"✅ Loaded model: InventoryCount from /home/yeab/projects/abuqelemsis/api/src/modules/inventory-count/inventory-count.model.ts","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"✅ Loaded model: Section from /home/yeab/projects/abuqelemsis/api/src/modules/section/section.model.ts","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"✅ Loaded model: User from /home/yeab/projects/abuqelemsis/api/src/modules/user/user.model.ts","timestamp":"2026-02-14 00:34:45"}
+{"0":"Book","1":"BookContent","2":"BookCopy","3":"Content","4":"InventoryCountItem","5":"InventoryCount","6":"Section","7":"User","level":"info","message":"All loaded models:","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"✅ Model associations set up successfully.","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"[DB] CREATE TABLE → IF","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"[DB] CREATE TABLE → IF","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"[DB] CREATE TABLE → IF","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"[DB] CREATE TABLE → IF","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"[DB] CREATE TABLE → IF","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"[DB] CREATE TABLE → IF","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"[DB] CREATE TABLE → IF","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"[DB] CREATE TABLE → IF","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"[DB] CREATE TABLE → IF","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"✅ Database models synchronized successfully.","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"🚀 Server running on http://localhost:3000","timestamp":"2026-02-14 00:34:45"}
+{"level":"info","message":"Attempting to authenticate database connection...","timestamp":"2026-02-14 00:35:12"}
+{"level":"info","message":"✅ Database connection authenticated successfully.","timestamp":"2026-02-14 00:35:12"}
+{"level":"info","message":"Attempting to synchronize models with database (creating/updating tables)...","timestamp":"2026-02-14 00:35:12"}
+{"level":"info","message":"✅ Database models synchronized successfully (tables created/updated).","timestamp":"2026-02-14 00:35:12"}
+{"level":"info","message":"✅ Database connected successfully.development","timestamp":"2026-02-14 00:35:12"}
+{"level":"info","message":"✅ Loaded model: Book from /home/yeab/projects/abuqelemsis/api/src/modules/book/book.model.ts","timestamp":"2026-02-14 00:35:12"}
+{"level":"info","message":"✅ Loaded model: BookContent from /home/yeab/projects/abuqelemsis/api/src/modules/book-content/book-content.model.ts","timestamp":"2026-02-14 00:35:12"}
+{"level":"info","message":"✅ Loaded model: BookCopy from /home/yeab/projects/abuqelemsis/api/src/modules/book-copy/book-copy.model.ts","timestamp":"2026-02-14 00:35:12"}
+{"level":"info","message":"✅ Loaded model: Content from /home/yeab/projects/abuqelemsis/api/src/modules/content/content.model.ts","timestamp":"2026-02-14 00:35:12"}
+{"level":"info","message":"✅ Loaded model: InventoryCountItem from /home/yeab/projects/abuqelemsis/api/src/modules/inventory-count/inventory-count-item.model.ts","timestamp":"2026-02-14 00:35:12"}
+{"level":"info","message":"✅ Loaded model: InventoryCount from /home/yeab/projects/abuqelemsis/api/src/modules/inventory-count/inventory-count.model.ts","timestamp":"2026-02-14 00:35:12"}
+{"level":"info","message":"✅ Loaded model: Section from /home/yeab/projects/abuqelemsis/api/src/modules/section/section.model.ts","timestamp":"2026-02-14 00:35:12"}
+{"level":"info","message":"✅ Loaded model: User from /home/yeab/projects/abuqelemsis/api/src/modules/user/user.model.ts","timestamp":"2026-02-14 00:35:12"}
+{"0":"Book","1":"BookContent","2":"BookCopy","3":"Content","4":"InventoryCountItem","5":"InventoryCount","6":"Section","7":"User","level":"info","message":"All loaded models:","timestamp":"2026-02-14 00:35:12"}
+{"level":"info","message":"✅ Model associations set up successfully.","timestamp":"2026-02-14 00:35:12"}
+{"level":"info","message":"✅ Database models synchronized successfully.","timestamp":"2026-02-14 00:35:12"}
+{"level":"info","message":"🚀 Server running on http://localhost:3000","timestamp":"2026-02-14 00:35:12"}
+{"details":{"isOperational":true,"statusCode":401},"level":"warn","message":"Operational Error (401): Invalid credentials","timestamp":"2026-02-13T21:35:21.985Z"}
+{"level":"info","message":"Attempting to authenticate database connection...","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"✅ Database connection authenticated successfully.","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"Attempting to synchronize models with database (creating/updating tables)...","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"✅ Database models synchronized successfully (tables created/updated).","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"✅ Database connected successfully.development","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"✅ Loaded model: Book from /home/yeab/projects/abuqelemsis/api/src/modules/book/book.model.ts","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"✅ Loaded model: BookContent from /home/yeab/projects/abuqelemsis/api/src/modules/book-content/book-content.model.ts","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"✅ Loaded model: BookCopy from /home/yeab/projects/abuqelemsis/api/src/modules/book-copy/book-copy.model.ts","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"✅ Loaded model: Content from /home/yeab/projects/abuqelemsis/api/src/modules/content/content.model.ts","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"✅ Loaded model: InventoryCountItem from /home/yeab/projects/abuqelemsis/api/src/modules/inventory-count/inventory-count-item.model.ts","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"✅ Loaded model: InventoryCount from /home/yeab/projects/abuqelemsis/api/src/modules/inventory-count/inventory-count.model.ts","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"✅ Loaded model: Section from /home/yeab/projects/abuqelemsis/api/src/modules/section/section.model.ts","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"✅ Loaded model: User from /home/yeab/projects/abuqelemsis/api/src/modules/user/user.model.ts","timestamp":"2026-02-14 00:35:25"}
+{"0":"Book","1":"BookContent","2":"BookCopy","3":"Content","4":"InventoryCountItem","5":"InventoryCount","6":"Section","7":"User","level":"info","message":"All loaded models:","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"✅ Model associations set up successfully.","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"[DB] ALTER TABLE → users","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"[DB] ALTER TABLE → users","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"[DB] ALTER TABLE → users","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"[DB] ALTER TABLE → users","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"[DB] ALTER TABLE → users","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"[DB] ALTER TABLE → users","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"[DB] ALTER TABLE → users","timestamp":"2026-02-14 00:35:25"}
+{"level":"info","message":"[DB] ALTER TABLE → refresh_tokens","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → refresh_tokens","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → refresh_tokens","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → refresh_tokens","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → refresh_tokens","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → refresh_tokens","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → sections","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → sections","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → sections","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → sections","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → sections","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → contents","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → contents","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → contents","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → contents","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → book_contents","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → book_contents","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → book_contents","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → book_contents","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → book_contents","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → book_contents","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → book_copies","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → book_copies","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → book_copies","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → book_copies","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → book_copies","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → book_copies","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → book_copies","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → inventory_counts","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → inventory_counts","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → inventory_counts","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → inventory_counts","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → inventory_counts","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → inventory_counts","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → inventory_counts","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → inventory_count_items","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → inventory_count_items","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → inventory_count_items","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → inventory_count_items","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → inventory_count_items","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → inventory_count_items","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → inventory_count_items","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → inventory_count_items","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → inventory_count_items","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"✅ Database models synchronized successfully.","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"🚀 Server running on http://localhost:3000","timestamp":"2026-02-14 00:35:26"}
+{"level":"info","message":"[DB] ALTER TABLE → sections","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → sections","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → sections","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → sections","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → sections","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → contents","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → contents","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → contents","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → contents","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → books","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → book_contents","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → book_contents","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → book_contents","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → book_contents","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → book_contents","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → book_contents","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → book_copies","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → book_copies","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → book_copies","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → book_copies","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → book_copies","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → book_copies","timestamp":"2026-02-14 00:38:27"}
+{"level":"info","message":"[DB] ALTER TABLE → book_copies","timestamp":"2026-02-14 00:38:27"}

@@ -2,17 +2,21 @@ import { Sequelize, Model, DataTypes, Optional } from "sequelize";
 
 interface BookAttributes {
   id: string;
+  code: string;
   title: string;
   author?: string | null;
   publisher?: string | null;
-  year?: number | null;
-  language?: string | null;
-  isbn?: string | null;
-  accession_number: string;
-  shelf_location?: string | null;
-  book_count: number;
-  category_id?: string | null;
-  subject_id?: string | null;
+  published_year?: string | null;
+  translator?: string | null;
+  donor_name?: string | null;
+  price?: number | null;
+  received_by?: string | null;
+  received_month?: string | null;
+  received_year?: string | null;
+  design_illustration?: string | null;
+  age_range?: string | null;
+  total_copies: number;
+  section_id: string;
 }
 
 interface BookCreationAttributes
@@ -21,13 +25,16 @@ interface BookCreationAttributes
     | "id"
     | "author"
     | "publisher"
-    | "year"
-    | "language"
-    | "isbn"
-    | "shelf_location"
-    | "category_id"
-    | "subject_id"
-    | "book_count"
+    | "published_year"
+    | "translator"
+    | "donor_name"
+    | "price"
+    | "received_by"
+    | "received_month"
+    | "received_year"
+    | "design_illustration"
+    | "age_range"
+    | "total_copies"
   > {}
 
 export class Book
@@ -35,30 +42,36 @@ export class Book
   implements BookAttributes
 {
   public id!: string;
+  public code!: string;
   public title!: string;
   public author?: string | null;
   public publisher?: string | null;
-  public year?: number | null;
-  public language?: string | null;
-  public isbn?: string | null;
-  public accession_number!: string;
-  public shelf_location?: string | null;
-  public book_count!: number;
-  public category_id?: string | null;
-  public subject_id?: string | null;
+  public published_year?: string | null;
+  public translator?: string | null;
+  public donor_name?: string | null;
+  public price?: number | null;
+  public received_by?: string | null;
+  public received_month?: string | null;
+  public received_year?: string | null;
+  public design_illustration?: string | null;
+  public age_range?: string | null;
+  public total_copies!: number;
+  public section_id!: string;
 
   public readonly created_at!: Date;
   public readonly updated_at!: Date;
 
   static associate(models: any) {
-    this.belongsTo(models.Category, {
-      foreignKey: "category_id",
-      as: "category",
+    this.belongsTo(models.Section, {
+      foreignKey: "section_id",
+      as: "section",
     });
 
-    this.belongsTo(models.Subject, {
-      foreignKey: "subject_id",
-      as: "subject",
+    this.belongsToMany(models.Content, {
+      through: models.BookContent,
+      foreignKey: "book_id",
+      otherKey: "content_id",
+      as: "contents",
     });
 
     this.hasMany(models.BookCopy, { foreignKey: "book_id", as: "copies" });
@@ -73,6 +86,10 @@ export default (sequelize: Sequelize): typeof Book => {
         primaryKey: true,
         defaultValue: DataTypes.UUIDV4,
       },
+      code: {
+        type: DataTypes.STRING(100),
+        allowNull: false,
+      },
       title: {
         type: DataTypes.STRING(255),
         allowNull: false,
@@ -85,51 +102,56 @@ export default (sequelize: Sequelize): typeof Book => {
         type: DataTypes.STRING(255),
         allowNull: true,
       },
-      year: {
-        type: DataTypes.INTEGER,
+      published_year: {
+        type: DataTypes.STRING(50),
         allowNull: true,
       },
-      language: {
-        type: DataTypes.STRING(100),
+      translator: {
+        type: DataTypes.STRING(255),
         allowNull: true,
       },
-      isbn: {
-        type: DataTypes.STRING(100),
+      donor_name: {
+        type: DataTypes.STRING(255),
         allowNull: true,
       },
-      accession_number: {
-        type: DataTypes.STRING(100),
-        allowNull: false,
-        unique: true,
-      },
-      shelf_location: {
-        type: DataTypes.STRING(100),
+      price: {
+        type: DataTypes.DECIMAL(10, 2),
         allowNull: true,
       },
-      book_count: {
+      received_by: {
+        type: DataTypes.STRING(255),
+        allowNull: true,
+      },
+      received_month: {
+        type: DataTypes.STRING(50),
+        allowNull: true,
+      },
+      received_year: {
+        type: DataTypes.STRING(50),
+        allowNull: true,
+      },
+      design_illustration: {
+        type: DataTypes.STRING(255),
+        allowNull: true,
+      },
+      age_range: {
+        type: DataTypes.STRING(50),
+        allowNull: true,
+      },
+      total_copies: {
         type: DataTypes.INTEGER,
         allowNull: false,
         defaultValue: 1,
       },
-      category_id: {
+      section_id: {
         type: DataTypes.UUID,
-        allowNull: true,
+        allowNull: false,
         references: {
-          model: "categories",
+          model: "sections",
           key: "id",
         },
         onUpdate: "CASCADE",
-        onDelete: "SET NULL",
-      },
-      subject_id: {
-        type: DataTypes.UUID,
-        allowNull: true,
-        references: {
-          model: "subjects",
-          key: "id",
-        },
-        onUpdate: "CASCADE",
-        onDelete: "SET NULL",
+        onDelete: "RESTRICT",
       },
     },
     {
@@ -139,6 +161,12 @@ export default (sequelize: Sequelize): typeof Book => {
       underscored: true,
       createdAt: "created_at",
       updatedAt: "updated_at",
+      indexes: [
+        {
+          unique: true,
+          fields: ["code", "title", "section_id"],
+        },
+      ],
     }
   );
 

@@ -18,7 +18,7 @@ async function startServer() {
 
 		setupAssociations();
 
-		await sequelize.sync({});
+		await sequelize.sync({ alter: true });
 
 		logger.info("✅ Database models synchronized successfully.");
 

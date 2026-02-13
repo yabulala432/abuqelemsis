@@ -10,7 +10,7 @@ export default async function initializeDB() {
 		logger.info(
 			"Attempting to synchronize models with database (creating/updating tables)..."
 		);
-		await sequelize.sync();
+		await sequelize.sync({ alter: true });
 		logger.info(
 			"✅ Database models synchronized successfully (tables created/updated)."
 		);

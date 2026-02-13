@@ -3,8 +3,9 @@ import { ConfigProvider } from 'antd';
 import { Login } from './pages/Login';
 import { Dashboard } from './pages/Dashboard';
 import { Books } from './pages/Books';
-import { Categories } from './pages/Categories';
-import { Subjects } from './pages/Subjects';
+import { Sections } from './pages/Sections';
+import { Contents } from './pages/Contents';
+import { InventoryCounts } from './pages/InventoryCounts';
 import { Users } from './pages/Users';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
@@ -32,8 +33,9 @@ function App() {
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="books" element={<Books />} />
-            <Route path="categories" element={<Categories />} />
-            <Route path="subjects" element={<Subjects />} />
+            <Route path="sections" element={<Sections />} />
+            <Route path="contents" element={<Contents />} />
+            <Route path="inventory-counts" element={<InventoryCounts />} />
             <Route path="users" element={<Users />} />
           </Route>
         </Routes>

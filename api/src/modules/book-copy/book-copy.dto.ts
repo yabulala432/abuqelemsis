@@ -3,7 +3,8 @@ import { z } from "zod";
 export const CopyStatusSchema = z.enum(["AVAILABLE", "LOST", "DAMAGED"]);
 
 export const CreateBookCopySchema = z.object({
-  barcode: z.string().min(1, "Barcode is required").max(100).trim(),
+  copy_label: z.string().max(50).optional().nullable(),
+  copy_number: z.number().int().min(0).optional().nullable(),
   status: CopyStatusSchema.optional(),
   book_id: z.string().uuid("Invalid book id"),
 });

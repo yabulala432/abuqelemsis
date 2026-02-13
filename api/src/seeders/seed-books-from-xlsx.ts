@@ -2,18 +2,52 @@ import path from "path";
 import * as XLSX from "xlsx";
 
 import sequelize from "../shared/sequelize";
-import CategoryFactory, { Category } from "../modules/category/category.model";
+import SectionFactory, { Section } from "../modules/section/section.model";
+import ContentFactory, { Content } from "../modules/content/content.model";
 import BookFactory, { Book } from "../modules/book/book.model";
+import BookCopyFactory, { BookCopy } from "../modules/book-copy/book-copy.model";
+import BookContentFactory, { BookContent } from "../modules/book-content/book-content.model";
 
-const EXCEL_PATH = path.resolve(
-  "/home/yeab/projects/abuqelemsis/ይዘት.xlsx"
-);
+const EXCEL_PATH = path.resolve("/home/yeab/projects/abuqelemsis/main_data.xlsx");
 
-type RawRow = {
-  category?: string | null;
-  title?: string | null;
-  author?: string | null;
-  code?: string | null;
+type ExtractedRow = {
+  sheetName: string;
+  code: string;
+  title: string;
+  author: string | null;
+  publisher: string | null;
+  published_year: string | null;
+  translator: string | null;
+  donor_name: string | null;
+  price: number | null;
+  received_by: string | null;
+  received_month: string | null;
+  received_year: string | null;
+  design_illustration: string | null;
+  age_range: string | null;
+  copy_label: string | null;
+  content_names: string[];
+};
+
+type BookDraft = {
+  key: string;
+  section_id: string;
+  code: string;
+  title: string;
+  author: string | null;
+  publisher: string | null;
+  published_year: string | null;
+  translator: string | null;
+  donor_name: string | null;
+  price: number | null;
+  received_by: string | null;
+  received_month: string | null;
+  received_year: string | null;
+  design_illustration: string | null;
+  age_range: string | null;
+  total_copies: number;
+  content_names: Set<string>;
+  copies: { copy_label: string | null; copy_number: number | null }[];
 };
 
 const normalizeString = (value: unknown): string | null => {
@@ -22,29 +56,66 @@ const normalizeString = (value: unknown): string | null => {
   return str.length ? str : null;
 };
 
-const normalizeCode = (value: unknown): string | null => {
+const normalizeHeader = (value: unknown): string | null => {
+  const str = normalizeString(value);
+  if (!str) return null;
+  return str.replace(/[\s,፣،\-]+/g, "");
+};
+
+const normalizeNumber = (value: unknown): number | null => {
   if (value == null) return null;
   if (typeof value === "number") {
-    const fixed = value.toFixed(10);
-    const trimmed = fixed.replace(/0+$/, "").replace(/\.$/, "");
-    return trimmed.length ? trimmed : null;
+    if (Number.isNaN(value)) return null;
+    return value;
   }
-  return normalizeString(value);
+  const str = String(value).trim();
+  if (!str) return null;
+  const cleaned = str.replace(/[^0-9.]/g, "");
+  if (!cleaned) return null;
+  const parsed = Number(cleaned);
+  return Number.isNaN(parsed) ? null : parsed;
 };
 
-const hashCategoryCode = (name: string) => {
-  let hash = 5381;
-  for (let i = 0; i < name.length; i += 1) {
-    hash = (hash << 5) + hash + name.charCodeAt(i);
-  }
-  return `CAT-${(hash >>> 0).toString(16).padStart(8, "0")}`;
+const parseCopyNumber = (label: string | null): number | null => {
+  if (!label) return null;
+  const match = label.match(/(\d+)/);
+  if (!match) return null;
+  const value = Number(match[1]);
+  return Number.isNaN(value) ? null : value;
 };
 
-const extractRows = (): RawRow[] => {
+const parseContents = (value: string | null): string[] => {
+  if (!value) return [];
+  return value
+    .split(/[,፣]+/)
+    .map((item) => item.trim())
+    .filter((item) => item.length);
+};
+
+const findHeaderIndex = (row: unknown[], needles: string[]): number => {
+  return row.findIndex((cell) => {
+    const normalized = normalizeHeader(cell);
+    if (!normalized) return false;
+    return needles.some((needle) => normalized.includes(needle));
+  });
+};
+
+const getRelevantSheetNames = (workbook: XLSX.WorkBook): string[] => {
+  return workbook.SheetNames.filter((name) => {
+    const match = name.match(/\((\d+)\)/);
+    if (!match) return false;
+    const idx = Number(match[1]);
+    return Number.isFinite(idx) && idx >= 0 && idx <= 8;
+  });
+};
+
+const extractRows = (): ExtractedRow[] => {
   const workbook = XLSX.readFile(EXCEL_PATH, { cellDates: false });
-  const rows: RawRow[] = [];
+  const rows: ExtractedRow[] = [];
 
-  workbook.SheetNames.forEach((sheetName) => {
+  const sheetNames = getRelevantSheetNames(workbook);
+
+  sheetNames.forEach((sheetName) => {
     const sheet = workbook.Sheets[sheetName];
     if (!sheet) return;
 
@@ -57,55 +128,70 @@ const extractRows = (): RawRow[] => {
     if (!data.length) return;
 
     let headerRowIndex = -1;
-    let categoryIdx = -1;
-    let titleIdx = -1;
-    let authorIdx = -1;
-    let codeIdx = -1;
+    let headerRow: unknown[] = [];
 
     for (let i = 0; i < Math.min(5, data.length); i += 1) {
       const row = data[i] || [];
-      row.forEach((cell, idx) => {
-        const value = normalizeString(cell);
-        if (!value) return;
-        if (value.includes("ይዘቶች")) {
-          headerRowIndex = i;
-          categoryIdx = idx;
-        }
-        if (value.includes("ርዕስ")) {
-          headerRowIndex = i;
-          titleIdx = idx;
-        }
-        if (value.includes("ደራሲ")) {
-          headerRowIndex = i;
-          authorIdx = idx;
-        }
-        if (value.includes("ኮድ")) {
-          headerRowIndex = i;
-          codeIdx = idx;
-        }
-      });
+      const normalizedRow = row.map((cell) => normalizeHeader(cell));
+      if (normalizedRow.some((cell) => cell && cell.includes("የኮድቁጥር"))) {
+        headerRowIndex = i;
+        headerRow = row;
+        break;
+      }
     }
 
-    if (headerRowIndex === -1 || titleIdx === -1 || codeIdx === -1) return;
+    if (headerRowIndex === -1) return;
 
-    let currentCategory: string | null = null;
+    const codeIdx = findHeaderIndex(headerRow, ["የኮድቁጥር"]);
+    const titleIdx = findHeaderIndex(headerRow, ["አርዕስት"]);
+    const authorIdx = findHeaderIndex(headerRow, ["ደራሲ"]);
+    const publisherIdx = findHeaderIndex(headerRow, ["አሳታሚ"]);
+    const publishedYearIdx = findHeaderIndex(headerRow, ["የታተመበትዓ.ም"]);
+    const translatorIdx = findHeaderIndex(headerRow, ["ተርጓሚ"]);
+    const copyIdx = findHeaderIndex(headerRow, ["ቅጂ"]);
+    const donorIdx = findHeaderIndex(headerRow, ["የለገሰውሰውስም"]);
+    const priceIdx = findHeaderIndex(headerRow, ["ዋጋ"]);
+    const receivedByIdx = findHeaderIndex(headerRow, ["የተረከበውሰውስም"]);
+    const receivedMonthIdx = findHeaderIndex(headerRow, ["የተረከቡበትወር"]);
+    const receivedYearIdx = findHeaderIndex(headerRow, ["የተረከቡበትዓመት"]);
+    const contentIdx = findHeaderIndex(headerRow, ["ይዘት"]);
+    const designIdx = findHeaderIndex(headerRow, ["ዲዛይን", "ሥዕል"]);
+    const ageIdx = findHeaderIndex(headerRow, ["እድሜ"]);
+
+    if (codeIdx === -1 || titleIdx === -1) return;
 
     for (let r = headerRowIndex + 1; r < data.length; r += 1) {
       const row = data[r] || [];
-      const category = normalizeString(row[categoryIdx]);
-      if (category) currentCategory = category;
-
+      const code = normalizeString(row[codeIdx]);
       const title = normalizeString(row[titleIdx]);
-      const author = normalizeString(row[authorIdx]);
-      const code = normalizeCode(row[codeIdx]);
-
-      if (!title && !code) continue;
+      if (!code || !title) continue;
 
       rows.push({
-        category: currentCategory,
-        title,
-        author,
+        sheetName,
         code,
+        title,
+        author: authorIdx === -1 ? null : normalizeString(row[authorIdx]),
+        publisher: publisherIdx === -1 ? null : normalizeString(row[publisherIdx]),
+        published_year:
+          publishedYearIdx === -1
+            ? null
+            : normalizeString(row[publishedYearIdx]),
+        translator: translatorIdx === -1 ? null : normalizeString(row[translatorIdx]),
+        donor_name: donorIdx === -1 ? null : normalizeString(row[donorIdx]),
+        price: priceIdx === -1 ? null : normalizeNumber(row[priceIdx]),
+        received_by: receivedByIdx === -1 ? null : normalizeString(row[receivedByIdx]),
+        received_month:
+          receivedMonthIdx === -1 ? null : normalizeString(row[receivedMonthIdx]),
+        received_year:
+          receivedYearIdx === -1 ? null : normalizeString(row[receivedYearIdx]),
+        design_illustration:
+          designIdx === -1 ? null : normalizeString(row[designIdx]),
+        age_range: ageIdx === -1 ? null : normalizeString(row[ageIdx]),
+        copy_label: copyIdx === -1 ? null : normalizeString(row[copyIdx]),
+        content_names:
+          contentIdx === -1
+            ? []
+            : parseContents(normalizeString(row[contentIdx])),
       });
     }
   });
@@ -115,11 +201,14 @@ const extractRows = (): RawRow[] => {
 
 async function seedFromExcel() {
   try {
-    CategoryFactory(sequelize);
+    SectionFactory(sequelize);
+    ContentFactory(sequelize);
     BookFactory(sequelize);
+    BookContentFactory(sequelize);
+    BookCopyFactory(sequelize);
 
     await sequelize.authenticate();
-    await sequelize.sync();
+    await sequelize.sync({ alter: true });
 
     const rawRows = extractRows();
     if (!rawRows.length) {
@@ -127,64 +216,168 @@ async function seedFromExcel() {
       return;
     }
 
+    await BookCopy.destroy({ where: {}, truncate: true, cascade: true });
+    await BookContent.destroy({ where: {}, truncate: true, cascade: true });
     await Book.destroy({ where: {}, truncate: true, cascade: true });
-    await Category.destroy({ where: {}, truncate: true, cascade: true });
+    await Content.destroy({ where: {}, truncate: true, cascade: true });
+    await Section.destroy({ where: {}, truncate: true, cascade: true });
 
-    const categoryNameSet = new Set<string>();
-    rawRows.forEach((row) => {
-      if (row.category) categoryNameSet.add(row.category);
+    const workbook = XLSX.readFile(EXCEL_PATH, { cellDates: false });
+    const sheetNames = getRelevantSheetNames(workbook);
+    const sectionRecords = sheetNames.map((name) => {
+      const match = name.match(/\((\d+)\)/);
+      const sheetIndex = match ? Number(match[1]) : null;
+      return {
+        name,
+        sheet_index: Number.isNaN(sheetIndex) ? null : sheetIndex,
+        description: null,
+      };
     });
 
-    const categoryMap = new Map<string, string>();
-    for (const name of categoryNameSet) {
-      const code = hashCategoryCode(name);
-      const [category] = await Category.findOrCreate({
-        where: { code },
-        defaults: {
-          code,
-          name,
-          description: null,
-        },
+    const sections = await Section.bulkCreate(sectionRecords, { returning: true });
+    const sectionMap = new Map<string, string>();
+    sections.forEach((section) => {
+      sectionMap.set(section.name, section.id);
+    });
+
+    const contentNameSet = new Set<string>();
+    const bookMap = new Map<string, BookDraft>();
+
+    rawRows.forEach((row) => {
+      const sectionId = sectionMap.get(row.sheetName);
+      if (!sectionId) return;
+
+      row.content_names.forEach((content) => contentNameSet.add(content));
+
+      const key = `${sectionId}::${row.code}::${row.title}`;
+      const existing = bookMap.get(key);
+      if (!existing) {
+        const draft: BookDraft = {
+          key,
+          section_id: sectionId,
+          code: row.code,
+          title: row.title,
+          author: row.author,
+          publisher: row.publisher,
+          published_year: row.published_year,
+          translator: row.translator,
+          donor_name: row.donor_name,
+          price: row.price,
+          received_by: row.received_by,
+          received_month: row.received_month,
+          received_year: row.received_year,
+          design_illustration: row.design_illustration,
+          age_range: row.age_range,
+          total_copies: 1,
+          content_names: new Set(row.content_names),
+          copies: [
+            {
+              copy_label: row.copy_label,
+              copy_number: parseCopyNumber(row.copy_label),
+            },
+          ],
+        };
+        bookMap.set(key, draft);
+        return;
+      }
+
+      existing.total_copies += 1;
+      if (row.copy_label || row.copy_label === null) {
+        existing.copies.push({
+          copy_label: row.copy_label,
+          copy_number: parseCopyNumber(row.copy_label),
+        });
+      }
+
+      row.content_names.forEach((content) => existing.content_names.add(content));
+
+      if (!existing.author && row.author) existing.author = row.author;
+      if (!existing.publisher && row.publisher) existing.publisher = row.publisher;
+      if (!existing.published_year && row.published_year)
+        existing.published_year = row.published_year;
+      if (!existing.translator && row.translator) existing.translator = row.translator;
+      if (!existing.donor_name && row.donor_name) existing.donor_name = row.donor_name;
+      if (existing.price == null && row.price != null) existing.price = row.price;
+      if (!existing.received_by && row.received_by) existing.received_by = row.received_by;
+      if (!existing.received_month && row.received_month)
+        existing.received_month = row.received_month;
+      if (!existing.received_year && row.received_year)
+        existing.received_year = row.received_year;
+      if (!existing.design_illustration && row.design_illustration)
+        existing.design_illustration = row.design_illustration;
+      if (!existing.age_range && row.age_range) existing.age_range = row.age_range;
+    });
+
+    const contentRecords = [...contentNameSet].map((name) => ({
+      name,
+      description: null,
+    }));
+
+    const contents = await Content.bulkCreate(contentRecords, { returning: true });
+    const contentMap = new Map<string, string>();
+    contents.forEach((content) => {
+      contentMap.set(content.name, content.id);
+    });
+
+    const bookDrafts = [...bookMap.values()];
+    const booksToCreate = bookDrafts.map((draft) => ({
+      code: draft.code,
+      title: draft.title,
+      author: draft.author,
+      publisher: draft.publisher,
+      published_year: draft.published_year,
+      translator: draft.translator,
+      donor_name: draft.donor_name,
+      price: draft.price,
+      received_by: draft.received_by,
+      received_month: draft.received_month,
+      received_year: draft.received_year,
+      design_illustration: draft.design_illustration,
+      age_range: draft.age_range,
+      total_copies: draft.total_copies,
+      section_id: draft.section_id,
+    }));
+
+    const createdBooks = await Book.bulkCreate(booksToCreate, { returning: true });
+
+    const bookContents: { book_id: string; content_id: string }[] = [];
+    const bookCopies: { book_id: string; copy_label: string | null; copy_number: number | null }[] = [];
+
+    createdBooks.forEach((book, index) => {
+      const draft = bookDrafts[index];
+      if (!draft) return;
+
+      draft.content_names.forEach((contentName) => {
+        const contentId = contentMap.get(contentName);
+        if (!contentId) return;
+        bookContents.push({
+          book_id: book.id,
+          content_id: contentId,
+        });
       });
-      categoryMap.set(name, category.id);
-    }
 
-    const codeCounts = new Map<string, number>();
-    rawRows.forEach((row) => {
-      if (!row.code) return;
-      const code = row.code as string;
-      codeCounts.set(code, (codeCounts.get(code) || 0) + 1);
+      draft.copies.forEach((copy) => {
+        bookCopies.push({
+          book_id: book.id,
+          copy_label: copy.copy_label,
+          copy_number: copy.copy_number,
+        });
+      });
     });
-
-    const booksToCreate = rawRows
-      .filter((row) => row.title && row.code)
-      .filter((row, index, arr) => {
-        const code = row.code as string;
-        return arr.findIndex((r) => r.code === code) === index;
-      })
-      .map((row) => ({
-        title: row.title as string,
-        author: row.author || null,
-        publisher: null,
-        year: null,
-        language: null,
-        isbn: null,
-        accession_number: row.code as string,
-        shelf_location: null,
-        book_count: codeCounts.get(row.code as string) || 1,
-        category_id: row.category ? categoryMap.get(row.category) || null : null,
-        subject_id: null,
-      }));
 
     const createBatchSize = 500;
-    for (let i = 0; i < booksToCreate.length; i += createBatchSize) {
-      const batch = booksToCreate.slice(i, i + createBatchSize);
-      await Book.bulkCreate(batch, { ignoreDuplicates: true });
-      console.log(`Inserted ${Math.min(i + createBatchSize, booksToCreate.length)} / ${booksToCreate.length}`);
+    for (let i = 0; i < bookContents.length; i += createBatchSize) {
+      const batch = bookContents.slice(i, i + createBatchSize);
+      await BookContent.bulkCreate(batch, { ignoreDuplicates: true });
+    }
+
+    for (let i = 0; i < bookCopies.length; i += createBatchSize) {
+      const batch = bookCopies.slice(i, i + createBatchSize);
+      await BookCopy.bulkCreate(batch, { ignoreDuplicates: true });
     }
 
     console.log(
-      `✅ Seed complete. Categories: ${categoryMap.size}, Books inserted: ${booksToCreate.length}`
+      `✅ Seed complete. Sections: ${sections.length}, Contents: ${contents.length}, Books inserted: ${createdBooks.length}`
     );
   } catch (error) {
     console.error("❌ Failed to seed from Excel:", error);

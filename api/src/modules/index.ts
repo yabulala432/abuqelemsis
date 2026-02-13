@@ -15,12 +15,14 @@ const models: Models = {};
 export function loadModels() {
 	const modelsDir = path.join(__dirname, "..", "modules");
 	RefreshTokenFactory(sequelize);
+	const skippedModules = new Set(["subject", "category"]);
 
 	fs.readdirSync(modelsDir).forEach((dir) => {
 		const moduleDirPath = path.join(modelsDir, dir);
 
 		// Skip if not a directory
 		if (!fs.statSync(moduleDirPath).isDirectory()) return;
+		if (skippedModules.has(dir)) return;
 
 		fs.readdirSync(moduleDirPath)
 			.filter(

@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Card, Row, Col, Statistic, Spin } from 'antd';
-import { BookOutlined, TagsOutlined, ReadOutlined, UserOutlined } from '@ant-design/icons';
+import {
+  BookOutlined,
+  TagsOutlined,
+  ReadOutlined,
+  UserOutlined,
+  CopyOutlined,
+} from '@ant-design/icons';
 import { apiService } from '../services/api.service';
 import type { DashboardStats } from '../types/entities';
 
@@ -47,8 +53,8 @@ export const Dashboard = () => {
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title="Total Categories"
-              value={stats?.totalCategories || 0}
+              title="Total Sections"
+              value={stats?.totalSections || 0}
               prefix={<TagsOutlined className="text-green-500" />}
             />
           </Card>
@@ -56,9 +62,18 @@ export const Dashboard = () => {
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title="Total Subjects"
-              value={stats?.totalSubjects || 0}
+              title="Total Contents"
+              value={stats?.totalContents || 0}
               prefix={<ReadOutlined className="text-orange-500" />}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} lg={6}>
+          <Card>
+            <Statistic
+              title="Total Copies"
+              value={stats?.totalCopies || 0}
+              prefix={<CopyOutlined className="text-purple-500" />}
             />
           </Card>
         </Col>
@@ -67,7 +82,7 @@ export const Dashboard = () => {
             <Statistic
               title="Total Admins"
               value={stats?.totalAdmins || 0}
-              prefix={<UserOutlined className="text-purple-500" />}
+              prefix={<UserOutlined className="text-gray-500" />}
             />
           </Card>
         </Col>
