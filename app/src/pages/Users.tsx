@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import {
   Table,
   Button,
@@ -17,6 +18,7 @@ import type { TablePaginationConfig } from 'antd/es/table/interface';
 import { apiService } from '../services/api.service';
 import type { User } from '../types/entities';
 import dayjs from 'dayjs';
+import { authService } from '../services/auth.service';
 
 export const Users = () => {
   const [users, setUsers] = useState<Omit<User, 'password'>[]>([]);
@@ -26,6 +28,14 @@ export const Users = () => {
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
   const [form] = Form.useForm();
+  const currentUser = authService.getCurrentUser();
+  const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
+  const isAdmin = currentUser?.role === 'ADMIN';
+  const isLibrarian = currentUser?.role === 'LIBRARIAN';
+
+  if (isLibrarian) {
+    return <Navigate to="/books" replace />;
+  }
 
   useEffect(() => {
     loadUsers();
@@ -100,7 +110,7 @@ export const Users = () => {
       dataIndex: 'role',
       key: 'role',
       render: (role: string) => (
-        <Tag color={role === 'SUPER_ADMIN' ? 'red' : 'blue'}>
+        <Tag color={role === 'SUPER_ADMIN' ? 'red' : role === 'ADMIN' ? 'blue' : 'gold'}>
           {role.replace('_', ' ')}
         </Tag>
       ),
@@ -130,6 +140,10 @@ export const Users = () => {
           <Switch
             checked={record.is_active}
             onChange={() => handleStatusToggle(record.id, record.is_active)}
+            disabled={
+              (isAdmin && (record.role === 'SUPER_ADMIN' || record.role === 'ADMIN')) ||
+              (isSuperAdmin && record.id === currentUser?.id)
+            }
             checkedChildren="Active"
             unCheckedChildren="Inactive"
           />
@@ -142,9 +156,11 @@ export const Users = () => {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Users</h1>
-        <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-          Add User
-        </Button>
+        {isSuperAdmin && (
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+            Add User
+          </Button>
+        )}
       </div>
 
       <Table
@@ -203,6 +219,7 @@ export const Users = () => {
             <Select>
               <Select.Option value="ADMIN">Admin</Select.Option>
               <Select.Option value="SUPER_ADMIN">Super Admin</Select.Option>
+              <Select.Option value="LIBRARIAN">Librarian</Select.Option>
             </Select>
           </Form.Item>
         </Form>

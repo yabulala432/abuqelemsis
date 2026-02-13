@@ -5,7 +5,7 @@ declare global {
     interface User {
       id?: string;
       email?: string;
-      role?: "SUPER_ADMIN" | "ADMIN";
+      role?: "SUPER_ADMIN" | "ADMIN" | "LIBRARIAN";
       is_active?: boolean;
     }
   }

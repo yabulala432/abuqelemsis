@@ -15,6 +15,7 @@ import type { TablePaginationConfig } from 'antd/es/table/interface';
 import { apiService } from '../services/api.service';
 import type { Content } from '../types/entities';
 import type { Database } from '../types/database';
+import { authService } from '../services/auth.service';
 
 export const Contents = () => {
   const [contents, setContents] = useState<Content[]>([]);
@@ -25,6 +26,8 @@ export const Contents = () => {
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
   const [form] = Form.useForm();
+  const currentUser = authService.getCurrentUser();
+  const isLibrarian = currentUser?.role === 'LIBRARIAN';
 
   useEffect(() => {
     loadContents();
@@ -106,40 +109,46 @@ export const Contents = () => {
       dataIndex: 'description',
       key: 'description',
     },
-    {
-      title: 'Actions',
-      key: 'actions',
-      render: (_, record) => (
-        <Space>
-          <Button
-            type="link"
-            icon={<EditOutlined />}
-            onClick={() => handleEdit(record)}
-          >
-            Edit
-          </Button>
-          <Popconfirm
-            title="Are you sure you want to delete this content?"
-            onConfirm={() => handleDelete(record.id)}
-            okText="Yes"
-            cancelText="No"
-          >
-            <Button type="link" danger icon={<DeleteOutlined />}>
-              Delete
-            </Button>
-          </Popconfirm>
-        </Space>
-      ),
-    },
+    ...(!isLibrarian
+      ? [
+          {
+            title: 'Actions',
+            key: 'actions',
+            render: (_: unknown, record: Content) => (
+              <Space>
+                <Button
+                  type="link"
+                  icon={<EditOutlined />}
+                  onClick={() => handleEdit(record)}
+                >
+                  Edit
+                </Button>
+                <Popconfirm
+                  title="Are you sure you want to delete this content?"
+                  onConfirm={() => handleDelete(record.id)}
+                  okText="Yes"
+                  cancelText="No"
+                >
+                  <Button type="link" danger icon={<DeleteOutlined />}>
+                    Delete
+                  </Button>
+                </Popconfirm>
+              </Space>
+            ),
+          } as const,
+        ]
+      : []),
   ];
 
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Contents</h1>
-        <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-          Add Content
-        </Button>
+        {!isLibrarian && (
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+            Add Content
+          </Button>
+        )}
       </div>
 
       <Table
@@ -156,25 +165,27 @@ export const Contents = () => {
         onChange={handleTableChange}
       />
 
-      <Modal
-        title={editingContent ? 'Edit Content' : 'Add Content'}
-        open={modalVisible}
-        onOk={handleSubmit}
-        onCancel={() => setModalVisible(false)}
-      >
-        <Form form={form} layout="vertical">
-          <Form.Item
-            name="name"
-            label="Name"
-            rules={[{ required: true, message: 'Please enter name' }]}
-          >
-            <Input />
-          </Form.Item>
-          <Form.Item name="description" label="Description">
-            <Input.TextArea rows={3} />
-          </Form.Item>
-        </Form>
-      </Modal>
+      {!isLibrarian && (
+        <Modal
+          title={editingContent ? 'Edit Content' : 'Add Content'}
+          open={modalVisible}
+          onOk={handleSubmit}
+          onCancel={() => setModalVisible(false)}
+        >
+          <Form form={form} layout="vertical">
+            <Form.Item
+              name="name"
+              label="Name"
+              rules={[{ required: true, message: 'Please enter name' }]}
+            >
+              <Input />
+            </Form.Item>
+            <Form.Item name="description" label="Description">
+              <Input.TextArea rows={3} />
+            </Form.Item>
+          </Form>
+        </Modal>
+      )}
     </div>
   );
 };

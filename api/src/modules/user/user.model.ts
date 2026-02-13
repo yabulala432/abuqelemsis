@@ -5,7 +5,7 @@ import { InternalServerError } from "../../errors/errors";
 import { hashPassword } from "../../utils/helper/helper";
 import logger from "../../utils/loggers/winston";
 
-export type UserRole = "SUPER_ADMIN" | "ADMIN";
+export type UserRole = "SUPER_ADMIN" | "ADMIN" | "LIBRARIAN";
 
 interface UserAttributes {
   id: string;
@@ -74,7 +74,7 @@ export default (sequelize: Sequelize): typeof User => {
         allowNull: false,
       },
       role: {
-        type: DataTypes.ENUM("SUPER_ADMIN", "ADMIN"),
+        type: DataTypes.ENUM("SUPER_ADMIN", "ADMIN", "LIBRARIAN"),
         allowNull: false,
         defaultValue: "ADMIN",
       },

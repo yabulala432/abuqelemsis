@@ -22,9 +22,11 @@ export const DashboardLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const currentUser = authService.getCurrentUser();
+  const role = currentUser?.role;
+  const isLibrarian = role === 'LIBRARIAN';
 
-  const menuItems: MenuProps['items'] = [
-    {
+  const menuItems = [
+    !isLibrarian && {
       key: '/dashboard',
       icon: <DashboardOutlined />,
       label: 'Dashboard',
@@ -48,19 +50,19 @@ export const DashboardLayout = () => {
       label: 'Contents',
       onClick: () => navigate('/contents'),
     },
-    {
+    !isLibrarian && {
       key: '/inventory-counts',
       icon: <FileTextOutlined />,
       label: 'Inventory Counts',
       onClick: () => navigate('/inventory-counts'),
     },
-    {
+    !isLibrarian && {
       key: '/users',
       icon: <UserOutlined />,
       label: 'Users',
       onClick: () => navigate('/users'),
     },
-  ];
+  ].filter(Boolean) as MenuProps['items'];
 
   const handleLogout = () => {
     authService.logout();

@@ -7,7 +7,7 @@ import config from "../config/api.config";
 export interface AuthPayload {
   id: string;
   email: string;
-  role: "SUPER_ADMIN" | "ADMIN";
+  role: "SUPER_ADMIN" | "ADMIN" | "LIBRARIAN";
   is_active: boolean;
 }
 
@@ -89,7 +89,32 @@ export const authorize =
         return res.status(403).json({ message: "Account is inactive" });
       }
 
-      // With only ADMIN and SUPER_ADMIN, allow both for now.
+      const role = user.role;
+      if (role === "SUPER_ADMIN") return next();
+
+      const permissions: Record<string, Record<string, string[]>> = {
+        ADMIN: {
+          dashboard: ["read"],
+          book: ["read", "create", "update", "delete"],
+          section: ["read", "create", "update", "delete"],
+          content: ["read", "create", "update", "delete"],
+          book_copy: ["read", "create", "update", "delete"],
+          inventory_count: ["read", "create", "update"],
+          user: ["read", "update"],
+        },
+        LIBRARIAN: {
+          book: ["read"],
+          section: ["read"],
+          content: ["read"],
+          book_copy: ["read"],
+        },
+      };
+
+      const allowed = permissions[role]?.[_resource]?.includes(_action);
+      if (!allowed) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
       return next();
     } catch (error) {
       next(error);

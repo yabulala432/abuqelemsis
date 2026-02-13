@@ -56,4 +56,60 @@ export class UserController extends BaseController<User> {
       next(err);
     }
   };
+
+  update = async (req: CustomRequest, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id;
+      if (!id) {
+        return res.status(400).json({ message: "Invalid ID" });
+      }
+
+      if (this.updateSchema) {
+        const parsed = this.updateSchema.safeParse(req.body);
+        if (!parsed.success) {
+          return res.status(400).json({
+            message: "Validation failed",
+            errors: parsed.error.issues,
+          });
+        }
+      }
+
+      const requester = req.user as any;
+      if (requester?.role === "SUPER_ADMIN" && requester?.id === id) {
+        if (req.body?.is_active === false) {
+          return res.status(400).json({
+            message: "Super admins cannot deactivate themselves.",
+          });
+        }
+      }
+
+      if (requester?.role === "ADMIN") {
+        const target = await User.findByPk(id);
+        if (!target) {
+          return res.status(404).json({ message: "Not found" });
+        }
+
+        if (target.role === "SUPER_ADMIN" || target.role === "ADMIN") {
+          return res
+            .status(403)
+            .json({ message: "Admins cannot modify admins or super admins." });
+        }
+
+        if (req.body?.role && req.body.role !== "LIBRARIAN") {
+          return res
+            .status(403)
+            .json({ message: "Admins can only assign librarian role." });
+        }
+      }
+
+      const data = await this.service.update(id, req.body);
+      if (!data) {
+        return res.status(404).json({ message: "Not found" });
+      }
+
+      return res.json(data);
+    } catch (err: any) {
+      return res.status(500).json({ message: err.message });
+    }
+  };
 }

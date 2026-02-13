@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from "react";
 import {
   Button,
   Form,
@@ -9,16 +9,25 @@ import {
   Table,
   Tag,
   message,
-} from 'antd';
-import type { ColumnsType } from 'antd/es/table';
-import { PlusOutlined, EyeOutlined, FileTextOutlined, CheckOutlined } from '@ant-design/icons';
-import { apiService } from '../services/api.service';
-import type { InventoryCount, InventoryCountItemWithBook } from '../types/entities';
+} from "antd";
+import type { ColumnsType } from "antd/es/table";
+import {
+  PlusOutlined,
+  EyeOutlined,
+  FileTextOutlined,
+  CheckOutlined,
+  MinusOutlined,
+} from "@ant-design/icons";
+import { apiService } from "../services/api.service";
+import type {
+  InventoryCount,
+  InventoryCountItemWithBook,
+} from "../types/entities";
 
 const statusColor: Record<string, string> = {
-  DRAFT: 'default',
-  IN_PROGRESS: 'blue',
-  COMPLETED: 'green',
+  DRAFT: "default",
+  IN_PROGRESS: "blue",
+  COMPLETED: "green",
 };
 
 export const InventoryCounts = () => {
@@ -27,7 +36,9 @@ export const InventoryCounts = () => {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [itemsModalOpen, setItemsModalOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
-  const [selectedCount, setSelectedCount] = useState<InventoryCount | null>(null);
+  const [selectedCount, setSelectedCount] = useState<InventoryCount | null>(
+    null,
+  );
   const [items, setItems] = useState<InventoryCountItemWithBook[]>([]);
   const [itemsLoading, setItemsLoading] = useState(false);
   const [report, setReport] = useState<{
@@ -37,7 +48,10 @@ export const InventoryCounts = () => {
     missing_count: number;
     mismatched_count: number;
   } | null>(null);
-  const [draftActuals, setDraftActuals] = useState<Record<string, number | null>>({});
+  const [draftActuals, setDraftActuals] = useState<
+    Record<string, number | null>
+  >({});
+  const [savingAll, setSavingAll] = useState(false);
   const [form] = Form.useForm();
 
   useEffect(() => {
@@ -50,7 +64,7 @@ export const InventoryCounts = () => {
       const data = await apiService.getInventoryCounts();
       setCounts(data);
     } catch (error) {
-      message.error('Failed to load inventory counts');
+      message.error("Failed to load inventory counts");
     } finally {
       setLoading(false);
     }
@@ -65,7 +79,7 @@ export const InventoryCounts = () => {
       setItems(data);
       setDraftActuals({});
     } catch (error) {
-      message.error('Failed to load count items');
+      message.error("Failed to load count items");
     } finally {
       setItemsLoading(false);
     }
@@ -79,7 +93,7 @@ export const InventoryCounts = () => {
       const data = await apiService.getInventoryCountReport(count.id);
       setReport(data);
     } catch (error) {
-      message.error('Failed to load report');
+      message.error("Failed to load report");
     }
   };
 
@@ -90,25 +104,25 @@ export const InventoryCounts = () => {
         name: values.name,
         notes: values.notes || null,
       });
-      message.success('Inventory count started');
+      message.success("Inventory count started");
       setCreateModalOpen(false);
       form.resetFields();
       loadCounts();
     } catch (error) {
-      message.error('Failed to start count');
+      message.error("Failed to start count");
     }
   };
 
   const handleComplete = async (count: InventoryCount) => {
     try {
       await apiService.updateInventoryCount(count.id, {
-        status: 'COMPLETED',
+        status: "COMPLETED",
         ended_at: new Date().toISOString(),
       });
-      message.success('Inventory count completed');
+      message.success("Inventory count completed");
       loadCounts();
     } catch (error) {
-      message.error('Failed to complete count');
+      message.error("Failed to complete count");
     }
   };
 
@@ -119,55 +133,101 @@ export const InventoryCounts = () => {
       const actual =
         draftActuals[itemId] !== undefined
           ? draftActuals[itemId]
-          : currentItem?.actual_count ?? null;
+          : (currentItem?.actual_count ?? null);
       await apiService.updateInventoryCountItem(selectedCount.id, itemId, {
         actual_count: actual ?? null,
       });
-      message.success('Count updated');
+      setDraftActuals((prev) => {
+        const next = { ...prev };
+        delete next[itemId];
+        return next;
+      });
+      message.success("Count updated");
       const data = await apiService.getInventoryCountItems(selectedCount.id);
       setItems(data);
     } catch (error) {
-      message.error('Failed to update count item');
+      message.error("Failed to update count item");
+    }
+  };
+
+  const handleSaveAll = async () => {
+    if (!selectedCount) return;
+    const dirtyItems = items.filter((item) => {
+      if (draftActuals[item.id] === undefined) return false;
+      const draftValue = draftActuals[item.id];
+      const actualValue = item.actual_count ?? null;
+      return draftValue !== actualValue;
+    });
+
+    if (!dirtyItems.length) return;
+
+    setSavingAll(true);
+    try {
+      for (const item of dirtyItems) {
+        const actual =
+          draftActuals[item.id] !== undefined
+            ? draftActuals[item.id]
+            : (item.actual_count ?? null);
+        await apiService.updateInventoryCountItem(selectedCount.id, item.id, {
+          actual_count: actual ?? null,
+        });
+      }
+      message.success("All changes saved");
+      setDraftActuals({});
+      const data = await apiService.getInventoryCountItems(selectedCount.id);
+      setItems(data);
+    } catch (error) {
+      message.error("Failed to save all changes");
+    } finally {
+      setSavingAll(false);
     }
   };
 
   const columns: ColumnsType<InventoryCount> = [
     {
-      title: 'Name',
-      dataIndex: 'name',
-      key: 'name',
+      title: "Name",
+      dataIndex: "name",
+      key: "name",
     },
     {
-      title: 'Status',
-      dataIndex: 'status',
-      key: 'status',
-      render: (status) => <Tag color={statusColor[status] || 'default'}>{status}</Tag>,
+      title: "Status",
+      dataIndex: "status",
+      key: "status",
+      render: (status) => (
+        <Tag color={statusColor[status] || "default"}>{status}</Tag>
+      ),
     },
     {
-      title: 'Started',
-      dataIndex: 'started_at',
-      key: 'started_at',
-      render: (value) => (value ? new Date(value).toLocaleString() : '-'),
+      title: "Started",
+      dataIndex: "started_at",
+      key: "started_at",
+      render: (value) => (value ? new Date(value).toLocaleString() : "-"),
     },
     {
-      title: 'Ended',
-      dataIndex: 'ended_at',
-      key: 'ended_at',
-      render: (value) => (value ? new Date(value).toLocaleString() : '-'),
+      title: "Ended",
+      dataIndex: "ended_at",
+      key: "ended_at",
+      render: (value) => (value ? new Date(value).toLocaleString() : "-"),
     },
     {
-      title: 'Actions',
-      key: 'actions',
+      title: "Actions",
+      key: "actions",
       render: (_, record) => (
         <Space>
           <Button icon={<EyeOutlined />} onClick={() => openItems(record)}>
             Count Items
           </Button>
-          <Button icon={<FileTextOutlined />} onClick={() => openReport(record)}>
+          <Button
+            icon={<FileTextOutlined />}
+            onClick={() => openReport(record)}
+          >
             Report
           </Button>
-          {record.status !== 'COMPLETED' && (
-            <Button icon={<CheckOutlined />} onClick={() => handleComplete(record)}>
+          {record.status !== "COMPLETED" && (
+            <Button
+              icon={<CheckOutlined />}
+              onClick={() => handleComplete(record)}
+            >
               Complete
             </Button>
           )}
@@ -176,73 +236,140 @@ export const InventoryCounts = () => {
     },
   ];
 
+  const isDirty = (record: InventoryCountItemWithBook) => {
+    if (draftActuals[record.id] === undefined) return false;
+    const draftValue = draftActuals[record.id];
+    const actualValue = record.actual_count ?? null;
+    return draftValue !== actualValue;
+  };
+
   const itemColumns: ColumnsType<InventoryCountItemWithBook> = useMemo(
     () => [
       {
-        title: 'Code',
-        dataIndex: ['book', 'code'],
-        key: 'code',
+        title: "Code",
+        dataIndex: ["book", "code"],
+        key: "code",
         width: 140,
       },
       {
-        title: 'Title',
-        dataIndex: ['book', 'title'],
-        key: 'title',
+        title: "Title",
+        dataIndex: ["book", "title"],
+        key: "title",
         width: 260,
       },
       {
-        title: 'Section',
-        key: 'section',
-        render: (_, record) => record.book?.section?.name || '-',
+        title: "Section",
+        key: "section",
+        render: (_, record) => record.book?.section?.name || "-",
         width: 220,
       },
       {
-        title: 'Expected',
-        dataIndex: 'expected_count',
-        key: 'expected_count',
+        title: "Expected",
+        dataIndex: "expected_count",
+        key: "expected_count",
         width: 120,
       },
       {
-        title: 'Actual',
-        key: 'actual_count',
+        title: "Actual",
+        key: "actual_count",
         width: 160,
         render: (_, record) => (
-          <InputNumber
-            min={0}
-            value={
-              draftActuals[record.id] !== undefined
-                ? draftActuals[record.id]
-                : record.actual_count ?? undefined
-            }
-            onChange={(value) =>
-              setDraftActuals((prev) => ({
-                ...prev,
-                [record.id]: value === null ? null : Number(value),
-              }))
-            }
-            style={{ width: '100%' }}
-          />
+          <div className="flex items-center gap-2">
+            <Button
+              size="large"
+              icon={<MinusOutlined />}
+              onClick={() => {
+                const current =
+                  draftActuals[record.id] !== undefined
+                    ? draftActuals[record.id]
+                    : (record.actual_count ?? 0);
+                const next = Math.max(0, Number(current) - 1);
+                setDraftActuals((prev) => ({
+                  ...prev,
+                  [record.id]: next,
+                }));
+              }}
+              style={{ width: 44, height: 40 }}
+            />
+            <InputNumber
+              min={0}
+              controls={false}
+              value={
+                draftActuals[record.id] !== undefined
+                  ? draftActuals[record.id]
+                  : (record.actual_count ?? undefined)
+              }
+              onChange={(value) =>
+                setDraftActuals((prev) => ({
+                  ...prev,
+                  [record.id]: value === null ? null : Number(value),
+                }))
+              }
+              style={{ width: "100%" }}
+            />
+            <Button
+              size="large"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                const current =
+                  draftActuals[record.id] !== undefined
+                    ? draftActuals[record.id]
+                    : (record.actual_count ?? 0);
+                const next = Number(current) + 1;
+                setDraftActuals((prev) => ({
+                  ...prev,
+                  [record.id]: next,
+                }));
+              }}
+              style={{ width: 44, height: 40 }}
+            />
+          </div>
         ),
       },
       {
-        title: 'Save',
-        key: 'save',
+        title: "Status",
+        key: "status",
+        width: 120,
+        render: (_, record) => {
+          if (isDirty(record)) {
+            return <Tag color="orange">Unsaved</Tag>;
+          }
+          if (
+            record.actual_count === null ||
+            record.actual_count === undefined
+          ) {
+            return <Tag color="default">Not counted</Tag>;
+          }
+          return <Tag color="green">Saved</Tag>;
+        },
+      },
+      {
+        title: "Save",
+        key: "save",
         width: 100,
         render: (_, record) => (
-          <Button type="primary" onClick={() => handleSaveItem(record.id)}>
+          <Button
+            type={isDirty(record) ? "primary" : "default"}
+            onClick={() => handleSaveItem(record.id)}
+            disabled={!isDirty(record)}
+          >
             Save
           </Button>
         ),
       },
     ],
-    [draftActuals, selectedCount]
+    [draftActuals, selectedCount, items],
   );
 
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Inventory Counts</h1>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateModalOpen(true)}>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={() => setCreateModalOpen(true)}
+        >
           Start New Count
         </Button>
       </div>
@@ -265,7 +392,7 @@ export const InventoryCounts = () => {
           <Form.Item
             name="name"
             label="Name"
-            rules={[{ required: true, message: 'Please enter name' }]}
+            rules={[{ required: true, message: "Please enter name" }]}
           >
             <Input />
           </Form.Item>
@@ -276,24 +403,55 @@ export const InventoryCounts = () => {
       </Modal>
 
       <Modal
-        title={selectedCount ? `Count Items - ${selectedCount.name}` : 'Count Items'}
+        title={
+          selectedCount ? `Count Items - ${selectedCount.name}` : "Count Items"
+        }
         open={itemsModalOpen}
         onCancel={() => setItemsModalOpen(false)}
         footer={null}
         width={1000}
       >
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600">
+          <span>
+            Unsaved changes:{" "}
+            {
+              items.filter((item) => {
+                if (draftActuals[item.id] === undefined) return false;
+                const draftValue = draftActuals[item.id];
+                const actualValue = item.actual_count ?? null;
+                return draftValue !== actualValue;
+              }).length
+            }
+          </span>
+          <Button
+            type="primary"
+            onClick={handleSaveAll}
+            loading={savingAll}
+            disabled={
+              !items.some((item) => {
+                if (draftActuals[item.id] === undefined) return false;
+                const draftValue = draftActuals[item.id];
+                const actualValue = item.actual_count ?? null;
+                return draftValue !== actualValue;
+              })
+            }
+          >
+            Save Progress
+          </Button>
+        </div>
         <Table
           columns={itemColumns}
           dataSource={items}
           rowKey="id"
           loading={itemsLoading}
           pagination={{ pageSize: 10 }}
+          rowClassName={(record) => (isDirty(record) ? "bg-amber-50" : "")}
           scroll={{ x: 900 }}
         />
       </Modal>
 
       <Modal
-        title={selectedCount ? `Report - ${selectedCount.name}` : 'Report'}
+        title={selectedCount ? `Report - ${selectedCount.name}` : "Report"}
         open={reportModalOpen}
         onCancel={() => setReportModalOpen(false)}
         footer={null}

@@ -6,7 +6,7 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
-export type UserRole = 'SUPER_ADMIN' | 'ADMIN';
+export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'LIBRARIAN';
 export type CopyStatus = 'AVAILABLE' | 'LOST' | 'DAMAGED';
 export type InventoryCountStatus = 'DRAFT' | 'IN_PROGRESS' | 'COMPLETED';
 

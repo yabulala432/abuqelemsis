@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const UserRoleSchema = z.enum(["SUPER_ADMIN", "ADMIN"]);
+export const UserRoleSchema = z.enum(["SUPER_ADMIN", "ADMIN", "LIBRARIAN"]);
 
 export const CreateUserSchema = z.object({
   full_name: z
