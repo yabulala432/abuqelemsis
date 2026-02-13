@@ -1,3 +1,11 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+
+/* This targets the internal container of the Ant Sider */
+.sidebar-flex-container .ant-layout-sider-children {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}

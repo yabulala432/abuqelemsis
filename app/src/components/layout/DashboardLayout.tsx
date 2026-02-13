@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Layout, Menu, Avatar, Dropdown, Button } from 'antd';
+import { useState } from "react";
+import { Outlet, useNavigate, useLocation } from "react-router-dom";
+import { Layout, Menu, Avatar, Dropdown, Button } from "antd";
 import {
   DashboardOutlined,
   BookOutlined,
@@ -11,9 +11,9 @@ import {
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
-} from '@ant-design/icons';
-import type { MenuProps } from 'antd';
-import { authService } from '../../services/auth.service';
+} from "@ant-design/icons";
+import type { MenuProps } from "antd";
+import { authService } from "../../services/auth.service";
 
 const { Header, Sider, Content } = Layout;
 
@@ -23,57 +23,57 @@ export const DashboardLayout = () => {
   const location = useLocation();
   const currentUser = authService.getCurrentUser();
   const role = currentUser?.role;
-  const isLibrarian = role === 'LIBRARIAN';
+  const isLibrarian = role === "LIBRARIAN";
 
   const menuItems = [
     !isLibrarian && {
-      key: '/dashboard',
+      key: "/dashboard",
       icon: <DashboardOutlined />,
-      label: 'Dashboard',
-      onClick: () => navigate('/dashboard'),
+      label: "Dashboard",
+      onClick: () => navigate("/dashboard"),
     },
     {
-      key: '/books',
+      key: "/books",
       icon: <BookOutlined />,
-      label: 'Books',
-      onClick: () => navigate('/books'),
+      label: "Books",
+      onClick: () => navigate("/books"),
     },
     {
-      key: '/sections',
+      key: "/sections",
       icon: <TagsOutlined />,
-      label: 'Sections',
-      onClick: () => navigate('/sections'),
+      label: "Sections",
+      onClick: () => navigate("/sections"),
     },
     {
-      key: '/contents',
+      key: "/contents",
       icon: <ReadOutlined />,
-      label: 'Contents',
-      onClick: () => navigate('/contents'),
+      label: "Contents",
+      onClick: () => navigate("/contents"),
     },
     !isLibrarian && {
-      key: '/inventory-counts',
+      key: "/inventory-counts",
       icon: <FileTextOutlined />,
-      label: 'Inventory Counts',
-      onClick: () => navigate('/inventory-counts'),
+      label: "Inventory Counts",
+      onClick: () => navigate("/inventory-counts"),
     },
     !isLibrarian && {
-      key: '/users',
+      key: "/users",
       icon: <UserOutlined />,
-      label: 'Users',
-      onClick: () => navigate('/users'),
+      label: "Users",
+      onClick: () => navigate("/users"),
     },
-  ].filter(Boolean) as MenuProps['items'];
+  ].filter(Boolean) as MenuProps["items"];
 
   const handleLogout = () => {
     authService.logout();
-    navigate('/login');
+    navigate("/login");
   };
 
-  const userMenuItems: MenuProps['items'] = [
+  const userMenuItems: MenuProps["items"] = [
     {
-      key: 'logout',
+      key: "logout",
       icon: <LogoutOutlined />,
-      label: 'Logout',
+      label: "Logout",
       onClick: handleLogout,
     },
   ];
@@ -84,44 +84,67 @@ export const DashboardLayout = () => {
         trigger={null}
         collapsible
         collapsed={collapsed}
-        className="shadow-lg"
+        theme="dark"
+        // Add the class here
+        className="sidebar-flex-container shadow-lg"
         style={{
-          overflow: 'auto',
-          height: '100vh',
-          position: 'fixed',
+          height: "100vh",
+          position: "fixed",
           left: 0,
           top: 0,
           bottom: 0,
+          zIndex: 1000,
         }}
       >
-        <div className="h-16 flex items-center justify-center border-b border-gray-700">
-          <h1 className="text-white font-bold text-lg">
-            {collapsed ? 'LMS' : 'Library System'}
-          </h1>
-        </div>
-        <Menu
-          theme="dark"
-          mode="inline"
-          selectedKeys={[location.pathname]}
-          items={menuItems}
-          className="border-r-0"
-        />
-      </Sider>
-      <Layout style={{ marginLeft: collapsed ? 80 : 200, transition: 'margin-left 0.2s' }}>
-        <Header className="bg-white shadow-sm px-6 flex items-center justify-between sticky top-0 z-10">
+        {/* 1. Header - Fixed height */}
+        <div className="h-16 flex items-center justify-between px-4 border-b border-gray-700 flex-shrink-0">
+          {!collapsed && (
+            <h1 className="text-white font-bold text-lg truncate mr-2">
+              Abuqelemsis
+            </h1>
+          )}
           <Button
             type="text"
             icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
             onClick={() => setCollapsed(!collapsed)}
-            className="text-lg"
+            className="text-lg text-white"
           />
-          <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
-            <div className="flex items-center gap-2 cursor-pointer">
-              <Avatar icon={<UserOutlined />} className="bg-blue-500" />
-              <span className="font-medium">{currentUser?.email}</span>
+        </div>
+
+        {/* 2. Menu - Grows to fill space */}
+        <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden" }}>
+          <Menu
+            theme="dark"
+            mode="inline"
+            selectedKeys={[location.pathname]}
+            items={menuItems}
+            className="border-r-0"
+          />
+        </div>
+
+        {/* 3. User Dropdown - Stays at bottom because of flex: 1 above */}
+        <div className="p-4 border-t border-gray-700 flex-shrink-0">
+          <Dropdown menu={{ items: userMenuItems }} placement="topRight">
+            <div className="flex items-center gap-3 cursor-pointer hover:bg-gray-800 p-2 rounded transition-colors overflow-hidden">
+              <Avatar
+                icon={<UserOutlined />}
+                className="bg-blue-500 flex-shrink-0"
+              />
+              {!collapsed && (
+                <span className="font-medium text-white truncate">
+                  {currentUser?.email}
+                </span>
+              )}
             </div>
           </Dropdown>
-        </Header>
+        </div>
+      </Sider>
+      <Layout
+        style={{
+          marginLeft: collapsed ? 80 : 200,
+          transition: "margin-left 0.2s",
+        }}
+      >
         <Content className="m-6 p-6 bg-white rounded-lg shadow-sm min-h-[calc(100vh-88px)]">
           <Outlet />
         </Content>

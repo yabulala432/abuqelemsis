@@ -10,12 +10,15 @@ import {
   message,
   Popconfirm,
   InputNumber,
+  MenuProps,
+  Dropdown,
 } from "antd";
 import {
   PlusOutlined,
   EditOutlined,
   DeleteOutlined,
   SearchOutlined,
+  MoreOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import type { TablePaginationConfig } from "antd/es/table/interface";
@@ -211,49 +214,65 @@ export const Books = () => {
     },
     ...(!isLibrarian
       ? [
+          // Inside your ColumnsType array...
           {
             title: "Actions",
             key: "actions",
             fixed: "right" as const,
-            width: 140,
-            render: (_: unknown, record: BookWithRelations) => (
-              <Space>
-                <Button
-                  type="link"
-                  icon={<EditOutlined />}
-                  onClick={() => handleEdit(record)}
+            width: 80, // Reduced width since it's just an icon now
+            render: (_: unknown, record: BookWithRelations) => {
+              // Define the menu items for the dropdown
+              const items: MenuProps["items"] = [
+                {
+                  key: "edit",
+                  label: "Edit",
+                  icon: <EditOutlined />,
+                  onClick: () => handleEdit(record),
+                },
+                {
+                  key: "delete",
+                  label: "Delete",
+                  icon: <DeleteOutlined />,
+                  danger: true,
+                  onClick: () => {
+                    // Trigger Popconfirm manually or use Modal.confirm
+                    Modal.confirm({
+                      title: "Are you sure you want to delete this book?",
+                      okText: "Yes",
+                      okType: "danger",
+                      cancelText: "No",
+                      onOk: () => handleDelete(record.id),
+                    });
+                  },
+                },
+              ];
+
+              return (
+                <Dropdown
+                  menu={{ items }}
+                  trigger={["click"]}
+                  placement="bottomRight"
                 >
-                  Edit
-                </Button>
-                <Popconfirm
-                  title="Are you sure you want to delete this book?"
-                  onConfirm={() => handleDelete(record.id)}
-                  okText="Yes"
-                  cancelText="No"
-                >
-                  <Button type="link" danger icon={<DeleteOutlined />}>
-                    Delete
-                  </Button>
-                </Popconfirm>
-              </Space>
-            ),
-          } as const,
+                  <Button
+                    type="text"
+                    icon={<MoreOutlined style={{ fontSize: "18px" }} />}
+                  />
+                </Dropdown>
+              );
+            },
+          },
         ]
       : []),
   ];
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Books</h1>
-        {!isLibrarian && (
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-            Add Book
-          </Button>
-        )}
-      </div>
+      {/* <div className="flex justify-between items-center mb-6">
+        <h1 className="text-2xl font-bold">Booksd</h1>
+        
+      </div> */}
 
-      <div className="mb-4 flex items-center gap-4 flex-wrap">
+      <div className="mb-2 w-full gap-4 items-center flex">
         <Input
           placeholder="Search by title, author, or code"
           prefix={<SearchOutlined />}
@@ -297,6 +316,16 @@ export const Books = () => {
             label: content.name,
           }))}
         />
+        {!isLibrarian && (
+          <Button
+            className="ml-auto"
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={handleAdd}
+          >
+            Add Book
+          </Button>
+        )}
       </div>
 
       <div className="overflow-x-auto">
@@ -322,27 +351,37 @@ export const Books = () => {
           open={modalVisible}
           onOk={handleSubmit}
           onCancel={() => setModalVisible(false)}
-          width={800}
+          width={1000} // Slightly wider to accommodate 3 columns
+          centered // Centers it on screen
+          bodyStyle={{
+            maxHeight: "70vh",
+            overflowY: "auto",
+            padding: "10px 24px",
+          }} // Limits height if it grows
         >
-          <Form form={form} layout="vertical">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Form.Item
-                name="code"
-                label="Code"
-                rules={[{ required: true, message: "Please enter code" }]}
-              >
+          <Form
+            form={form}
+            layout="vertical"
+            requiredMark="optional"
+            size="small" // Makes inputs and labels more compact
+          >
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-x-4 gap-y-1">
+              {/* Row 1 */}
+              <Form.Item name="code" label="Code" rules={[{ required: true }]}>
                 <Input />
               </Form.Item>
               <Form.Item
                 name="title"
                 label="Title"
-                rules={[{ required: true, message: "Please enter title" }]}
+                rules={[{ required: true }]}
               >
                 <Input />
               </Form.Item>
               <Form.Item name="author" label="Author">
                 <Input />
               </Form.Item>
+
+              {/* Row 2 */}
               <Form.Item name="publisher" label="Publisher">
                 <Input />
               </Form.Item>
@@ -352,56 +391,60 @@ export const Books = () => {
               <Form.Item name="translator" label="Translator">
                 <Input />
               </Form.Item>
+
+              {/* Row 3 */}
               <Form.Item name="donor_name" label="Donor Name">
                 <Input />
               </Form.Item>
               <Form.Item name="price" label="Price">
-                <InputNumber style={{ width: "100%" }} min={0} />
+                <InputNumber className="w-full" min={0} />
               </Form.Item>
+              <Form.Item name="age_range" label="Age Range">
+                <Input />
+              </Form.Item>
+
+              {/* Row 4 */}
               <Form.Item name="received_by" label="Received By">
                 <Input />
               </Form.Item>
-              <Form.Item name="received_month" label="Received Month">
+              <Form.Item name="received_month" label="Month">
                 <Input />
               </Form.Item>
-              <Form.Item name="received_year" label="Received Year">
+              <Form.Item name="received_year" label="Year">
                 <Input />
               </Form.Item>
+
+              {/* Row 5 - Spanning columns for better look */}
               <Form.Item
                 name="design_illustration"
                 label="Design / Illustration"
               >
                 <Input />
               </Form.Item>
-              <Form.Item name="age_range" label="Age Range">
-                <Input />
-              </Form.Item>
               <Form.Item name="total_copies" label="Total Copies">
-                <InputNumber style={{ width: "100%" }} min={0} />
+                <InputNumber className="w-full" min={0} />
               </Form.Item>
               <Form.Item
                 name="section_id"
                 label="Section"
-                rules={[{ required: true, message: "Please select section" }]}
+                rules={[{ required: true }]}
               >
-                <Select placeholder="Select section">
-                  {sections.map((section) => (
-                    <Select.Option key={section.id} value={section.id}>
-                      {section.name}
-                    </Select.Option>
-                  ))}
-                </Select>
-              </Form.Item>
-              <Form.Item name="content_ids" label="Contents">
-                <Select mode="multiple" placeholder="Select contents">
-                  {contents.map((content) => (
-                    <Select.Option key={content.id} value={content.id}>
-                      {content.name}
-                    </Select.Option>
-                  ))}
-                </Select>
+                <Select
+                  options={sections.map((s) => ({
+                    value: s.id,
+                    label: s.name,
+                  }))}
+                />
               </Form.Item>
             </div>
+
+            {/* Full width row for multi-select */}
+            <Form.Item name="content_ids" label="Contents" className="mb-0">
+              <Select
+                mode="multiple"
+                options={contents.map((c) => ({ value: c.id, label: c.name }))}
+              />
+            </Form.Item>
           </Form>
         </Modal>
       )}
