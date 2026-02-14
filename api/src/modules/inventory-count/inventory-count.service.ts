@@ -1,13 +1,13 @@
 import sequelize from "../../shared/sequelize";
 import { Book } from "../book/book.model";
-import { InventoryCount } from "./inventory-count.model";
+import { InventoryCount, InventoryCountStatus } from "./inventory-count.model";
 import { InventoryCountItem } from "./inventory-count-item.model";
 
 export class InventoryCountService {
   async createCount(payload: {
     name: string;
     notes?: string | null;
-    status?: string;
+    status?: InventoryCountStatus;
     started_at?: string | null;
   }) {
     return sequelize.transaction(async (transaction) => {
@@ -16,9 +16,11 @@ export class InventoryCountService {
           name: payload.name,
           notes: payload.notes ?? null,
           status: payload.status ?? "IN_PROGRESS",
-          started_at: payload.started_at ? new Date(payload.started_at) : new Date(),
+          started_at: payload.started_at
+            ? new Date(payload.started_at)
+            : new Date(),
         },
-        { transaction }
+        { transaction },
       );
 
       const books = await Book.findAll({
@@ -72,7 +74,14 @@ export class InventoryCountService {
       include: [
         {
           association: "book",
-          attributes: ["id", "code", "title", "author", "total_copies", "section_id"],
+          attributes: [
+            "id",
+            "code",
+            "title",
+            "author",
+            "total_copies",
+            "section_id",
+          ],
           include: [
             {
               association: "section",
