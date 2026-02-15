@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
-import { Layout, Menu, Avatar, Dropdown, Button } from "antd";
+import { Layout, Menu, Avatar, Dropdown, Button, Select, Switch, Space } from "antd";
 import {
   DashboardOutlined,
   BookOutlined,
@@ -14,13 +14,15 @@ import {
 } from "@ant-design/icons";
 import type { MenuProps } from "antd";
 import { authService } from "../../services/auth.service";
+import { useAppSettings } from "../../contexts/AppSettingsContext";
 
-const { Header, Sider, Content } = Layout;
+const { Sider, Content } = Layout;
 
 export const DashboardLayout = () => {
   const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const { language, setLanguage, themeMode, setThemeMode, t } = useAppSettings();
   const currentUser = authService.getCurrentUser();
   const role = currentUser?.role;
   const isLibrarian = role === "LIBRARIAN";
@@ -29,37 +31,37 @@ export const DashboardLayout = () => {
     !isLibrarian && {
       key: "/dashboard",
       icon: <DashboardOutlined />,
-      label: "Dashboard",
+      label: t("dashboard"),
       onClick: () => navigate("/dashboard"),
     },
     {
       key: "/books",
       icon: <BookOutlined />,
-      label: "Books",
+      label: t("books"),
       onClick: () => navigate("/books"),
     },
     {
       key: "/sections",
       icon: <TagsOutlined />,
-      label: "Sections",
+      label: t("sections"),
       onClick: () => navigate("/sections"),
     },
     {
       key: "/contents",
       icon: <ReadOutlined />,
-      label: "Contents",
+      label: t("contents"),
       onClick: () => navigate("/contents"),
     },
     !isLibrarian && {
       key: "/inventory-counts",
       icon: <FileTextOutlined />,
-      label: "Inventory Counts",
+      label: t("inventoryCounts"),
       onClick: () => navigate("/inventory-counts"),
     },
     !isLibrarian && {
       key: "/users",
       icon: <UserOutlined />,
-      label: "Users",
+      label: t("users"),
       onClick: () => navigate("/users"),
     },
   ].filter(Boolean) as MenuProps["items"];
@@ -73,7 +75,7 @@ export const DashboardLayout = () => {
     {
       key: "logout",
       icon: <LogoutOutlined />,
-      label: "Logout",
+      label: t("logout"),
       onClick: handleLogout,
     },
   ];
@@ -100,7 +102,7 @@ export const DashboardLayout = () => {
         <div className="h-16 flex items-center justify-between px-4 border-b border-gray-700 flex-shrink-0">
           {!collapsed && (
             <h1 className="text-white font-bold text-lg truncate mr-2">
-              Abuqelemsis
+              {t("appName")}
             </h1>
           )}
           <Button
@@ -145,8 +147,33 @@ export const DashboardLayout = () => {
           transition: "margin-left 0.2s",
         }}
       >
-        <Content className="m-6 p-6 bg-white rounded-lg shadow-sm min-h-[calc(100vh-88px)]">
+        <Content className="m-6 min-h-[calc(100vh-88px)]">
+          <div className="mb-4 flex items-center justify-end">
+            <Space size="middle">
+              <span>{t("language")}:</span>
+              <Select
+                value={language}
+                onChange={(value) => setLanguage(value as "en" | "am")}
+                style={{ width: 130 }}
+                options={[
+                  { value: "en", label: "English" },
+                  { value: "am", label: "አማርኛ" },
+                ]}
+              />
+              <span>{t("theme")}:</span>
+              <Switch
+                checked={themeMode === "dark"}
+                checkedChildren={t("dark")}
+                unCheckedChildren={t("light")}
+                onChange={(checked) =>
+                  setThemeMode(checked ? "dark" : "light")
+                }
+              />
+            </Space>
+          </div>
+          <div className="app-main-content p-6 rounded-lg shadow-sm">
           <Outlet />
+          </div>
         </Content>
       </Layout>
     </Layout>

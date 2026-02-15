@@ -97,7 +97,27 @@ export class InventoryCountController {
   report = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const data = await this.service.report(req.params.id);
+      if (!data) return res.status(404).json({ message: "Not found" });
       return res.json(data);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  exportReport = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const data = await this.service.exportReportWorkbook(req.params.id);
+      if (!data) return res.status(404).json({ message: "Not found" });
+
+      res.setHeader(
+        "Content-Type",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      );
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="${data.fileName}"`,
+      );
+      return res.send(data.buffer);
     } catch (error) {
       next(error);
     }

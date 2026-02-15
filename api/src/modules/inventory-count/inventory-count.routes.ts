@@ -47,5 +47,11 @@ router.get(
   authorize("read", "inventory_count"),
   controller.report
 );
+router.get(
+  "/:id/report/export",
+  authenticateHeader,
+  authorize("read", "inventory_count"),
+  controller.exportReport
+);
 
 export default router;

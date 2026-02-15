@@ -2,10 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
+body {
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+body.app-theme-dark {
+  background: #0d1317;
+  color: #e5e7eb;
+}
+
+body.app-theme-light {
+  background: #f6f7f9;
+  color: #0f172a;
+}
 
 /* This targets the internal container of the Ant Sider */
 .sidebar-flex-container .ant-layout-sider-children {
   display: flex;
   flex-direction: column;
   height: 100%;
+}
+
+.sidebar-flex-container.ant-layout-sider,
+.sidebar-flex-container .ant-menu-dark,
+.sidebar-flex-container .ant-layout-sider-trigger {
+  background: #0f3d2e !important;
+}
+
+body.app-theme-dark .app-main-content {
+  background: #111b21 !important;
+}
+
+body.app-theme-light .app-main-content {
+  background: #ffffff !important;
 }

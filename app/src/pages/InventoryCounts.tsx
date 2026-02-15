@@ -23,6 +23,7 @@ import type {
   InventoryCount,
   InventoryCountItemWithBook,
 } from "../types/entities";
+import { useAppSettings } from "../contexts/AppSettingsContext";
 
 const statusColor: Record<string, string> = {
   DRAFT: "default",
@@ -31,27 +32,23 @@ const statusColor: Record<string, string> = {
 };
 
 export const InventoryCounts = () => {
+  const { t } = useAppSettings();
   const [counts, setCounts] = useState<InventoryCount[]>([]);
   const [loading, setLoading] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [itemsModalOpen, setItemsModalOpen] = useState(false);
-  const [reportModalOpen, setReportModalOpen] = useState(false);
   const [selectedCount, setSelectedCount] = useState<InventoryCount | null>(
     null,
   );
   const [items, setItems] = useState<InventoryCountItemWithBook[]>([]);
   const [itemsLoading, setItemsLoading] = useState(false);
-  const [report, setReport] = useState<{
-    total_expected: number;
-    total_actual: number;
-    total_difference: number;
-    missing_count: number;
-    mismatched_count: number;
-  } | null>(null);
   const [draftActuals, setDraftActuals] = useState<
     Record<string, number | null>
   >({});
   const [savingAll, setSavingAll] = useState(false);
+  const [exportingReportId, setExportingReportId] = useState<string | null>(
+    null,
+  );
   const [form] = Form.useForm();
 
   useEffect(() => {
@@ -63,8 +60,8 @@ export const InventoryCounts = () => {
     try {
       const data = await apiService.getInventoryCounts();
       setCounts(data);
-    } catch (error) {
-      message.error("Failed to load inventory counts");
+    } catch {
+      message.error(t("loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -78,22 +75,22 @@ export const InventoryCounts = () => {
       const data = await apiService.getInventoryCountItems(count.id);
       setItems(data);
       setDraftActuals({});
-    } catch (error) {
-      message.error("Failed to load count items");
+    } catch {
+      message.error(t("loadFailed"));
     } finally {
       setItemsLoading(false);
     }
   };
 
-  const openReport = async (count: InventoryCount) => {
-    setSelectedCount(count);
-    setReportModalOpen(true);
-    setReport(null);
+  const handleExportReport = async (count: InventoryCount) => {
+    setExportingReportId(count.id);
     try {
-      const data = await apiService.getInventoryCountReport(count.id);
-      setReport(data);
-    } catch (error) {
-      message.error("Failed to load report");
+      await apiService.exportInventoryCountReport(count.id);
+      message.success(t("exportStarted"));
+    } catch {
+      message.error(t("exportFailed"));
+    } finally {
+      setExportingReportId(null);
     }
   };
 
@@ -104,12 +101,12 @@ export const InventoryCounts = () => {
         name: values.name,
         notes: values.notes || null,
       });
-      message.success("Inventory count started");
+      message.success(t("startInventoryCount"));
       setCreateModalOpen(false);
       form.resetFields();
       loadCounts();
-    } catch (error) {
-      message.error("Failed to start count");
+    } catch {
+      message.error(t("loadFailed"));
     }
   };
 
@@ -119,10 +116,10 @@ export const InventoryCounts = () => {
         status: "COMPLETED",
         ended_at: new Date().toISOString(),
       });
-      message.success("Inventory count completed");
+      message.success(t("complete"));
       loadCounts();
-    } catch (error) {
-      message.error("Failed to complete count");
+    } catch {
+      message.error(t("loadFailed"));
     }
   };
 
@@ -142,11 +139,10 @@ export const InventoryCounts = () => {
         delete next[itemId];
         return next;
       });
-      message.success("Count updated");
       const data = await apiService.getInventoryCountItems(selectedCount.id);
       setItems(data);
-    } catch (error) {
-      message.error("Failed to update count item");
+    } catch {
+      message.error(t("loadFailed"));
     }
   };
 
@@ -172,12 +168,11 @@ export const InventoryCounts = () => {
           actual_count: actual ?? null,
         });
       }
-      message.success("All changes saved");
       setDraftActuals({});
       const data = await apiService.getInventoryCountItems(selectedCount.id);
       setItems(data);
-    } catch (error) {
-      message.error("Failed to save all changes");
+    } catch {
+      message.error(t("loadFailed"));
     } finally {
       setSavingAll(false);
     }
@@ -185,12 +180,12 @@ export const InventoryCounts = () => {
 
   const columns: ColumnsType<InventoryCount> = [
     {
-      title: "Name",
+      title: t("name"),
       dataIndex: "name",
       key: "name",
     },
     {
-      title: "Status",
+      title: t("status"),
       dataIndex: "status",
       key: "status",
       render: (status) => (
@@ -198,37 +193,38 @@ export const InventoryCounts = () => {
       ),
     },
     {
-      title: "Started",
+      title: t("started"),
       dataIndex: "started_at",
       key: "started_at",
       render: (value) => (value ? new Date(value).toLocaleString() : "-"),
     },
     {
-      title: "Ended",
+      title: t("ended"),
       dataIndex: "ended_at",
       key: "ended_at",
       render: (value) => (value ? new Date(value).toLocaleString() : "-"),
     },
     {
-      title: "Actions",
+      title: t("actions"),
       key: "actions",
       render: (_, record) => (
         <Space>
           <Button icon={<EyeOutlined />} onClick={() => openItems(record)}>
-            Count Items
+            {t("countItems")}
           </Button>
           <Button
             icon={<FileTextOutlined />}
-            onClick={() => openReport(record)}
+            onClick={() => handleExportReport(record)}
+            loading={exportingReportId === record.id}
           >
-            Report
+            {t("exportReport")}
           </Button>
           {record.status !== "COMPLETED" && (
             <Button
               icon={<CheckOutlined />}
               onClick={() => handleComplete(record)}
             >
-              Complete
+              {t("complete")}
             </Button>
           )}
         </Space>
@@ -327,20 +323,20 @@ export const InventoryCounts = () => {
         ),
       },
       {
-        title: "Status",
+        title: t("status"),
         key: "status",
         width: 120,
         render: (_, record) => {
           if (isDirty(record)) {
-            return <Tag color="orange">Unsaved</Tag>;
+            return <Tag color="orange">{t("unsaved")}</Tag>;
           }
           if (
             record.actual_count === null ||
             record.actual_count === undefined
           ) {
-            return <Tag color="default">Not counted</Tag>;
+            return <Tag color="default">{t("notCounted")}</Tag>;
           }
-          return <Tag color="green">Saved</Tag>;
+          return <Tag color="green">{t("saved")}</Tag>;
         },
       },
       {
@@ -358,19 +354,19 @@ export const InventoryCounts = () => {
         ),
       },
     ],
-    [draftActuals, selectedCount, items],
+    [draftActuals, selectedCount, items, t],
   );
 
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Inventory Counts</h1>
+        <h1 className="text-2xl font-bold">{t("inventoryTitle")}</h1>
         <Button
           type="primary"
           icon={<PlusOutlined />}
           onClick={() => setCreateModalOpen(true)}
         >
-          Start New Count
+          {t("startNewCount")}
         </Button>
       </div>
 
@@ -383,7 +379,7 @@ export const InventoryCounts = () => {
       />
 
       <Modal
-        title="Start Inventory Count"
+        title={t("startInventoryCount")}
         open={createModalOpen}
         onOk={handleCreate}
         onCancel={() => setCreateModalOpen(false)}
@@ -391,12 +387,12 @@ export const InventoryCounts = () => {
         <Form form={form} layout="vertical">
           <Form.Item
             name="name"
-            label="Name"
+            label={t("name")}
             rules={[{ required: true, message: "Please enter name" }]}
           >
             <Input />
           </Form.Item>
-          <Form.Item name="notes" label="Notes">
+          <Form.Item name="notes" label={t("notes")}>
             <Input.TextArea rows={3} />
           </Form.Item>
         </Form>
@@ -404,7 +400,9 @@ export const InventoryCounts = () => {
 
       <Modal
         title={
-          selectedCount ? `Count Items - ${selectedCount.name}` : "Count Items"
+          selectedCount
+            ? `${t("countItems")} - ${selectedCount.name}`
+            : t("countItems")
         }
         open={itemsModalOpen}
         onCancel={() => setItemsModalOpen(false)}
@@ -413,7 +411,7 @@ export const InventoryCounts = () => {
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600">
           <span>
-            Unsaved changes:{" "}
+            {t("unsavedChanges")}: {" "}
             {
               items.filter((item) => {
                 if (draftActuals[item.id] === undefined) return false;
@@ -436,7 +434,7 @@ export const InventoryCounts = () => {
               })
             }
           >
-            Save Progress
+            {t("saveProgress")}
           </Button>
         </div>
         <Table
@@ -448,25 +446,6 @@ export const InventoryCounts = () => {
           rowClassName={(record) => (isDirty(record) ? "bg-amber-50" : "")}
           scroll={{ x: 900 }}
         />
-      </Modal>
-
-      <Modal
-        title={selectedCount ? `Report - ${selectedCount.name}` : "Report"}
-        open={reportModalOpen}
-        onCancel={() => setReportModalOpen(false)}
-        footer={null}
-      >
-        {report ? (
-          <div className="space-y-2">
-            <p>Total Expected: {report.total_expected}</p>
-            <p>Total Actual: {report.total_actual}</p>
-            <p>Total Difference: {report.total_difference}</p>
-            <p>Missing Count Entries: {report.missing_count}</p>
-            <p>Mismatched Items: {report.mismatched_count}</p>
-          </div>
-        ) : (
-          <p>No report data.</p>
-        )}
       </Modal>
     </div>
   );

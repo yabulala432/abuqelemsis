@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { ConfigProvider } from 'antd';
+import { ConfigProvider, theme } from 'antd';
 import { Login } from './pages/Login';
 import { Dashboard } from './pages/Dashboard';
 import { Books } from './pages/Books';
@@ -10,6 +10,7 @@ import { Users } from './pages/Users';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { authService } from './services/auth.service';
+import { useAppSettings } from './contexts/AppSettingsContext';
 
 const RoleRoute: React.FC<{ roles: string[]; children: React.ReactNode }> = ({ roles, children }) => {
   const user = authService.getCurrentUser();
@@ -20,11 +21,16 @@ const RoleRoute: React.FC<{ roles: string[]; children: React.ReactNode }> = ({ r
 };
 
 function App() {
+  const { themeMode } = useAppSettings();
+
   return (
     <ConfigProvider
       theme={{
+        algorithm:
+          themeMode === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
         token: {
-          colorPrimary: '#1890ff',
+          colorPrimary: '#0f8a5f',
+          colorBgBase: themeMode === 'dark' ? '#0f1418' : '#f6f7f9',
         },
       }}
     >

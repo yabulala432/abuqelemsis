@@ -6,9 +6,7 @@ import {
   Form,
   Input,
   Select,
-  Space,
   message,
-  Popconfirm,
   InputNumber,
   MenuProps,
   Dropdown,
@@ -19,6 +17,7 @@ import {
   DeleteOutlined,
   SearchOutlined,
   MoreOutlined,
+  DownloadOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import type { TablePaginationConfig } from "antd/es/table/interface";
@@ -26,8 +25,10 @@ import { apiService } from "../services/api.service";
 import type { BookWithRelations, Content, Section } from "../types/entities";
 import type { Database } from "../types/database";
 import { authService } from "../services/auth.service";
+import { useAppSettings } from "../contexts/AppSettingsContext";
 
 export const Books = () => {
+  const { t } = useAppSettings();
   const [books, setBooks] = useState<BookWithRelations[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
   const [contents, setContents] = useState<Content[]>([]);
@@ -46,6 +47,7 @@ export const Books = () => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
+  const [exportingMainData, setExportingMainData] = useState(false);
   const [form] = Form.useForm();
   const currentUser = authService.getCurrentUser();
   const isLibrarian = currentUser?.role === "LIBRARIAN";
@@ -163,6 +165,18 @@ export const Books = () => {
     setPageSize(size);
   };
 
+  const handleExportMainData = async () => {
+    setExportingMainData(true);
+    try {
+      await apiService.exportBooksMainData();
+      message.success(t("exportStarted"));
+    } catch {
+      message.error(t("exportFailed"));
+    } finally {
+      setExportingMainData(false);
+    }
+  };
+
   const sectionMap = useMemo(() => {
     const map = new Map<string, Section>();
     sections.forEach((section) => map.set(section.id, section));
@@ -274,7 +288,7 @@ export const Books = () => {
 
       <div className="mb-2 w-full gap-4 items-center flex">
         <Input
-          placeholder="Search by title, author, or code"
+          placeholder={t("searchBooks")}
           prefix={<SearchOutlined />}
           onChange={(e) => {
             setSearchText(e.target.value);
@@ -285,7 +299,7 @@ export const Books = () => {
         <Select
           showSearch
           allowClear
-          placeholder="Filter by section"
+          placeholder={t("filterBySection")}
           value={sectionFilter}
           optionFilterProp="label"
           onChange={(value) => {
@@ -303,7 +317,7 @@ export const Books = () => {
         <Select
           showSearch
           allowClear
-          placeholder="Filter by content"
+          placeholder={t("filterByContent")}
           value={contentFilter}
           optionFilterProp="label"
           onChange={(value) => {
@@ -316,6 +330,13 @@ export const Books = () => {
             label: content.name,
           }))}
         />
+        <Button
+          icon={<DownloadOutlined />}
+          onClick={handleExportMainData}
+          loading={exportingMainData}
+        >
+          {t("exportMainData")}
+        </Button>
         {!isLibrarian && (
           <Button
             className="ml-auto"
@@ -323,7 +344,7 @@ export const Books = () => {
             icon={<PlusOutlined />}
             onClick={handleAdd}
           >
-            Add Book
+            {t("addBook")}
           </Button>
         )}
       </div>

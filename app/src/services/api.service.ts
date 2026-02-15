@@ -69,6 +69,36 @@ const request = async <T>(path: string, options: RequestInit = {}): Promise<T> =
   return response.json() as Promise<T>;
 };
 
+const downloadFile = async (path: string, fallbackName: string) => {
+  const token = authService.getToken();
+  const response = await fetch(`${API_URL}${path}`, {
+    method: 'GET',
+    headers: token
+      ? {
+          Authorization: `Bearer ${token}`,
+        }
+      : {},
+  });
+
+  if (!response.ok) {
+    throw new Error('Download failed');
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get('content-disposition') || '';
+  const fileNameMatch = disposition.match(/filename=\"?([^"]+)\"?/i);
+  const fileName = fileNameMatch?.[1] || fallbackName;
+
+  const url = window.URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.URL.revokeObjectURL(url);
+};
+
 const buildQuery = (params: Record<string, string | number | undefined | null>) => {
   const query = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
@@ -239,12 +269,40 @@ export const apiService = {
     total_expected: number;
     total_actual: number;
     total_difference: number;
-    missing_count: number;
-    mismatched_count: number;
+    not_counted_items: number;
+    matched_items: number;
+    mismatched_items: number;
+    missing_books: number;
+    increased_books: number;
+    missing_quantity: number;
+    increased_quantity: number;
+    rows: Array<{
+      item_id: string;
+      book_id: string;
+      code: string;
+      title: string;
+      author: string | null;
+      section: string | null;
+      expected_count: number;
+      actual_count: number | null;
+      difference: number;
+      status: 'NOT_COUNTED' | 'MATCHED' | 'MISSING' | 'INCREASED';
+      missing_quantity: number;
+      increased_quantity: number;
+      notes: string | null;
+    }>;
   }> {
     return request(`/inventory-counts/${id}/report`, {
       method: 'GET',
     });
+  },
+
+  async exportInventoryCountReport(id: string): Promise<void> {
+    await downloadFile(`/inventory-counts/${id}/report/export`, `inventory-report-${id}.xlsx`);
+  },
+
+  async exportBooksMainData(): Promise<void> {
+    await downloadFile('/books/export/main-data', `main_data_export_${Date.now()}.xlsx`);
   },
 
   async getUsersPaged(page = 1, limit = 10): Promise<PaginatedResponse<Omit<User, 'password'>>> {
