@@ -156,8 +156,8 @@ export const DashboardLayout = () => {
                 onChange={(value) => setLanguage(value as "en" | "am")}
                 style={{ width: 130 }}
                 options={[
-                  { value: "en", label: "English" },
-                  { value: "am", label: "አማርኛ" },
+                  { value: "en", label: t("english") },
+                  { value: "am", label: t("amharic") },
                 ]}
               />
               <span>{t("theme")}:</span>

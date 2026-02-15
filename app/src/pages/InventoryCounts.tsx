@@ -242,31 +242,31 @@ export const InventoryCounts = () => {
   const itemColumns: ColumnsType<InventoryCountItemWithBook> = useMemo(
     () => [
       {
-        title: "Code",
+        title: t("code"),
         dataIndex: ["book", "code"],
         key: "code",
         width: 140,
       },
       {
-        title: "Title",
+        title: t("title"),
         dataIndex: ["book", "title"],
         key: "title",
         width: 260,
       },
       {
-        title: "Section",
+        title: t("section"),
         key: "section",
         render: (_, record) => record.book?.section?.name || "-",
         width: 220,
       },
       {
-        title: "Expected",
+        title: t("expected"),
         dataIndex: "expected_count",
         key: "expected_count",
         width: 120,
       },
       {
-        title: "Actual",
+        title: t("actual"),
         key: "actual_count",
         width: 160,
         render: (_, record) => (
@@ -340,7 +340,7 @@ export const InventoryCounts = () => {
         },
       },
       {
-        title: "Save",
+        title: t("save"),
         key: "save",
         width: 100,
         render: (_, record) => (
@@ -349,7 +349,7 @@ export const InventoryCounts = () => {
             onClick={() => handleSaveItem(record.id)}
             disabled={!isDirty(record)}
           >
-            Save
+            {t("save")}
           </Button>
         ),
       },
@@ -383,12 +383,14 @@ export const InventoryCounts = () => {
         open={createModalOpen}
         onOk={handleCreate}
         onCancel={() => setCreateModalOpen(false)}
+        okText={t("save")}
+        cancelText={t("cancel")}
       >
         <Form form={form} layout="vertical">
           <Form.Item
             name="name"
             label={t("name")}
-            rules={[{ required: true, message: "Please enter name" }]}
+            rules={[{ required: true, message: t("pleaseEnterName") }]}
           >
             <Input />
           </Form.Item>

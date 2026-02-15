@@ -17,8 +17,10 @@ import { apiService } from '../services/api.service';
 import type { Section } from '../types/entities';
 import type { Database } from '../types/database';
 import { authService } from '../services/auth.service';
+import { useAppSettings } from '../contexts/AppSettingsContext';
 
 export const Sections = () => {
+  const { t } = useAppSettings();
   const [sections, setSections] = useState<Section[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
@@ -40,8 +42,8 @@ export const Sections = () => {
       const result = await apiService.getSectionsPaged(page, pageSize);
       setSections(result.data);
       setTotal(result.pagination.total);
-    } catch (error) {
-      message.error('Failed to load sections');
+    } catch {
+      message.error(t('failedLoadSections'));
     } finally {
       setLoading(false);
     }
@@ -62,10 +64,10 @@ export const Sections = () => {
   const handleDelete = async (id: string) => {
     try {
       await apiService.deleteSection(id);
-      message.success('Section deleted successfully');
+      message.success(t('sectionDeleted'));
       loadSections();
-    } catch (error) {
-      message.error('Failed to delete section');
+    } catch {
+      message.error(t('failedDeleteSection'));
     }
   };
 
@@ -80,15 +82,15 @@ export const Sections = () => {
 
       if (editingSection) {
         await apiService.updateSection(editingSection.id, sectionData);
-        message.success('Section updated successfully');
+        message.success(t('sectionUpdated'));
       } else {
         await apiService.createSection(sectionData);
-        message.success('Section created successfully');
+        message.success(t('sectionCreated'));
       }
       setModalVisible(false);
       loadSections();
-    } catch (error) {
-      message.error('Failed to save section');
+    } catch {
+      message.error(t('failedSaveSection'));
     }
   };
 
@@ -101,27 +103,27 @@ export const Sections = () => {
 
   const columns: ColumnsType<Section> = [
     {
-      title: 'Sheet Index',
+      title: t('sheetIndex'),
       dataIndex: 'sheet_index',
       key: 'sheet_index',
       sorter: (a, b) => (a.sheet_index ?? 0) - (b.sheet_index ?? 0),
       width: 120,
     },
     {
-      title: 'Name',
+      title: t('name'),
       dataIndex: 'name',
       key: 'name',
       sorter: (a, b) => a.name.localeCompare(b.name),
     },
     {
-      title: 'Description',
+      title: t('description'),
       dataIndex: 'description',
       key: 'description',
     },
     ...(!isLibrarian
       ? [
           {
-            title: 'Actions',
+            title: t('actions'),
             key: 'actions',
             render: (_: unknown, record: Section) => (
               <Space>
@@ -130,16 +132,16 @@ export const Sections = () => {
                   icon={<EditOutlined />}
                   onClick={() => handleEdit(record)}
                 >
-                  Edit
+                  {t('edit')}
                 </Button>
                 <Popconfirm
-                  title="Are you sure you want to delete this section?"
+                  title={t('deleteSectionConfirm')}
                   onConfirm={() => handleDelete(record.id)}
-                  okText="Yes"
-                  cancelText="No"
+                  okText={t('yes')}
+                  cancelText={t('no')}
                 >
                   <Button type="link" danger icon={<DeleteOutlined />}>
-                    Delete
+                    {t('delete')}
                   </Button>
                 </Popconfirm>
               </Space>
@@ -152,10 +154,10 @@ export const Sections = () => {
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Sections</h1>
+        <h1 className="text-2xl font-bold">{t('sectionsTitle')}</h1>
         {!isLibrarian && (
           <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-            Add Section
+            {t('addSection')}
           </Button>
         )}
       </div>
@@ -176,23 +178,25 @@ export const Sections = () => {
 
       {!isLibrarian && (
         <Modal
-          title={editingSection ? 'Edit Section' : 'Add Section'}
+          title={editingSection ? t('editSection') : t('addSection')}
           open={modalVisible}
           onOk={handleSubmit}
           onCancel={() => setModalVisible(false)}
+          okText={t('save')}
+          cancelText={t('cancel')}
         >
           <Form form={form} layout="vertical">
             <Form.Item
               name="name"
-              label="Name"
-              rules={[{ required: true, message: 'Please enter name' }]}
+              label={t('name')}
+              rules={[{ required: true, message: t('pleaseEnterName') }]}
             >
               <Input />
             </Form.Item>
-            <Form.Item name="sheet_index" label="Sheet Index">
+            <Form.Item name="sheet_index" label={t('sheetIndex')}>
               <InputNumber style={{ width: '100%' }} min={0} />
             </Form.Item>
-            <Form.Item name="description" label="Description">
+            <Form.Item name="description" label={t('description')}>
               <Input.TextArea rows={3} />
             </Form.Item>
           </Form>

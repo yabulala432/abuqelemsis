@@ -68,8 +68,8 @@ export const Books = () => {
       ]);
       setSections(sectionsData);
       setContents(contentsData);
-    } catch (error) {
-      message.error("Failed to load sections/contents");
+    } catch {
+      message.error(t("failedLoadLookups"));
     }
   };
 
@@ -83,8 +83,8 @@ export const Books = () => {
       });
       setBooks(result.data);
       setTotal(result.pagination.total);
-    } catch (error) {
-      message.error("Failed to load data");
+    } catch {
+      message.error(t("failedLoadBooks"));
     } finally {
       setLoading(false);
     }
@@ -113,10 +113,10 @@ export const Books = () => {
   const handleDelete = async (id: string) => {
     try {
       await apiService.deleteBook(id);
-      message.success("Book deleted successfully");
+      message.success(t("bookDeleted"));
       loadData();
-    } catch (error) {
-      message.error("Failed to delete book");
+    } catch {
+      message.error(t("failedDeleteBook"));
     }
   };
 
@@ -146,15 +146,15 @@ export const Books = () => {
 
       if (editingBook) {
         await apiService.updateBook(editingBook.id, bookData);
-        message.success("Book updated successfully");
+        message.success(t("bookUpdated"));
       } else {
         await apiService.createBook(bookData);
-        message.success("Book created successfully");
+        message.success(t("bookCreated"));
       }
       setModalVisible(false);
       loadData();
-    } catch (error) {
-      message.error("Failed to save book");
+    } catch {
+      message.error(t("failedSaveBook"));
     }
   };
 
@@ -185,28 +185,28 @@ export const Books = () => {
 
   const columns: ColumnsType<BookWithRelations> = [
     {
-      title: "Code",
+      title: t("code"),
       dataIndex: "code",
       key: "code",
       sorter: (a, b) => a.code.localeCompare(b.code),
       width: 140,
     },
     {
-      title: "Title",
+      title: t("title"),
       dataIndex: "title",
       key: "title",
       sorter: (a, b) => a.title.localeCompare(b.title),
       width: 260,
     },
     {
-      title: "Section",
+      title: t("section"),
       key: "section",
       render: (_, record) =>
         record.section?.name || sectionMap.get(record.section_id)?.name || "-",
       width: 220,
     },
     {
-      title: "Contents",
+      title: t("contents"),
       key: "contents",
       render: (_, record) =>
         record.contents && record.contents.length
@@ -215,46 +215,43 @@ export const Books = () => {
       width: 280,
     },
     {
-      title: "Author",
+      title: t("author"),
       dataIndex: "author",
       key: "author",
       width: 200,
     },
     {
-      title: "Total Copies",
+      title: t("totalCopiesColumn"),
       dataIndex: "total_copies",
       key: "total_copies",
       width: 120,
     },
     ...(!isLibrarian
       ? [
-          // Inside your ColumnsType array...
           {
-            title: "Actions",
+            title: t("actions"),
             key: "actions",
             fixed: "right" as const,
-            width: 80, // Reduced width since it's just an icon now
+            width: 80,
             render: (_: unknown, record: BookWithRelations) => {
-              // Define the menu items for the dropdown
               const items: MenuProps["items"] = [
                 {
                   key: "edit",
-                  label: "Edit",
+                  label: t("edit"),
                   icon: <EditOutlined />,
                   onClick: () => handleEdit(record),
                 },
                 {
                   key: "delete",
-                  label: "Delete",
+                  label: t("delete"),
                   icon: <DeleteOutlined />,
                   danger: true,
                   onClick: () => {
-                    // Trigger Popconfirm manually or use Modal.confirm
                     Modal.confirm({
-                      title: "Are you sure you want to delete this book?",
-                      okText: "Yes",
+                      title: t("deleteBookConfirm"),
+                      okText: t("yes"),
                       okType: "danger",
-                      cancelText: "No",
+                      cancelText: t("no"),
                       onOk: () => handleDelete(record.id),
                     });
                   },
@@ -281,11 +278,6 @@ export const Books = () => {
 
   return (
     <div>
-      {/* <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Booksd</h1>
-        
-      </div> */}
-
       <div className="mb-2 w-full gap-4 items-center flex">
         <Input
           placeholder={t("searchBooks")}
@@ -307,7 +299,6 @@ export const Books = () => {
             setPage(1);
           }}
           style={{ width: 260 }}
-          // Mapping the data to the 'options' prop is the modern AntD way
           options={sections.map((section) => ({
             value: section.id,
             label: section.name,
@@ -368,86 +359,71 @@ export const Books = () => {
 
       {!isLibrarian && (
         <Modal
-          title={editingBook ? "Edit Book" : "Add Book"}
+          title={editingBook ? t("editBook") : t("addBook")}
           open={modalVisible}
           onOk={handleSubmit}
           onCancel={() => setModalVisible(false)}
-          width={1000} // Slightly wider to accommodate 3 columns
-          centered // Centers it on screen
+          okText={t("save")}
+          cancelText={t("cancel")}
+          width={1000}
+          centered
           bodyStyle={{
             maxHeight: "70vh",
             overflowY: "auto",
             padding: "10px 24px",
-          }} // Limits height if it grows
+          }}
         >
-          <Form
-            form={form}
-            layout="vertical"
-            requiredMark="optional"
-            size="small" // Makes inputs and labels more compact
-          >
+          <Form form={form} layout="vertical" requiredMark="optional" size="small">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-x-4 gap-y-1">
-              {/* Row 1 */}
-              <Form.Item name="code" label="Code" rules={[{ required: true }]}>
+              <Form.Item name="code" label={t("code")} rules={[{ required: true }]}>
                 <Input />
               </Form.Item>
-              <Form.Item
-                name="title"
-                label="Title"
-                rules={[{ required: true }]}
-              >
+              <Form.Item name="title" label={t("title")} rules={[{ required: true }]}>
                 <Input />
               </Form.Item>
-              <Form.Item name="author" label="Author">
+              <Form.Item name="author" label={t("author")}>
                 <Input />
               </Form.Item>
 
-              {/* Row 2 */}
-              <Form.Item name="publisher" label="Publisher">
+              <Form.Item name="publisher" label={t("publisher")}>
                 <Input />
               </Form.Item>
-              <Form.Item name="published_year" label="Published Year">
+              <Form.Item name="published_year" label={t("publishedYear")}>
                 <Input />
               </Form.Item>
-              <Form.Item name="translator" label="Translator">
+              <Form.Item name="translator" label={t("translator")}>
                 <Input />
               </Form.Item>
 
-              {/* Row 3 */}
-              <Form.Item name="donor_name" label="Donor Name">
+              <Form.Item name="donor_name" label={t("donorName")}>
                 <Input />
               </Form.Item>
-              <Form.Item name="price" label="Price">
+              <Form.Item name="price" label={t("price")}>
                 <InputNumber className="w-full" min={0} />
               </Form.Item>
-              <Form.Item name="age_range" label="Age Range">
+              <Form.Item name="age_range" label={t("ageRange")}>
                 <Input />
               </Form.Item>
 
-              {/* Row 4 */}
-              <Form.Item name="received_by" label="Received By">
+              <Form.Item name="received_by" label={t("receivedBy")}>
                 <Input />
               </Form.Item>
-              <Form.Item name="received_month" label="Month">
+              <Form.Item name="received_month" label={t("month")}>
                 <Input />
               </Form.Item>
-              <Form.Item name="received_year" label="Year">
+              <Form.Item name="received_year" label={t("year")}>
                 <Input />
               </Form.Item>
 
-              {/* Row 5 - Spanning columns for better look */}
-              <Form.Item
-                name="design_illustration"
-                label="Design / Illustration"
-              >
+              <Form.Item name="design_illustration" label={t("designIllustration")}>
                 <Input />
               </Form.Item>
-              <Form.Item name="total_copies" label="Total Copies">
+              <Form.Item name="total_copies" label={t("totalCopiesColumn")}>
                 <InputNumber className="w-full" min={0} />
               </Form.Item>
               <Form.Item
                 name="section_id"
-                label="Section"
+                label={t("section")}
                 rules={[{ required: true }]}
               >
                 <Select
@@ -459,8 +435,7 @@ export const Books = () => {
               </Form.Item>
             </div>
 
-            {/* Full width row for multi-select */}
-            <Form.Item name="content_ids" label="Contents" className="mb-0">
+            <Form.Item name="content_ids" label={t("contents")} className="mb-0">
               <Select
                 mode="multiple"
                 options={contents.map((c) => ({ value: c.id, label: c.name }))}

@@ -19,8 +19,10 @@ import { apiService } from '../services/api.service';
 import type { User } from '../types/entities';
 import dayjs from 'dayjs';
 import { authService } from '../services/auth.service';
+import { useAppSettings } from '../contexts/AppSettingsContext';
 
 export const Users = () => {
+  const { t } = useAppSettings();
   const [users, setUsers] = useState<Omit<User, 'password'>[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
@@ -47,8 +49,8 @@ export const Users = () => {
       const result = await apiService.getUsersPaged(page, pageSize);
       setUsers(result.data);
       setTotal(result.pagination.total);
-    } catch (error) {
-      message.error('Failed to load users');
+    } catch {
+      message.error(t('failedLoadUsers'));
     } finally {
       setLoading(false);
     }
@@ -68,21 +70,21 @@ export const Users = () => {
         password: values.password,
         role: values.role,
       });
-      message.success('User created successfully');
+      message.success(t('userCreated'));
       setModalVisible(false);
       loadUsers();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'Failed to create user');
+      message.error(error instanceof Error ? error.message : t('failedCreateUser'));
     }
   };
 
   const handleStatusToggle = async (userId: string, currentStatus: boolean) => {
     try {
       await apiService.updateUserStatus(userId, !currentStatus);
-      message.success(`User ${!currentStatus ? 'activated' : 'deactivated'} successfully`);
+      message.success(!currentStatus ? t('userActivated') : t('userDeactivated'));
       loadUsers();
-    } catch (error) {
-      message.error('Failed to update user status');
+    } catch {
+      message.error(t('failedUpdateUserStatus'));
     }
   };
 
@@ -93,47 +95,53 @@ export const Users = () => {
     setPageSize(size);
   };
 
+  const roleLabel = (role: string) => {
+    if (role === 'SUPER_ADMIN') return t('superAdmin');
+    if (role === 'ADMIN') return t('admin');
+    return t('librarian');
+  };
+
   const columns: ColumnsType<Omit<User, 'password'>> = [
     {
-      title: 'Full Name',
+      title: t('fullName'),
       dataIndex: 'full_name',
       key: 'full_name',
       sorter: (a, b) => a.full_name.localeCompare(b.full_name),
     },
     {
-      title: 'Email',
+      title: t('email'),
       dataIndex: 'email',
       key: 'email',
     },
     {
-      title: 'Role',
+      title: t('role'),
       dataIndex: 'role',
       key: 'role',
       render: (role: string) => (
         <Tag color={role === 'SUPER_ADMIN' ? 'red' : role === 'ADMIN' ? 'blue' : 'gold'}>
-          {role.replace('_', ' ')}
+          {roleLabel(role)}
         </Tag>
       ),
     },
     {
-      title: 'Status',
+      title: t('status'),
       dataIndex: 'is_active',
       key: 'is_active',
       render: (isActive: boolean) => (
         <Tag color={isActive ? 'green' : 'default'}>
-          {isActive ? 'Active' : 'Inactive'}
+          {isActive ? t('active') : t('inactive')}
         </Tag>
       ),
     },
     {
-      title: 'Created At',
+      title: t('createdAt'),
       dataIndex: 'created_at',
       key: 'created_at',
       render: (date: string) => dayjs(date).format('MMM DD, YYYY'),
       sorter: (a, b) => dayjs(a.created_at).unix() - dayjs(b.created_at).unix(),
     },
     {
-      title: 'Actions',
+      title: t('actions'),
       key: 'actions',
       render: (_, record) => (
         <Space>
@@ -144,8 +152,8 @@ export const Users = () => {
               (isAdmin && (record.role === 'SUPER_ADMIN' || record.role === 'ADMIN')) ||
               (isSuperAdmin && record.id === currentUser?.id)
             }
-            checkedChildren="Active"
-            unCheckedChildren="Inactive"
+            checkedChildren={t('active')}
+            unCheckedChildren={t('inactive')}
           />
         </Space>
       ),
@@ -155,10 +163,10 @@ export const Users = () => {
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Users</h1>
+        <h1 className="text-2xl font-bold">{t('usersTitle')}</h1>
         {isSuperAdmin && (
           <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-            Add User
+            {t('addUser')}
           </Button>
         )}
       </div>
@@ -178,48 +186,50 @@ export const Users = () => {
       />
 
       <Modal
-        title="Add User"
+        title={t('addUser')}
         open={modalVisible}
         onOk={handleSubmit}
         onCancel={() => setModalVisible(false)}
+        okText={t('save')}
+        cancelText={t('cancel')}
       >
         <Form form={form} layout="vertical">
           <Form.Item
             name="full_name"
-            label="Full Name"
-            rules={[{ required: true, message: 'Please enter full name' }]}
+            label={t('fullName')}
+            rules={[{ required: true, message: t('enterFullName') }]}
           >
             <Input />
           </Form.Item>
           <Form.Item
             name="email"
-            label="Email"
+            label={t('email')}
             rules={[
-              { required: true, message: 'Please enter email' },
-              { type: 'email', message: 'Please enter a valid email' },
+              { required: true, message: t('enterEmail') },
+              { type: 'email', message: t('enterValidEmail') },
             ]}
           >
             <Input />
           </Form.Item>
           <Form.Item
             name="password"
-            label="Password"
+            label={t('password')}
             rules={[
-              { required: true, message: 'Please enter password' },
-              { min: 6, message: 'Password must be at least 6 characters' },
+              { required: true, message: t('enterPassword') },
+              { min: 6, message: t('passwordMin6') },
             ]}
           >
             <Input.Password />
           </Form.Item>
           <Form.Item
             name="role"
-            label="Role"
-            rules={[{ required: true, message: 'Please select role' }]}
+            label={t('role')}
+            rules={[{ required: true, message: t('selectRole') }]}
           >
             <Select>
-              <Select.Option value="ADMIN">Admin</Select.Option>
-              <Select.Option value="SUPER_ADMIN">Super Admin</Select.Option>
-              <Select.Option value="LIBRARIAN">Librarian</Select.Option>
+              <Select.Option value="ADMIN">{t('admin')}</Select.Option>
+              <Select.Option value="SUPER_ADMIN">{t('superAdmin')}</Select.Option>
+              <Select.Option value="LIBRARIAN">{t('librarian')}</Select.Option>
             </Select>
           </Form.Item>
         </Form>

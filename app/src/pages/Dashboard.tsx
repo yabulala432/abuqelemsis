@@ -9,8 +9,10 @@ import {
 } from '@ant-design/icons';
 import { apiService } from '../services/api.service';
 import type { DashboardStats } from '../types/entities';
+import { useAppSettings } from '../contexts/AppSettingsContext';
 
 export const Dashboard = () => {
+  const { t } = useAppSettings();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -39,12 +41,12 @@ export const Dashboard = () => {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold mb-6">Dashboard</h1>
+      <h1 className="text-2xl font-bold mb-6">{t('dashboardTitle')}</h1>
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title="Total Books"
+              title={t('totalBooks')}
               value={stats?.totalBooks || 0}
               prefix={<BookOutlined className="text-blue-500" />}
             />
@@ -53,7 +55,7 @@ export const Dashboard = () => {
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title="Total Sections"
+              title={t('totalSections')}
               value={stats?.totalSections || 0}
               prefix={<TagsOutlined className="text-green-500" />}
             />
@@ -62,7 +64,7 @@ export const Dashboard = () => {
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title="Total Contents"
+              title={t('totalContents')}
               value={stats?.totalContents || 0}
               prefix={<ReadOutlined className="text-orange-500" />}
             />
@@ -71,7 +73,7 @@ export const Dashboard = () => {
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title="Total Copies"
+              title={t('totalCopies')}
               value={stats?.totalCopies || 0}
               prefix={<CopyOutlined className="text-purple-500" />}
             />
@@ -80,7 +82,7 @@ export const Dashboard = () => {
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title="Total Admins"
+              title={t('totalAdmins')}
               value={stats?.totalAdmins || 0}
               prefix={<UserOutlined className="text-gray-500" />}
             />

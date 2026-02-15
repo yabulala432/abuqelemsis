@@ -16,8 +16,10 @@ import { apiService } from '../services/api.service';
 import type { Content } from '../types/entities';
 import type { Database } from '../types/database';
 import { authService } from '../services/auth.service';
+import { useAppSettings } from '../contexts/AppSettingsContext';
 
 export const Contents = () => {
+  const { t } = useAppSettings();
   const [contents, setContents] = useState<Content[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
@@ -39,8 +41,8 @@ export const Contents = () => {
       const result = await apiService.getContentsPaged(page, pageSize);
       setContents(result.data);
       setTotal(result.pagination.total);
-    } catch (error) {
-      message.error('Failed to load contents');
+    } catch {
+      message.error(t('failedLoadContents'));
     } finally {
       setLoading(false);
     }
@@ -61,10 +63,10 @@ export const Contents = () => {
   const handleDelete = async (id: string) => {
     try {
       await apiService.deleteContent(id);
-      message.success('Content deleted successfully');
+      message.success(t('contentDeleted'));
       loadContents();
-    } catch (error) {
-      message.error('Failed to delete content');
+    } catch {
+      message.error(t('failedDeleteContent'));
     }
   };
 
@@ -78,15 +80,15 @@ export const Contents = () => {
 
       if (editingContent) {
         await apiService.updateContent(editingContent.id, contentData);
-        message.success('Content updated successfully');
+        message.success(t('contentUpdated'));
       } else {
         await apiService.createContent(contentData);
-        message.success('Content created successfully');
+        message.success(t('contentCreated'));
       }
       setModalVisible(false);
       loadContents();
-    } catch (error) {
-      message.error('Failed to save content');
+    } catch {
+      message.error(t('failedSaveContent'));
     }
   };
 
@@ -99,20 +101,20 @@ export const Contents = () => {
 
   const columns: ColumnsType<Content> = [
     {
-      title: 'Name',
+      title: t('name'),
       dataIndex: 'name',
       key: 'name',
       sorter: (a, b) => a.name.localeCompare(b.name),
     },
     {
-      title: 'Description',
+      title: t('description'),
       dataIndex: 'description',
       key: 'description',
     },
     ...(!isLibrarian
       ? [
           {
-            title: 'Actions',
+            title: t('actions'),
             key: 'actions',
             render: (_: unknown, record: Content) => (
               <Space>
@@ -121,16 +123,16 @@ export const Contents = () => {
                   icon={<EditOutlined />}
                   onClick={() => handleEdit(record)}
                 >
-                  Edit
+                  {t('edit')}
                 </Button>
                 <Popconfirm
-                  title="Are you sure you want to delete this content?"
+                  title={t('deleteContentConfirm')}
                   onConfirm={() => handleDelete(record.id)}
-                  okText="Yes"
-                  cancelText="No"
+                  okText={t('yes')}
+                  cancelText={t('no')}
                 >
                   <Button type="link" danger icon={<DeleteOutlined />}>
-                    Delete
+                    {t('delete')}
                   </Button>
                 </Popconfirm>
               </Space>
@@ -143,10 +145,10 @@ export const Contents = () => {
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Contents</h1>
+        <h1 className="text-2xl font-bold">{t('contentsTitle')}</h1>
         {!isLibrarian && (
           <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-            Add Content
+            {t('addContent')}
           </Button>
         )}
       </div>
@@ -167,20 +169,22 @@ export const Contents = () => {
 
       {!isLibrarian && (
         <Modal
-          title={editingContent ? 'Edit Content' : 'Add Content'}
+          title={editingContent ? t('editContent') : t('addContent')}
           open={modalVisible}
           onOk={handleSubmit}
           onCancel={() => setModalVisible(false)}
+          okText={t('save')}
+          cancelText={t('cancel')}
         >
           <Form form={form} layout="vertical">
             <Form.Item
               name="name"
-              label="Name"
-              rules={[{ required: true, message: 'Please enter name' }]}
+              label={t('name')}
+              rules={[{ required: true, message: t('pleaseEnterName') }]}
             >
               <Input />
             </Form.Item>
-            <Form.Item name="description" label="Description">
+            <Form.Item name="description" label={t('description')}>
               <Input.TextArea rows={3} />
             </Form.Item>
           </Form>
