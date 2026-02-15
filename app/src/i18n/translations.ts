@@ -144,6 +144,7 @@ export const translations = {
     exportStarted: "Excel download started",
     exportFailed: "Failed to export excel",
     pleaseEnterName: "Please enter name",
+    invalidCountValue: "Please enter a valid count value",
   },
   am: {
     appName: "አቡቀለምሲስ",
@@ -288,6 +289,7 @@ export const translations = {
     exportStarted: "የኤክሴል ማውረድ ተጀምሯል",
     exportFailed: "ኤክሴል መላክ አልተሳካም",
     pleaseEnterName: "እባክዎ ስም ያስገቡ",
+    invalidCountValue: "እባክዎ ትክክለኛ የቆጠራ ቁጥር ያስገቡ",
   },
 } as const;
 

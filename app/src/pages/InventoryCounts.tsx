@@ -51,6 +51,15 @@ export const InventoryCounts = () => {
   );
   const [form] = Form.useForm();
 
+  const normalizeActualCount = (
+    value: number | string | null | undefined,
+  ): number | null | "INVALID" => {
+    if (value === null || value === undefined || value === "") return null;
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed < 0) return "INVALID";
+    return Math.floor(parsed);
+  };
+
   useEffect(() => {
     loadCounts();
   }, []);
@@ -127,10 +136,15 @@ export const InventoryCounts = () => {
     if (!selectedCount) return;
     try {
       const currentItem = items.find((item) => item.id === itemId);
-      const actual =
+      const actualRaw =
         draftActuals[itemId] !== undefined
           ? draftActuals[itemId]
           : (currentItem?.actual_count ?? null);
+      const actual = normalizeActualCount(actualRaw);
+      if (actual === "INVALID") {
+        message.error(t("invalidCountValue"));
+        return;
+      }
       await apiService.updateInventoryCountItem(selectedCount.id, itemId, {
         actual_count: actual ?? null,
       });
@@ -160,10 +174,15 @@ export const InventoryCounts = () => {
     setSavingAll(true);
     try {
       for (const item of dirtyItems) {
-        const actual =
+        const actualRaw =
           draftActuals[item.id] !== undefined
             ? draftActuals[item.id]
             : (item.actual_count ?? null);
+        const actual = normalizeActualCount(actualRaw);
+        if (actual === "INVALID") {
+          message.error(t("invalidCountValue"));
+          return;
+        }
         await apiService.updateInventoryCountItem(selectedCount.id, item.id, {
           actual_count: actual ?? null,
         });
@@ -295,12 +314,16 @@ export const InventoryCounts = () => {
                   ? draftActuals[record.id]
                   : (record.actual_count ?? undefined)
               }
-              onChange={(value) =>
+              onChange={(value) => {
+                const normalized = normalizeActualCount(
+                  value as number | string | null | undefined,
+                );
+                if (normalized === "INVALID") return;
                 setDraftActuals((prev) => ({
                   ...prev,
-                  [record.id]: value === null ? null : Number(value),
-                }))
-              }
+                  [record.id]: normalized,
+                }));
+              }}
               style={{ width: "100%" }}
             />
             <Button
