@@ -153,8 +153,11 @@ export const InventoryCounts = () => {
         delete next[itemId];
         return next;
       });
-      const data = await apiService.getInventoryCountItems(selectedCount.id);
-      setItems(data);
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === itemId ? { ...item, actual_count: actual ?? null } : item,
+        ),
+      );
     } catch {
       message.error(t("loadFailed"));
     }
@@ -187,9 +190,32 @@ export const InventoryCounts = () => {
           actual_count: actual ?? null,
         });
       }
-      setDraftActuals({});
-      const data = await apiService.getInventoryCountItems(selectedCount.id);
-      setItems(data);
+      const updates = new Map<string, number | null>();
+      dirtyItems.forEach((item) => {
+        const normalized = normalizeActualCount(
+          draftActuals[item.id] !== undefined
+            ? draftActuals[item.id]
+            : (item.actual_count ?? null),
+        );
+        if (normalized !== "INVALID") {
+          updates.set(item.id, normalized ?? null);
+        }
+      });
+
+      setItems((prev) =>
+        prev.map((item) =>
+          updates.has(item.id)
+            ? { ...item, actual_count: updates.get(item.id) ?? null }
+            : item,
+        ),
+      );
+      setDraftActuals((prev) => {
+        const next = { ...prev };
+        dirtyItems.forEach((item) => {
+          delete next[item.id];
+        });
+        return next;
+      });
     } catch {
       message.error(t("loadFailed"));
     } finally {
