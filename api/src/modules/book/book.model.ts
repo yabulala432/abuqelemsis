@@ -1,5 +1,13 @@
 import { Sequelize, Model, DataTypes, Optional } from "sequelize";
 
+export interface BookAcquisitionEntry {
+  donor_name?: string | null;
+  price?: number | null;
+  received_by?: string | null;
+  received_month?: string | null;
+  received_year?: string | null;
+}
+
 interface BookAttributes {
   id: string;
   code: string;
@@ -13,6 +21,7 @@ interface BookAttributes {
   received_by?: string | null;
   received_month?: string | null;
   received_year?: string | null;
+  acquisition_entries?: BookAcquisitionEntry[] | null;
   design_illustration?: string | null;
   age_range?: string | null;
   total_copies: number;
@@ -32,6 +41,7 @@ interface BookCreationAttributes
     | "received_by"
     | "received_month"
     | "received_year"
+    | "acquisition_entries"
     | "design_illustration"
     | "age_range"
     | "total_copies"
@@ -53,6 +63,7 @@ export class Book
   public received_by?: string | null;
   public received_month?: string | null;
   public received_year?: string | null;
+  public acquisition_entries?: BookAcquisitionEntry[] | null;
   public design_illustration?: string | null;
   public age_range?: string | null;
   public total_copies!: number;
@@ -129,6 +140,11 @@ export default (sequelize: Sequelize): typeof Book => {
       received_year: {
         type: DataTypes.STRING(50),
         allowNull: true,
+      },
+      acquisition_entries: {
+        type: DataTypes.JSONB,
+        allowNull: true,
+        defaultValue: [],
       },
       design_illustration: {
         type: DataTypes.STRING(255),

@@ -7,6 +7,7 @@ import bookRoutes from "../modules/book/book.routes";
 import bookCopyRoutes from "../modules/book-copy/book-copy.routes";
 import dashboardRoutes from "../modules/dashboard/dashboard.routes";
 import inventoryCountRoutes from "../modules/inventory-count/inventory-count.routes";
+import librarianJournalRoutes from "../modules/librarian-journal/librarian-journal.routes";
 
 const router = Router();
 
@@ -18,5 +19,6 @@ router.use("/books", bookRoutes);
 router.use("/book-copies", bookCopyRoutes);
 router.use("/inventory-counts", inventoryCountRoutes);
 router.use("/dashboard", dashboardRoutes);
+router.use("/librarian-journal", librarianJournalRoutes);
 
 export default router;

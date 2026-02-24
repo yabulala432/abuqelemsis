@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { Op, col, literal } from "sequelize";
 import sequelize from "../../shared/sequelize";
 import { Book } from "../book/book.model";
 import { InventoryCount, InventoryCountStatus } from "./inventory-count.model";
@@ -134,7 +135,7 @@ const buildDetailedReport = (items: any[]): InventoryCountReport => {
 const fitColumns = (worksheet: ExcelJS.Worksheet) => {
   worksheet.columns?.forEach((column) => {
     let maxLength = 10;
-    column.eachCell({ includeEmpty: true }, (cell) => {
+    column.eachCell?.({ includeEmpty: true }, (cell) => {
       const value = cell.value == null ? "" : String(cell.value);
       if (value.length > maxLength) {
         maxLength = value.length;
@@ -179,9 +180,73 @@ const addRowsSheet = (
   header.alignment = { vertical: "middle", horizontal: "center" };
 };
 
+type SortDirection = "ASC" | "DESC";
+
+const normalizeSortDirection = (value?: string | null): SortDirection =>
+  String(value || "").toUpperCase() === "DESC" ? "DESC" : "ASC";
+
+const codeSortSegments = (tableAlias: string) => [
+  literal(
+    `COALESCE(NULLIF(split_part(regexp_replace("${tableAlias}"."code", '^[^.]+\\.', ''), '.', 1), ''), '0')::int`,
+  ),
+  literal(
+    `COALESCE(NULLIF(split_part(regexp_replace("${tableAlias}"."code", '^[^.]+\\.', ''), '.', 2), ''), '0')::int`,
+  ),
+];
+
+const buildInventoryItemOrder = (sortBy?: string | null, sortOrder?: string | null) => {
+  const direction = normalizeSortDirection(sortOrder);
+
+  if (sortBy === "title") {
+    return [
+      [col("book.section.name"), "ASC"],
+      [col("book.title"), direction],
+      [codeSortSegments("book")[0], "ASC"],
+      [codeSortSegments("book")[1], "ASC"],
+    ] as any;
+  }
+
+  if (sortBy === "author") {
+    return [
+      [col("book.section.name"), "ASC"],
+      [col("book.author"), direction],
+      [codeSortSegments("book")[0], "ASC"],
+      [codeSortSegments("book")[1], "ASC"],
+      [col("book.title"), "ASC"],
+    ] as any;
+  }
+
+  if (sortBy === "expected_count") {
+    return [
+      [col("InventoryCountItem.expected_count"), direction],
+      [codeSortSegments("book")[0], "ASC"],
+      [codeSortSegments("book")[1], "ASC"],
+      [col("book.title"), "ASC"],
+    ] as any;
+  }
+
+  if (sortBy === "actual_count") {
+    return [
+      [col("InventoryCountItem.actual_count"), direction],
+      [codeSortSegments("book")[0], "ASC"],
+      [codeSortSegments("book")[1], "ASC"],
+      [col("book.title"), "ASC"],
+    ] as any;
+  }
+
+  return [
+    [col("book.section.name"), "ASC"],
+    [codeSortSegments("book")[0], direction],
+    [codeSortSegments("book")[1], direction],
+    [col("book.code"), direction],
+    [col("book.title"), "ASC"],
+  ] as any;
+};
+
 export class InventoryCountService {
   async createCount(payload: {
-    name: string;
+    section_id: string;
+    count_date: string;
     notes?: string | null;
     status?: InventoryCountStatus;
     started_at?: string | null;
@@ -189,7 +254,8 @@ export class InventoryCountService {
     return sequelize.transaction(async (transaction) => {
       const count = await InventoryCount.create(
         {
-          name: payload.name,
+          section_id: payload.section_id,
+          count_date: payload.count_date,
           notes: payload.notes ?? null,
           status: payload.status ?? "IN_PROGRESS",
           started_at: payload.started_at
@@ -201,7 +267,13 @@ export class InventoryCountService {
 
       const books = await Book.findAll({
         attributes: ["id", "total_copies"],
+        where: { section_id: payload.section_id },
         transaction,
+        order: [
+          [codeSortSegments("Book")[0], "ASC"],
+          [codeSortSegments("Book")[1], "ASC"],
+          [col("Book.title"), "ASC"],
+        ],
       });
 
       const items = books.map((book) => ({
@@ -221,16 +293,39 @@ export class InventoryCountService {
         }
       }
 
-      return InventoryCount.findByPk(count.id, { transaction });
+      return InventoryCount.findByPk(count.id, {
+        transaction,
+        include: [
+          {
+            association: "section",
+            attributes: ["id", "name", "sheet_index"],
+          },
+        ],
+      });
     });
   }
 
   async findAll() {
-    return InventoryCount.findAll({ order: [["created_at", "DESC"]] });
+    return InventoryCount.findAll({
+      include: [
+        {
+          association: "section",
+          attributes: ["id", "name", "sheet_index"],
+        },
+      ],
+      order: [["count_date", "DESC"], [col("section.name"), "ASC"]],
+    });
   }
 
   async findById(id: string) {
-    return InventoryCount.findByPk(id);
+    return InventoryCount.findByPk(id, {
+      include: [
+        {
+          association: "section",
+          attributes: ["id", "name", "sheet_index"],
+        },
+      ],
+    });
   }
 
   async updateCount(id: string, data: any) {
@@ -244,9 +339,31 @@ export class InventoryCountService {
     return count.update(payload);
   }
 
-  async listItems(countId: string) {
+  async listItems(countId: string, options: any = {}) {
+    const { search, status, sort_by, sort_order } = options;
+    const where: any = { count_id: countId };
+
+    if (status === "NOT_COUNTED") {
+      where.actual_count = null;
+    } else if (status === "MATCHED") {
+      where.actual_count = { [Op.not]: null };
+      where[Op.and] = [
+        literal(`"InventoryCountItem"."actual_count" = "InventoryCountItem"."expected_count"`),
+      ];
+    } else if (status === "MISSING") {
+      where.actual_count = { [Op.not]: null };
+      where[Op.and] = [
+        literal(`"InventoryCountItem"."actual_count" < "InventoryCountItem"."expected_count"`),
+      ];
+    } else if (status === "INCREASED") {
+      where.actual_count = { [Op.not]: null };
+      where[Op.and] = [
+        literal(`"InventoryCountItem"."actual_count" > "InventoryCountItem"."expected_count"`),
+      ];
+    }
+
     return InventoryCountItem.findAll({
-      where: { count_id: countId },
+      where,
       include: [
         {
           association: "book",
@@ -264,9 +381,21 @@ export class InventoryCountService {
               attributes: ["id", "name", "sheet_index"],
             },
           ],
+          ...(search
+            ? {
+                where: {
+                  [Op.or]: [
+                    { code: { [Op.iLike]: `%${search}%` } },
+                    { title: { [Op.iLike]: `%${search}%` } },
+                    { author: { [Op.iLike]: `%${search}%` } },
+                  ],
+                },
+                required: true,
+              }
+            : {}),
         },
       ],
-      order: [["created_at", "ASC"]],
+      order: buildInventoryItemOrder(sort_by, sort_order),
     });
   }
 
@@ -280,7 +409,14 @@ export class InventoryCountService {
   }
 
   private async loadReportData(countId: string) {
-    const count = await InventoryCount.findByPk(countId);
+    const count = await InventoryCount.findByPk(countId, {
+      include: [
+        {
+          association: "section",
+          attributes: ["id", "name", "sheet_index"],
+        },
+      ],
+    });
     if (!count) return null;
 
     const items = await InventoryCountItem.findAll({
@@ -304,7 +440,13 @@ export class InventoryCountService {
           ],
         },
       ],
-      order: [[{ model: Book, as: "book" }, "code", "ASC"]],
+      order: [
+        [col("book.section.name"), "ASC"],
+        [codeSortSegments("book")[0], "ASC"],
+        [codeSortSegments("book")[1], "ASC"],
+        [{ model: Book, as: "book" }, "code", "ASC"],
+        [{ model: Book, as: "book" }, "title", "ASC"],
+      ],
     });
 
     return { count, items };
@@ -332,7 +474,8 @@ export class InventoryCountService {
     ];
 
     const metrics = [
-      ["Inventory Count Name", data.count.name],
+      ["Section", (data.count as any).section?.name || "-"],
+      ["Count Date", (data.count as any).count_date],
       ["Status", data.count.status],
       ["Started At", toIsoDateTime(data.count.started_at)],
       ["Ended At", toIsoDateTime(data.count.ended_at)],
@@ -378,7 +521,7 @@ export class InventoryCountService {
 
     const fileBuffer = Buffer.from(await workbook.xlsx.writeBuffer());
     return {
-      fileName: `inventory-report-${data.count.name.replace(/[^a-zA-Z0-9-_]+/g, "_")}-${Date.now()}.xlsx`,
+      fileName: `inventory-report-${(data.count as any).count_date}-${((data.count as any).section?.name || "section").replace(/[^a-zA-Z0-9-_]+/g, "_")}-${Date.now()}.xlsx`,
       buffer: fileBuffer,
       report,
     };

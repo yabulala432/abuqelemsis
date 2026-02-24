@@ -5,10 +5,16 @@ import sequelize from "../shared/sequelize";
 import SectionFactory, { Section } from "../modules/section/section.model";
 import ContentFactory, { Content } from "../modules/content/content.model";
 import BookFactory, { Book } from "../modules/book/book.model";
-import BookCopyFactory, { BookCopy } from "../modules/book-copy/book-copy.model";
-import BookContentFactory, { BookContent } from "../modules/book-content/book-content.model";
+import BookCopyFactory, {
+  BookCopy,
+} from "../modules/book-copy/book-copy.model";
+import BookContentFactory, {
+  BookContent,
+} from "../modules/book-content/book-content.model";
 
-const EXCEL_PATH = path.resolve("/home/yeab/projects/abuqelemsis/main_data.xlsx");
+const EXCEL_PATH = path.resolve(
+  "/home/yeabsira/Documents/Side-Project/abuqelemsis/main_data.xlsx",
+);
 
 type ExtractedRow = {
   sheetName: string;
@@ -171,17 +177,22 @@ const extractRows = (): ExtractedRow[] => {
         code,
         title,
         author: authorIdx === -1 ? null : normalizeString(row[authorIdx]),
-        publisher: publisherIdx === -1 ? null : normalizeString(row[publisherIdx]),
+        publisher:
+          publisherIdx === -1 ? null : normalizeString(row[publisherIdx]),
         published_year:
           publishedYearIdx === -1
             ? null
             : normalizeString(row[publishedYearIdx]),
-        translator: translatorIdx === -1 ? null : normalizeString(row[translatorIdx]),
+        translator:
+          translatorIdx === -1 ? null : normalizeString(row[translatorIdx]),
         donor_name: donorIdx === -1 ? null : normalizeString(row[donorIdx]),
         price: priceIdx === -1 ? null : normalizeNumber(row[priceIdx]),
-        received_by: receivedByIdx === -1 ? null : normalizeString(row[receivedByIdx]),
+        received_by:
+          receivedByIdx === -1 ? null : normalizeString(row[receivedByIdx]),
         received_month:
-          receivedMonthIdx === -1 ? null : normalizeString(row[receivedMonthIdx]),
+          receivedMonthIdx === -1
+            ? null
+            : normalizeString(row[receivedMonthIdx]),
         received_year:
           receivedYearIdx === -1 ? null : normalizeString(row[receivedYearIdx]),
         design_illustration:
@@ -234,7 +245,9 @@ async function seedFromExcel() {
       };
     });
 
-    const sections = await Section.bulkCreate(sectionRecords, { returning: true });
+    const sections = await Section.bulkCreate(sectionRecords, {
+      returning: true,
+    });
     const sectionMap = new Map<string, string>();
     sections.forEach((section) => {
       sectionMap.set(section.name, section.id);
@@ -289,23 +302,31 @@ async function seedFromExcel() {
         });
       }
 
-      row.content_names.forEach((content) => existing.content_names.add(content));
+      row.content_names.forEach((content) =>
+        existing.content_names.add(content),
+      );
 
       if (!existing.author && row.author) existing.author = row.author;
-      if (!existing.publisher && row.publisher) existing.publisher = row.publisher;
+      if (!existing.publisher && row.publisher)
+        existing.publisher = row.publisher;
       if (!existing.published_year && row.published_year)
         existing.published_year = row.published_year;
-      if (!existing.translator && row.translator) existing.translator = row.translator;
-      if (!existing.donor_name && row.donor_name) existing.donor_name = row.donor_name;
-      if (existing.price == null && row.price != null) existing.price = row.price;
-      if (!existing.received_by && row.received_by) existing.received_by = row.received_by;
+      if (!existing.translator && row.translator)
+        existing.translator = row.translator;
+      if (!existing.donor_name && row.donor_name)
+        existing.donor_name = row.donor_name;
+      if (existing.price == null && row.price != null)
+        existing.price = row.price;
+      if (!existing.received_by && row.received_by)
+        existing.received_by = row.received_by;
       if (!existing.received_month && row.received_month)
         existing.received_month = row.received_month;
       if (!existing.received_year && row.received_year)
         existing.received_year = row.received_year;
       if (!existing.design_illustration && row.design_illustration)
         existing.design_illustration = row.design_illustration;
-      if (!existing.age_range && row.age_range) existing.age_range = row.age_range;
+      if (!existing.age_range && row.age_range)
+        existing.age_range = row.age_range;
     });
 
     const contentRecords = [...contentNameSet].map((name) => ({
@@ -313,7 +334,9 @@ async function seedFromExcel() {
       description: null,
     }));
 
-    const contents = await Content.bulkCreate(contentRecords, { returning: true });
+    const contents = await Content.bulkCreate(contentRecords, {
+      returning: true,
+    });
     const contentMap = new Map<string, string>();
     contents.forEach((content) => {
       contentMap.set(content.name, content.id);
@@ -338,10 +361,16 @@ async function seedFromExcel() {
       section_id: draft.section_id,
     }));
 
-    const createdBooks = await Book.bulkCreate(booksToCreate, { returning: true });
+    const createdBooks = await Book.bulkCreate(booksToCreate, {
+      returning: true,
+    });
 
     const bookContents: { book_id: string; content_id: string }[] = [];
-    const bookCopies: { book_id: string; copy_label: string | null; copy_number: number | null }[] = [];
+    const bookCopies: {
+      book_id: string;
+      copy_label: string | null;
+      copy_number: number | null;
+    }[] = [];
 
     createdBooks.forEach((book, index) => {
       const draft = bookDrafts[index];
@@ -377,7 +406,7 @@ async function seedFromExcel() {
     }
 
     console.log(
-      `✅ Seed complete. Sections: ${sections.length}, Contents: ${contents.length}, Books inserted: ${createdBooks.length}`
+      `✅ Seed complete. Sections: ${sections.length}, Contents: ${contents.length}, Books inserted: ${createdBooks.length}`,
     );
   } catch (error) {
     console.error("❌ Failed to seed from Excel:", error);

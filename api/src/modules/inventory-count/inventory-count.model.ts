@@ -4,7 +4,8 @@ export type InventoryCountStatus = "DRAFT" | "IN_PROGRESS" | "COMPLETED";
 
 interface InventoryCountAttributes {
   id: string;
-  name: string;
+  section_id?: string | null;
+  count_date?: string | null;
   status: InventoryCountStatus;
   started_at?: Date | null;
   ended_at?: Date | null;
@@ -22,7 +23,8 @@ export class InventoryCount
   implements InventoryCountAttributes
 {
   public id!: string;
-  public name!: string;
+  public section_id?: string | null;
+  public count_date?: string | null;
   public status!: InventoryCountStatus;
   public started_at?: Date | null;
   public ended_at?: Date | null;
@@ -32,6 +34,11 @@ export class InventoryCount
   public readonly updated_at!: Date;
 
   static associate(models: any) {
+    this.belongsTo(models.Section, {
+      foreignKey: "section_id",
+      as: "section",
+    });
+
     this.hasMany(models.InventoryCountItem, {
       foreignKey: "count_id",
       as: "items",
@@ -47,9 +54,19 @@ export default (sequelize: Sequelize): typeof InventoryCount => {
         primaryKey: true,
         defaultValue: DataTypes.UUIDV4,
       },
-      name: {
-        type: DataTypes.STRING(255),
-        allowNull: false,
+      section_id: {
+        type: DataTypes.UUID,
+        allowNull: true,
+        references: {
+          model: "sections",
+          key: "id",
+        },
+        onUpdate: "CASCADE",
+        onDelete: "RESTRICT",
+      },
+      count_date: {
+        type: DataTypes.DATEONLY,
+        allowNull: true,
       },
       status: {
         type: DataTypes.ENUM("DRAFT", "IN_PROGRESS", "COMPLETED"),

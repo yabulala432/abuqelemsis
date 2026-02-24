@@ -7,14 +7,21 @@ export const InventoryCountStatusSchema = z.enum([
 ]);
 
 export const CreateInventoryCountSchema = z.object({
-  name: z.string().min(1, "Name is required").max(255).trim(),
+  section_id: z.string().uuid("Invalid section id"),
+  count_date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid count date"),
   notes: z.string().max(5000).optional().nullable(),
   status: InventoryCountStatusSchema.optional(),
   started_at: z.string().optional().nullable(),
 });
 
 export const UpdateInventoryCountSchema = z.object({
-  name: z.string().min(1).max(255).trim().optional(),
+  section_id: z.string().uuid("Invalid section id").optional(),
+  count_date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid count date")
+    .optional(),
   notes: z.string().max(5000).optional().nullable(),
   status: InventoryCountStatusSchema.optional(),
   started_at: z.string().optional().nullable(),

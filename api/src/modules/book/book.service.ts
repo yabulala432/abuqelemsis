@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { Op } from "sequelize";
+import { Op, col, literal } from "sequelize";
 import { BaseService } from "../../shared/base.service";
 import sequelize from "../../shared/sequelize";
 import { Book } from "./book.model";
@@ -66,7 +66,7 @@ const safeSheetName = (name: string, existing: Set<string>) => {
 const autoFitColumns = (worksheet: ExcelJS.Worksheet) => {
   worksheet.columns?.forEach((column) => {
     let maxLength = 10;
-    column.eachCell({ includeEmpty: true }, (cell) => {
+    column.eachCell?.({ includeEmpty: true }, (cell) => {
       const cellValue = cell.value == null ? "" : String(cell.value);
       if (cellValue.length > maxLength) {
         maxLength = cellValue.length;
@@ -76,6 +76,116 @@ const autoFitColumns = (worksheet: ExcelJS.Worksheet) => {
   });
 };
 
+const sanitizeText = (value: unknown, maxLength: number) => {
+  if (value === null || value === undefined) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  return text.slice(0, maxLength);
+};
+
+const sanitizePrice = (value: unknown) => {
+  if (value === null || value === undefined || value === "") return null;
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric < 0) return null;
+  return numeric;
+};
+
+const normalizeAcquisitionEntries = (entries: unknown) => {
+  if (!Array.isArray(entries)) return [];
+  return entries.map((entry) => {
+    const row = (entry || {}) as Record<string, unknown>;
+    return {
+      donor_name: sanitizeText(row.donor_name, 255),
+      price: sanitizePrice(row.price),
+      received_by: sanitizeText(row.received_by, 255),
+      received_month: sanitizeText(row.received_month, 50),
+      received_year: sanitizeText(row.received_year, 50),
+    };
+  });
+};
+
+const firstAcquisitionValues = (entries: any[]) => {
+  const first = entries[0] || {};
+  return {
+    donor_name: first.donor_name ?? null,
+    price: first.price ?? null,
+    received_by: first.received_by ?? null,
+    received_month: first.received_month ?? null,
+    received_year: first.received_year ?? null,
+  };
+};
+
+const hasLegacyAcquisitionFields = (data: Record<string, unknown>) =>
+  "donor_name" in data ||
+  "price" in data ||
+  "received_by" in data ||
+  "received_month" in data ||
+  "received_year" in data;
+
+type SortDirection = "ASC" | "DESC";
+
+const normalizeSortDirection = (value?: string | null): SortDirection =>
+  String(value || "").toUpperCase() === "DESC" ? "DESC" : "ASC";
+
+const codeSortSegments = (tableAlias: string) => [
+  literal(
+    `COALESCE(NULLIF(split_part(regexp_replace("${tableAlias}"."code", '^[^.]+\\.', ''), '.', 1), ''), '0')::int`,
+  ),
+  literal(
+    `COALESCE(NULLIF(split_part(regexp_replace("${tableAlias}"."code", '^[^.]+\\.', ''), '.', 2), ''), '0')::int`,
+  ),
+];
+
+const buildBookOrder = (sortBy?: string | null, sortOrder?: string | null) => {
+  const direction = normalizeSortDirection(sortOrder);
+
+  if (sortBy === "title") {
+    return [
+      [col("section.name"), "ASC"],
+      [col("Book.title"), direction],
+      [codeSortSegments("Book")[0], "ASC"],
+      [codeSortSegments("Book")[1], "ASC"],
+    ] as any;
+  }
+
+  if (sortBy === "author") {
+    return [
+      [col("section.name"), "ASC"],
+      [col("Book.author"), direction],
+      [codeSortSegments("Book")[0], "ASC"],
+      [codeSortSegments("Book")[1], "ASC"],
+      [col("Book.title"), "ASC"],
+    ] as any;
+  }
+
+  if (sortBy === "section") {
+    return [
+      [col("section.name"), direction],
+      [codeSortSegments("Book")[0], "ASC"],
+      [codeSortSegments("Book")[1], "ASC"],
+      [col("Book.title"), "ASC"],
+    ] as any;
+  }
+
+  if (sortBy === "total_copies") {
+    return [
+      [col("section.name"), "ASC"],
+      [col("Book.total_copies"), direction],
+      [codeSortSegments("Book")[0], "ASC"],
+      [codeSortSegments("Book")[1], "ASC"],
+      [col("Book.title"), "ASC"],
+    ] as any;
+  }
+
+  return [
+    [col("section.name"), "ASC"],
+    [codeSortSegments("Book")[0], direction],
+    [codeSortSegments("Book")[1], direction],
+    [col("Book.code"), direction],
+    [col("Book.title"), "ASC"],
+  ] as any;
+};
+
 export class BookService extends BaseService<Book> {
   constructor() {
     super(Book);
@@ -83,14 +193,32 @@ export class BookService extends BaseService<Book> {
 
   async create(data: any) {
     const { content_ids, ...bookData } = data;
+    if ("total_copies" in bookData) {
+      delete bookData.total_copies;
+    }
+    const acquisitionEntries = Array.isArray(bookData.acquisition_entries)
+      ? normalizeAcquisitionEntries(bookData.acquisition_entries)
+      : hasLegacyAcquisitionFields(bookData)
+        ? normalizeAcquisitionEntries([bookData])
+        : [];
+    const fallbackValues = firstAcquisitionValues(acquisitionEntries);
+
     return sequelize.transaction(async (transaction) => {
-      const book = await Book.create(bookData, { transaction });
+      const book = await Book.create(
+        {
+          ...bookData,
+          ...fallbackValues,
+          acquisition_entries: acquisitionEntries,
+          total_copies: acquisitionEntries.length || 1,
+        },
+        { transaction },
+      );
       if (Array.isArray(content_ids)) {
         const contents = await Content.findAll({
           where: { id: content_ids },
           transaction,
         });
-        await book.setContents(contents, { transaction });
+        await (book as any).setContents(contents, { transaction });
       }
       return Book.findByPk(book.id, { include: baseBookInclude, transaction });
     });
@@ -98,9 +226,28 @@ export class BookService extends BaseService<Book> {
 
   async update(id: string | number, data: any) {
     const { content_ids, ...bookData } = data;
+    if ("total_copies" in bookData) {
+      delete bookData.total_copies;
+    }
     return sequelize.transaction(async (transaction) => {
       const book = await Book.findByPk(id, { transaction });
       if (!book) return null;
+
+      const shouldRefreshAcquisitions =
+        "acquisition_entries" in bookData || hasLegacyAcquisitionFields(bookData);
+
+      if (shouldRefreshAcquisitions) {
+        const acquisitionEntries = Array.isArray(bookData.acquisition_entries)
+          ? normalizeAcquisitionEntries(bookData.acquisition_entries)
+          : normalizeAcquisitionEntries([bookData]);
+
+        Object.assign(bookData, {
+          ...firstAcquisitionValues(acquisitionEntries),
+          acquisition_entries: acquisitionEntries,
+          total_copies: acquisitionEntries.length || 1,
+        });
+      }
+
       await book.update(bookData, { transaction });
 
       if (content_ids !== undefined) {
@@ -110,7 +257,7 @@ export class BookService extends BaseService<Book> {
               transaction,
             })
           : [];
-        await book.setContents(contents, { transaction });
+        await (book as any).setContents(contents, { transaction });
       }
 
       return Book.findByPk(book.id, { include: baseBookInclude, transaction });
@@ -118,7 +265,7 @@ export class BookService extends BaseService<Book> {
   }
 
   async findAll(filters: any = {}) {
-    const { search, content_id, ...rest } = filters;
+    const { search, content_id, sort_by, sort_order, ...rest } = filters;
     const where: any = { ...rest };
     if (search) {
       where[Op.or] = [
@@ -128,7 +275,7 @@ export class BookService extends BaseService<Book> {
       ];
     }
 
-    const include = [...baseBookInclude];
+    const include: any[] = [...baseBookInclude];
     if (content_id) {
       include[1] = {
         ...baseBookInclude[1],
@@ -140,13 +287,13 @@ export class BookService extends BaseService<Book> {
     return Book.findAll({
       where,
       include,
-      order: [["created_at", "DESC"]],
+      order: buildBookOrder(sort_by, sort_order),
     });
   }
 
   async findAllPaginated(page: number, limit: number, filters: any = {}) {
     const offset = (page - 1) * limit;
-    const { search, content_id, ...rest } = filters;
+    const { search, content_id, sort_by, sort_order, ...rest } = filters;
     const where: any = { ...rest };
     if (search) {
       where[Op.or] = [
@@ -156,7 +303,7 @@ export class BookService extends BaseService<Book> {
       ];
     }
 
-    const include = [...baseBookInclude];
+    const include: any[] = [...baseBookInclude];
     if (content_id) {
       include[1] = {
         ...baseBookInclude[1],
@@ -171,7 +318,8 @@ export class BookService extends BaseService<Book> {
       limit,
       include,
       distinct: true,
-      order: [["created_at", "DESC"]],
+      subQuery: false,
+      order: buildBookOrder(sort_by, sort_order),
     });
   }
 
@@ -197,7 +345,10 @@ export class BookService extends BaseService<Book> {
         },
       ],
       order: [
-        ["code", "ASC"],
+        [col("section.name"), "ASC"],
+        [codeSortSegments("Book")[0], "ASC"],
+        [codeSortSegments("Book")[1], "ASC"],
+        [col("Book.code"), "ASC"],
         ["title", "ASC"],
       ],
     });
@@ -231,11 +382,19 @@ export class BookService extends BaseService<Book> {
           .join("፣ ");
 
         const copies =
-          Array.isArray(book.copies) && book.copies.length
-            ? [...book.copies]
-            : [null];
+          Array.isArray(book.copies) && book.copies.length ? [...book.copies] : [];
+        const acquisitionEntries = Array.isArray(book.acquisition_entries)
+          ? book.acquisition_entries
+          : [];
+        const rowCount = Math.max(
+          copies.length,
+          acquisitionEntries.length,
+          book.total_copies || 1,
+        );
 
-        copies.forEach((copy: any, index: number) => {
+        Array.from({ length: rowCount }).forEach((_, index) => {
+          const copy = copies[index];
+          const entry = acquisitionEntries[index] || {};
           const fallbackCopy = book.total_copies > 1 ? `ቅ${index + 1}` : "";
           const copyLabel =
             copy?.copy_label ||
@@ -249,11 +408,11 @@ export class BookService extends BaseService<Book> {
             toCellValue(book.published_year),
             toCellValue(book.translator),
             toCellValue(copyLabel),
-            toCellValue(book.donor_name),
-            toCellValue(book.price),
-            toCellValue(book.received_by),
-            toCellValue(book.received_month),
-            toCellValue(book.received_year),
+            toCellValue(entry.donor_name ?? book.donor_name),
+            toCellValue(entry.price ?? book.price),
+            toCellValue(entry.received_by ?? book.received_by),
+            toCellValue(entry.received_month ?? book.received_month),
+            toCellValue(entry.received_year ?? book.received_year),
             toCellValue(contentNames),
             toCellValue(book.design_illustration),
             toCellValue(book.age_range),

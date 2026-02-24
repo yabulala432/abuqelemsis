@@ -137,7 +137,7 @@ export class BaseController<T extends Model> {
 
 	findById = async (req: Request, res: Response) => {
 		try {
-			const id = req.params.id;
+			const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 			if (!id) {
 				return res.status(400).json({ message: "Invalid ID" });
 			}
@@ -155,7 +155,7 @@ export class BaseController<T extends Model> {
 
 	update = async (req: Request, res: Response) => {
 		try {
-			const id = req.params.id;
+			const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 			if (!id) {
 				return res.status(400).json({ message: "Invalid ID" });
 			}
@@ -183,7 +183,7 @@ export class BaseController<T extends Model> {
 
 	delete = async (req: Request, res: Response) => {
 		try {
-			const id = req.params.id;
+			const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 			if (!id) {
 				return res.status(400).json({ message: "Invalid ID" });
 			}

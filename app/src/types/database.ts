@@ -9,6 +9,7 @@ export type Json =
 export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'LIBRARIAN';
 export type CopyStatus = 'AVAILABLE' | 'LOST' | 'DAMAGED';
 export type InventoryCountStatus = 'DRAFT' | 'IN_PROGRESS' | 'COMPLETED';
+export type JournalFieldType = 'CHECKBOX' | 'NUMBER' | 'BOOLEAN';
 
 export interface Database {
   public: {
@@ -99,6 +100,7 @@ export interface Database {
           received_by: string | null;
           received_month: string | null;
           received_year: string | null;
+          acquisition_entries: Json[] | null;
           design_illustration: string | null;
           age_range: string | null;
           total_copies: number;
@@ -118,6 +120,7 @@ export interface Database {
           received_by?: string | null;
           received_month?: string | null;
           received_year?: string | null;
+          acquisition_entries?: Json[] | null;
           design_illustration?: string | null;
           age_range?: string | null;
           total_copies?: number;
@@ -137,6 +140,7 @@ export interface Database {
           received_by?: string | null;
           received_month?: string | null;
           received_year?: string | null;
+          acquisition_entries?: Json[] | null;
           design_illustration?: string | null;
           age_range?: string | null;
           total_copies?: number;
@@ -193,7 +197,8 @@ export interface Database {
       inventory_counts: {
         Row: {
           id: string;
-          name: string;
+          section_id: string;
+          count_date: string;
           status: InventoryCountStatus;
           started_at: string | null;
           ended_at: string | null;
@@ -202,7 +207,8 @@ export interface Database {
         };
         Insert: {
           id?: string;
-          name: string;
+          section_id: string;
+          count_date: string;
           status?: InventoryCountStatus;
           started_at?: string | null;
           ended_at?: string | null;
@@ -211,7 +217,8 @@ export interface Database {
         };
         Update: {
           id?: string;
-          name?: string;
+          section_id?: string;
+          count_date?: string;
           status?: InventoryCountStatus;
           started_at?: string | null;
           ended_at?: string | null;
@@ -245,6 +252,192 @@ export interface Database {
           expected_count?: number;
           actual_count?: number | null;
           notes?: string | null;
+          created_at?: string;
+        };
+      };
+      librarian_attendance_templates: {
+        Row: {
+          id: string;
+          name: string;
+          description: string | null;
+          is_active: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          description?: string | null;
+          is_active?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          description?: string | null;
+          is_active?: boolean;
+          created_at?: string;
+        };
+      };
+      librarian_attendance_slots: {
+        Row: {
+          id: string;
+          template_id: string;
+          day_of_week: number;
+          start_time: string;
+          end_time: string;
+          label: string | null;
+          assigned_user_id: string | null;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          template_id: string;
+          day_of_week: number;
+          start_time: string;
+          end_time: string;
+          label?: string | null;
+          assigned_user_id?: string | null;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          template_id?: string;
+          day_of_week?: number;
+          start_time?: string;
+          end_time?: string;
+          label?: string | null;
+          assigned_user_id?: string | null;
+          sort_order?: number;
+          created_at?: string;
+        };
+      };
+      librarian_attendance_logs: {
+        Row: {
+          id: string;
+          template_id: string;
+          slot_id: string;
+          user_id: string;
+          service_date: string;
+          arrival_time: string | null;
+          leave_time: string | null;
+          notes: string | null;
+          service_events: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          template_id: string;
+          slot_id: string;
+          user_id: string;
+          service_date: string;
+          arrival_time?: string | null;
+          leave_time?: string | null;
+          notes?: string | null;
+          service_events?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          template_id?: string;
+          slot_id?: string;
+          user_id?: string;
+          service_date?: string;
+          arrival_time?: string | null;
+          leave_time?: string | null;
+          notes?: string | null;
+          service_events?: string | null;
+          created_at?: string;
+        };
+      };
+      librarian_journal_templates: {
+        Row: {
+          id: string;
+          name: string;
+          description: string | null;
+          is_active: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          description?: string | null;
+          is_active?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          description?: string | null;
+          is_active?: boolean;
+          created_at?: string;
+        };
+      };
+      librarian_journal_fields: {
+        Row: {
+          id: string;
+          template_id: string;
+          key: string;
+          label: string;
+          field_type: JournalFieldType;
+          required: boolean;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          template_id: string;
+          key: string;
+          label: string;
+          field_type: JournalFieldType;
+          required?: boolean;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          template_id?: string;
+          key?: string;
+          label?: string;
+          field_type?: JournalFieldType;
+          required?: boolean;
+          sort_order?: number;
+          created_at?: string;
+        };
+      };
+      librarian_journal_entries: {
+        Row: {
+          id: string;
+          template_id: string;
+          user_id: string;
+          service_date: string;
+          shift_start: string | null;
+          shift_end: string | null;
+          notes: string | null;
+          field_values: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          template_id: string;
+          user_id: string;
+          service_date: string;
+          shift_start?: string | null;
+          shift_end?: string | null;
+          notes?: string | null;
+          field_values?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          template_id?: string;
+          user_id?: string;
+          service_date?: string;
+          shift_start?: string | null;
+          shift_end?: string | null;
+          notes?: string | null;
+          field_values?: Json;
           created_at?: string;
         };
       };

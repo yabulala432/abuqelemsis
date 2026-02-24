@@ -37,7 +37,8 @@ export class InventoryCountController {
 
   findById = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = await this.service.findById(req.params.id);
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const data = await this.service.findById(id);
       if (!data) return res.status(404).json({ message: "Not found" });
       return res.json(data);
     } catch (error) {
@@ -55,7 +56,8 @@ export class InventoryCountController {
         });
       }
 
-      const data = await this.service.updateCount(req.params.id, parsed.data);
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const data = await this.service.updateCount(id, parsed.data);
       if (!data) return res.status(404).json({ message: "Not found" });
       return res.json(data);
     } catch (error) {
@@ -65,7 +67,26 @@ export class InventoryCountController {
 
   listItems = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const items = await this.service.listItems(req.params.id);
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const sortBy = Array.isArray(req.query.sort_by)
+        ? req.query.sort_by[0]
+        : req.query.sort_by;
+      const sortOrder = Array.isArray(req.query.sort_order)
+        ? req.query.sort_order[0]
+        : req.query.sort_order;
+      const search = Array.isArray(req.query.search)
+        ? req.query.search[0]
+        : req.query.search;
+      const status = Array.isArray(req.query.status)
+        ? req.query.status[0]
+        : req.query.status;
+
+      const items = await this.service.listItems(id, {
+        sort_by: sortBy,
+        sort_order: sortOrder,
+        search,
+        status,
+      });
       return res.json(items);
     } catch (error) {
       next(error);
@@ -82,9 +103,13 @@ export class InventoryCountController {
         });
       }
 
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const itemId = Array.isArray(req.params.itemId)
+        ? req.params.itemId[0]
+        : req.params.itemId;
       const data = await this.service.updateItem(
-        req.params.id,
-        req.params.itemId,
+        id,
+        itemId,
         parsed.data
       );
       if (!data) return res.status(404).json({ message: "Not found" });
@@ -96,7 +121,8 @@ export class InventoryCountController {
 
   report = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = await this.service.report(req.params.id);
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const data = await this.service.report(id);
       if (!data) return res.status(404).json({ message: "Not found" });
       return res.json(data);
     } catch (error) {
@@ -106,7 +132,8 @@ export class InventoryCountController {
 
   exportReport = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = await this.service.exportReportWorkbook(req.params.id);
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const data = await this.service.exportReportWorkbook(id);
       if (!data) return res.status(404).json({ message: "Not found" });
 
       res.setHeader(

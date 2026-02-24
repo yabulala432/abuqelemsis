@@ -10,6 +10,7 @@ import {
   InputNumber,
   MenuProps,
   Dropdown,
+  Divider,
 } from "antd";
 import {
   PlusOutlined,
@@ -18,9 +19,13 @@ import {
   SearchOutlined,
   MoreOutlined,
   DownloadOutlined,
+  MinusCircleOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
-import type { TablePaginationConfig } from "antd/es/table/interface";
+import type {
+  SorterResult,
+  TablePaginationConfig,
+} from "antd/es/table/interface";
 import { apiService } from "../services/api.service";
 import type { BookWithRelations, Content, Section } from "../types/entities";
 import type { Database } from "../types/database";
@@ -47,10 +52,22 @@ export const Books = () => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
+  const [sortBy, setSortBy] = useState<string>("code");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [exportingMainData, setExportingMainData] = useState(false);
   const [form] = Form.useForm();
+  const acquisitionEntries = Form.useWatch("acquisition_entries", form) as
+    | Array<{
+        donor_name?: string | null;
+        price?: number | null;
+        received_by?: string | null;
+        received_month?: string | null;
+        received_year?: string | null;
+      }>
+    | undefined;
   const currentUser = authService.getCurrentUser();
   const isLibrarian = currentUser?.role === "LIBRARIAN";
+  const computedCopies = Math.max(1, acquisitionEntries?.length || 0);
 
   useEffect(() => {
     loadLookups();
@@ -58,7 +75,7 @@ export const Books = () => {
 
   useEffect(() => {
     loadData();
-  }, [page, pageSize, searchText, sectionFilter, contentFilter]);
+  }, [page, pageSize, searchText, sectionFilter, contentFilter, sortBy, sortOrder]);
 
   const loadLookups = async () => {
     try {
@@ -80,6 +97,8 @@ export const Books = () => {
         search: searchText || undefined,
         section_id: sectionFilter || undefined,
         content_id: contentFilter || undefined,
+        sort_by: sortBy,
+        sort_order: sortOrder,
       });
       setBooks(result.data);
       setTotal(result.pagination.total);
@@ -93,19 +112,59 @@ export const Books = () => {
   const handleAdd = () => {
     setEditingBook(null);
     form.resetFields();
+    form.setFieldsValue({
+      acquisition_entries: [{}],
+    });
     setModalVisible(true);
   };
 
   const handleEdit = (record: BookWithRelations) => {
+    const fromEntries = Array.isArray(record.acquisition_entries)
+      ? (record.acquisition_entries as Array<Record<string, unknown>>).map((entry) => ({
+          donor_name: entry?.donor_name ? String(entry.donor_name) : null,
+          price:
+            entry?.price === null || entry?.price === undefined
+              ? null
+              : Number(entry.price),
+          received_by: entry?.received_by ? String(entry.received_by) : null,
+          received_month: entry?.received_month
+            ? String(entry.received_month)
+            : null,
+          received_year: entry?.received_year ? String(entry.received_year) : null,
+        }))
+      : [];
+
+    const fallbackEntry =
+      record.donor_name ||
+      record.price !== null ||
+      record.received_by ||
+      record.received_month ||
+      record.received_year
+        ? [
+            {
+              donor_name: record.donor_name,
+              price:
+                record.price !== null && record.price !== undefined
+                  ? Number(record.price)
+                  : null,
+              received_by: record.received_by,
+              received_month: record.received_month,
+              received_year: record.received_year,
+            },
+          ]
+        : [];
+
     setEditingBook(record);
     form.setFieldsValue({
       ...record,
       section_id: record.section_id,
       content_ids: record.contents?.map((content) => content.id) || [],
-      price:
-        record.price !== null && record.price !== undefined
-          ? Number(record.price)
-          : undefined,
+      acquisition_entries:
+        fromEntries.length || fallbackEntry.length
+          ? fromEntries.length
+            ? fromEntries
+            : fallbackEntry
+          : [{}],
     });
     setModalVisible(true);
   };
@@ -123,6 +182,17 @@ export const Books = () => {
   const handleSubmit = async () => {
     try {
       const values = await form.validateFields();
+      const acquisition = Array.isArray(values.acquisition_entries)
+        ? values.acquisition_entries.map((entry: any) => ({
+            donor_name: entry?.donor_name || null,
+            price: entry?.price ?? null,
+            received_by: entry?.received_by || null,
+            received_month: entry?.received_month || null,
+            received_year: entry?.received_year || null,
+          }))
+        : [];
+      const firstEntry = acquisition[0] || {};
+
       const bookData: Database["public"]["Tables"]["books"]["Insert"] & {
         content_ids?: string[];
       } = {
@@ -132,14 +202,14 @@ export const Books = () => {
         publisher: values.publisher || null,
         published_year: values.published_year || null,
         translator: values.translator || null,
-        donor_name: values.donor_name || null,
-        price: values.price ?? null,
-        received_by: values.received_by || null,
-        received_month: values.received_month || null,
-        received_year: values.received_year || null,
+        donor_name: firstEntry.donor_name ?? null,
+        price: firstEntry.price ?? null,
+        received_by: firstEntry.received_by ?? null,
+        received_month: firstEntry.received_month ?? null,
+        received_year: firstEntry.received_year ?? null,
+        acquisition_entries: acquisition,
         design_illustration: values.design_illustration || null,
         age_range: values.age_range || null,
-        total_copies: values.total_copies ?? 1,
         section_id: values.section_id,
         content_ids: values.content_ids || [],
       };
@@ -158,11 +228,32 @@ export const Books = () => {
     }
   };
 
-  const handleTableChange = (pagination: TablePaginationConfig) => {
+  const handleTableChange = (
+    pagination: TablePaginationConfig,
+    _filters: Record<string, unknown>,
+    sorter: SorterResult<BookWithRelations> | SorterResult<BookWithRelations>[],
+  ) => {
     const current = pagination.current || 1;
     const size = pagination.pageSize || 10;
     setPage(current);
     setPageSize(size);
+
+    const currentSorter = Array.isArray(sorter) ? sorter[0] : sorter;
+    if (currentSorter?.order) {
+      const rawField = String(currentSorter.columnKey || currentSorter.field || "");
+      const mappedField =
+        rawField === "section_name"
+          ? "section"
+          : rawField === "totalCopiesColumn"
+            ? "total_copies"
+            : rawField;
+
+      setSortBy(mappedField);
+      setSortOrder(currentSorter.order === "descend" ? "desc" : "asc");
+    } else {
+      setSortBy("code");
+      setSortOrder("asc");
+    }
   };
 
   const handleExportMainData = async () => {
@@ -188,19 +279,24 @@ export const Books = () => {
       title: t("code"),
       dataIndex: "code",
       key: "code",
-      sorter: (a, b) => a.code.localeCompare(b.code),
+      sorter: true,
+      sortOrder: sortBy === "code" ? (sortOrder === "desc" ? "descend" : "ascend") : null,
       width: 140,
     },
     {
       title: t("title"),
       dataIndex: "title",
       key: "title",
-      sorter: (a, b) => a.title.localeCompare(b.title),
+      sorter: true,
+      sortOrder: sortBy === "title" ? (sortOrder === "desc" ? "descend" : "ascend") : null,
       width: 260,
     },
     {
       title: t("section"),
+      dataIndex: "section_name",
       key: "section",
+      sorter: true,
+      sortOrder: sortBy === "section" ? (sortOrder === "desc" ? "descend" : "ascend") : null,
       render: (_, record) =>
         record.section?.name || sectionMap.get(record.section_id)?.name || "-",
       width: 220,
@@ -218,12 +314,17 @@ export const Books = () => {
       title: t("author"),
       dataIndex: "author",
       key: "author",
+      sorter: true,
+      sortOrder: sortBy === "author" ? (sortOrder === "desc" ? "descend" : "ascend") : null,
       width: 200,
     },
     {
       title: t("totalCopiesColumn"),
       dataIndex: "total_copies",
       key: "total_copies",
+      sorter: true,
+      sortOrder:
+        sortBy === "total_copies" ? (sortOrder === "desc" ? "descend" : "ascend") : null,
       width: 120,
     },
     ...(!isLibrarian
@@ -395,31 +496,15 @@ export const Books = () => {
                 <Input />
               </Form.Item>
 
-              <Form.Item name="donor_name" label={t("donorName")}>
-                <Input />
-              </Form.Item>
-              <Form.Item name="price" label={t("price")}>
-                <InputNumber className="w-full" min={0} />
-              </Form.Item>
               <Form.Item name="age_range" label={t("ageRange")}>
-                <Input />
-              </Form.Item>
-
-              <Form.Item name="received_by" label={t("receivedBy")}>
-                <Input />
-              </Form.Item>
-              <Form.Item name="received_month" label={t("month")}>
-                <Input />
-              </Form.Item>
-              <Form.Item name="received_year" label={t("year")}>
                 <Input />
               </Form.Item>
 
               <Form.Item name="design_illustration" label={t("designIllustration")}>
                 <Input />
               </Form.Item>
-              <Form.Item name="total_copies" label={t("totalCopiesColumn")}>
-                <InputNumber className="w-full" min={0} />
+              <Form.Item label={t("totalCopiesColumn")}>
+                <InputNumber className="w-full" value={computedCopies} disabled />
               </Form.Item>
               <Form.Item
                 name="section_id"
@@ -441,6 +526,72 @@ export const Books = () => {
                 options={contents.map((c) => ({ value: c.id, label: c.name }))}
               />
             </Form.Item>
+
+            <Divider titlePlacement="start" className="mt-4">
+              {t("donorName")} / {t("price")} / {t("receivedBy")}
+            </Divider>
+
+            <Form.List name="acquisition_entries">
+              {(fields, { add, remove }) => (
+                <div className="space-y-2">
+                  {fields.map((field) => (
+                    <div
+                      key={field.key}
+                      className="grid grid-cols-1 md:grid-cols-6 gap-2 items-start"
+                    >
+                      <Form.Item
+                        {...field}
+                        name={[field.name, "donor_name"]}
+                        label={t("donorName")}
+                      >
+                        <Input />
+                      </Form.Item>
+                      <Form.Item
+                        {...field}
+                        name={[field.name, "price"]}
+                        label={t("price")}
+                      >
+                        <InputNumber className="w-full" min={0} />
+                      </Form.Item>
+                      <Form.Item
+                        {...field}
+                        name={[field.name, "received_by"]}
+                        label={t("receivedBy")}
+                      >
+                        <Input />
+                      </Form.Item>
+                      <Form.Item
+                        {...field}
+                        name={[field.name, "received_month"]}
+                        label={t("month")}
+                      >
+                        <Input />
+                      </Form.Item>
+                      <Form.Item
+                        {...field}
+                        name={[field.name, "received_year"]}
+                        label={t("year")}
+                      >
+                        <Input />
+                      </Form.Item>
+                      <Form.Item label=" ">
+                        <Button
+                          icon={<MinusCircleOutlined />}
+                          danger
+                          onClick={() => remove(field.name)}
+                          disabled={(acquisitionEntries?.length || 0) <= 1}
+                        >
+                          {t("delete")}
+                        </Button>
+                      </Form.Item>
+                    </div>
+                  ))}
+                  <Button type="dashed" icon={<PlusOutlined />} onClick={() => add({})}>
+                    {t("addBook")}
+                  </Button>
+                </div>
+              )}
+            </Form.List>
           </Form>
         </Modal>
       )}

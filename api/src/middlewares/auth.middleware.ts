@@ -26,7 +26,7 @@ export const authenticateHeader = (
   const authHeader = Array.isArray(rawAuthHeader)
     ? rawAuthHeader[0]
     : rawAuthHeader;
-  const token = authHeader
+const token = authHeader
     ? authHeader.startsWith("Bearer ")
       ? authHeader.slice(7)
       : authHeader
@@ -35,7 +35,7 @@ export const authenticateHeader = (
   if (!token)
     return res.status(401).json({ message: "Unauthorized: Token missing" });
 
-  jwt.verify(token, config.JWT_SECRET, (err, user) => {
+  jwt.verify(token, config.JWT_SECRET, (err: jwt.VerifyErrors | null, user: string | jwt.JwtPayload | undefined) => {
     if (err)
       return res.status(403).json({ message: "Forbidden: Invalid token" });
 
@@ -100,6 +100,7 @@ export const authorize =
           content: ["read", "create", "update", "delete"],
           book_copy: ["read", "create", "update", "delete"],
           inventory_count: ["read", "create", "update", "delete"],
+          librarian_journal: ["read", "create", "update", "delete"],
           user: ["read", "update"],
         },
         LIBRARIAN: {
@@ -107,6 +108,7 @@ export const authorize =
           section: ["read"],
           content: ["read"],
           book_copy: ["read"],
+          librarian_journal: ["read", "create", "update"],
         },
       };
 

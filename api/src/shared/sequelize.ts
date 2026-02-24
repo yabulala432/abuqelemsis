@@ -7,7 +7,7 @@ const sequelize = new Sequelize(config.DB, config.USER, config.PASSWORD, {
   dialect: "postgres",
   port: 5432,
   ...config.pool,
-  password: "postgres",
+  password: "root",
 
   dialectOptions: { decimalNumbers: true },
   logging: DBLogger,

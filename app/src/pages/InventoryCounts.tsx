@@ -1,29 +1,46 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Button,
+  DatePicker,
   Form,
   Input,
   InputNumber,
   Modal,
+  Select,
   Space,
   Table,
   Tag,
   message,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
+import type {
+  SorterResult,
+  TablePaginationConfig,
+} from "antd/es/table/interface";
 import {
   PlusOutlined,
   EyeOutlined,
   FileTextOutlined,
   CheckOutlined,
   MinusOutlined,
+  SearchOutlined,
 } from "@ant-design/icons";
+import dayjs from "dayjs";
 import { apiService } from "../services/api.service";
 import type {
-  InventoryCount,
   InventoryCountItemWithBook,
+  InventoryCountWithSection,
+  Section,
 } from "../types/entities";
 import { useAppSettings } from "../contexts/AppSettingsContext";
+
+type ItemStatusFilter =
+  | "ALL"
+  | "UNSAVED"
+  | "NOT_COUNTED"
+  | "MATCHED"
+  | "MISSING"
+  | "INCREASED";
 
 const statusColor: Record<string, string> = {
   DRAFT: "default",
@@ -33,22 +50,28 @@ const statusColor: Record<string, string> = {
 
 export const InventoryCounts = () => {
   const { t } = useAppSettings();
-  const [counts, setCounts] = useState<InventoryCount[]>([]);
+  const [counts, setCounts] = useState<InventoryCountWithSection[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
   const [loading, setLoading] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [itemsModalOpen, setItemsModalOpen] = useState(false);
-  const [selectedCount, setSelectedCount] = useState<InventoryCount | null>(
+  const [selectedCount, setSelectedCount] = useState<InventoryCountWithSection | null>(
     null,
   );
   const [items, setItems] = useState<InventoryCountItemWithBook[]>([]);
   const [itemsLoading, setItemsLoading] = useState(false);
-  const [draftActuals, setDraftActuals] = useState<
-    Record<string, number | null>
-  >({});
+  const [draftActuals, setDraftActuals] = useState<Record<string, number | null>>(
+    {},
+  );
   const [savingAll, setSavingAll] = useState(false);
   const [exportingReportId, setExportingReportId] = useState<string | null>(
     null,
   );
+  const [itemSearch, setItemSearch] = useState("");
+  const [itemStatusFilter, setItemStatusFilter] =
+    useState<ItemStatusFilter>("ALL");
+  const [itemSortBy, setItemSortBy] = useState<string>("code");
+  const [itemSortOrder, setItemSortOrder] = useState<"asc" | "desc">("asc");
   const [form] = Form.useForm();
 
   const normalizeActualCount = (
@@ -62,6 +85,7 @@ export const InventoryCounts = () => {
 
   useEffect(() => {
     loadCounts();
+    loadSections();
   }, []);
 
   const loadCounts = async () => {
@@ -76,14 +100,38 @@ export const InventoryCounts = () => {
     }
   };
 
-  const openItems = async (count: InventoryCount) => {
+  const loadSections = async () => {
+    try {
+      const data = await apiService.getSections();
+      setSections(data);
+    } catch {
+      message.error(t("failedLoadSections"));
+    }
+  };
+
+  const openItems = async (count: InventoryCountWithSection) => {
     setSelectedCount(count);
     setItemsModalOpen(true);
+    setDraftActuals({});
+    setItemSearch("");
+    setItemStatusFilter("ALL");
+    setItemSortBy("code");
+    setItemSortOrder("asc");
+  };
+
+  const loadCountItems = async (countId: string) => {
     setItemsLoading(true);
     try {
-      const data = await apiService.getInventoryCountItems(count.id);
+      const data = await apiService.getInventoryCountItems(countId, {
+        search: itemSearch || undefined,
+        status:
+          itemStatusFilter === "ALL" || itemStatusFilter === "UNSAVED"
+            ? undefined
+            : itemStatusFilter,
+        sort_by: itemSortBy,
+        sort_order: itemSortOrder,
+      });
       setItems(data);
-      setDraftActuals({});
     } catch {
       message.error(t("loadFailed"));
     } finally {
@@ -91,7 +139,22 @@ export const InventoryCounts = () => {
     }
   };
 
-  const handleExportReport = async (count: InventoryCount) => {
+  useEffect(() => {
+    if (!itemsModalOpen || !selectedCount?.id) return;
+    const timer = setTimeout(() => {
+      loadCountItems(selectedCount.id);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [
+    itemsModalOpen,
+    selectedCount?.id,
+    itemSearch,
+    itemStatusFilter,
+    itemSortBy,
+    itemSortOrder,
+  ]);
+
+  const handleExportReport = async (count: InventoryCountWithSection) => {
     setExportingReportId(count.id);
     try {
       await apiService.exportInventoryCountReport(count.id);
@@ -107,7 +170,8 @@ export const InventoryCounts = () => {
     try {
       const values = await form.validateFields();
       await apiService.createInventoryCount({
-        name: values.name,
+        section_id: values.section_id,
+        count_date: values.count_date.format("YYYY-MM-DD"),
         notes: values.notes || null,
       });
       message.success(t("startInventoryCount"));
@@ -119,7 +183,7 @@ export const InventoryCounts = () => {
     }
   };
 
-  const handleComplete = async (count: InventoryCount) => {
+  const handleComplete = async (count: InventoryCountWithSection) => {
     try {
       await apiService.updateInventoryCount(count.id, {
         status: "COMPLETED",
@@ -130,6 +194,32 @@ export const InventoryCounts = () => {
     } catch {
       message.error(t("loadFailed"));
     }
+  };
+
+  const getEffectiveActual = (record: InventoryCountItemWithBook) =>
+    draftActuals[record.id] !== undefined
+      ? draftActuals[record.id]
+      : (record.actual_count ?? null);
+
+  const getRowStatus = (
+    record: InventoryCountItemWithBook,
+  ): ItemStatusFilter | "UNSAVED" => {
+    const effectiveActual = getEffectiveActual(record);
+    if (isDirty(record)) return "UNSAVED";
+    if (effectiveActual === null || effectiveActual === undefined) return "NOT_COUNTED";
+
+    const diff = Number(effectiveActual) - Number(record.expected_count || 0);
+    if (diff === 0) return "MATCHED";
+    if (diff < 0) return "MISSING";
+    return "INCREASED";
+  };
+
+  const getDifference = (record: InventoryCountItemWithBook) => {
+    const effectiveActual = getEffectiveActual(record);
+    if (effectiveActual === null || effectiveActual === undefined) {
+      return -Number(record.expected_count || 0);
+    }
+    return Number(effectiveActual) - Number(record.expected_count || 0);
   };
 
   const handleSaveItem = async (itemId: string) => {
@@ -223,11 +313,20 @@ export const InventoryCounts = () => {
     }
   };
 
-  const columns: ColumnsType<InventoryCount> = [
+  const columns: ColumnsType<InventoryCountWithSection> = [
     {
-      title: t("name"),
-      dataIndex: "name",
-      key: "name",
+      title: t("section"),
+      key: "section",
+      render: (_, record) => record.section?.name || "-",
+      sorter: (a, b) => (a.section?.name || "").localeCompare(b.section?.name || ""),
+    },
+    {
+      title: t("countDate"),
+      dataIndex: "count_date",
+      key: "count_date",
+      defaultSortOrder: "descend",
+      sorter: (a, b) => (a.count_date || "").localeCompare(b.count_date || ""),
+      render: (value) => (value ? dayjs(value).format("YYYY-MM-DD") : "-"),
     },
     {
       title: t("status"),
@@ -284,6 +383,22 @@ export const InventoryCounts = () => {
     return draftValue !== actualValue;
   };
 
+  const filteredItems = useMemo(() => {
+    if (itemStatusFilter !== "UNSAVED") return items;
+    return items.filter((item) => isDirty(item));
+  }, [items, itemStatusFilter, draftActuals]);
+
+  const unsavedCount = useMemo(
+    () =>
+      items.filter((item) => {
+        if (draftActuals[item.id] === undefined) return false;
+        const draftValue = draftActuals[item.id];
+        const actualValue = item.actual_count ?? null;
+        return draftValue !== actualValue;
+      }).length,
+    [items, draftActuals],
+  );
+
   const itemColumns: ColumnsType<InventoryCountItemWithBook> = useMemo(
     () => [
       {
@@ -291,29 +406,40 @@ export const InventoryCounts = () => {
         dataIndex: ["book", "code"],
         key: "code",
         width: 140,
+        sorter: true,
+        sortOrder: itemSortBy === "code" ? (itemSortOrder === "desc" ? "descend" : "ascend") : null,
       },
       {
         title: t("title"),
         dataIndex: ["book", "title"],
         key: "title",
         width: 260,
+        sorter: true,
+        sortOrder: itemSortBy === "title" ? (itemSortOrder === "desc" ? "descend" : "ascend") : null,
       },
       {
-        title: t("section"),
-        key: "section",
-        render: (_, record) => record.book?.section?.name || "-",
-        width: 220,
+        title: t("author"),
+        dataIndex: ["book", "author"],
+        key: "author",
+        width: 180,
+        sorter: true,
+        sortOrder: itemSortBy === "author" ? (itemSortOrder === "desc" ? "descend" : "ascend") : null,
       },
       {
         title: t("expected"),
         dataIndex: "expected_count",
         key: "expected_count",
         width: 120,
+        sorter: true,
+        sortOrder:
+          itemSortBy === "expected_count"
+            ? (itemSortOrder === "desc" ? "descend" : "ascend")
+            : null,
       },
       {
         title: t("actual"),
         key: "actual_count",
-        width: 160,
+        width: 190,
         render: (_, record) => (
           <div className="flex items-center gap-2">
             <Button
@@ -372,20 +498,22 @@ export const InventoryCounts = () => {
         ),
       },
       {
+        title: t("difference"),
+        key: "difference",
+        width: 120,
+        render: (_, record) => getDifference(record),
+      },
+      {
         title: t("status"),
         key: "status",
-        width: 120,
+        width: 140,
         render: (_, record) => {
-          if (isDirty(record)) {
-            return <Tag color="orange">{t("unsaved")}</Tag>;
-          }
-          if (
-            record.actual_count === null ||
-            record.actual_count === undefined
-          ) {
-            return <Tag color="default">{t("notCounted")}</Tag>;
-          }
-          return <Tag color="green">{t("saved")}</Tag>;
+          const status = getRowStatus(record);
+          if (status === "UNSAVED") return <Tag color="orange">{t("unsaved")}</Tag>;
+          if (status === "NOT_COUNTED") return <Tag color="default">{t("notCounted")}</Tag>;
+          if (status === "MATCHED") return <Tag color="green">{t("saved")}</Tag>;
+          if (status === "MISSING") return <Tag color="red">{t("missing")}</Tag>;
+          return <Tag color="purple">{t("increased")}</Tag>;
         },
       },
       {
@@ -403,8 +531,25 @@ export const InventoryCounts = () => {
         ),
       },
     ],
-    [draftActuals, selectedCount, items, t],
+    [draftActuals, t, itemSortBy, itemSortOrder],
   );
+
+  const handleItemTableChange = (
+    _pagination: TablePaginationConfig,
+    _filters: Record<string, unknown>,
+    sorter: SorterResult<InventoryCountItemWithBook> | SorterResult<InventoryCountItemWithBook>[],
+  ) => {
+    const currentSorter = Array.isArray(sorter) ? sorter[0] : sorter;
+    if (currentSorter?.order) {
+      const field = String(currentSorter.columnKey || currentSorter.field || "");
+      setItemSortBy(field);
+      setItemSortOrder(currentSorter.order === "descend" ? "desc" : "asc");
+      return;
+    }
+
+    setItemSortBy("code");
+    setItemSortOrder("asc");
+  };
 
   return (
     <div>
@@ -437,11 +582,26 @@ export const InventoryCounts = () => {
       >
         <Form form={form} layout="vertical">
           <Form.Item
-            name="name"
-            label={t("name")}
-            rules={[{ required: true, message: t("pleaseEnterName") }]}
+            name="section_id"
+            label={t("section")}
+            rules={[{ required: true, message: t("selectSection") }]}
           >
-            <Input />
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={sections.map((section) => ({
+                value: section.id,
+                label: section.name,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name="count_date"
+            label={t("countDate")}
+            rules={[{ required: true, message: t("selectDate") }]}
+            initialValue={dayjs()}
+          >
+            <DatePicker className="w-full" />
           </Form.Item>
           <Form.Item name="notes" label={t("notes")}>
             <Input.TextArea rows={3} />
@@ -452,50 +612,59 @@ export const InventoryCounts = () => {
       <Modal
         title={
           selectedCount
-            ? `${t("countItems")} - ${selectedCount.name}`
+            ? `${t("countItems")} - ${selectedCount.section?.name || "-"} (${selectedCount.count_date})`
             : t("countItems")
         }
         open={itemsModalOpen}
         onCancel={() => setItemsModalOpen(false)}
         footer={null}
-        width={1000}
+        width={1200}
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600">
           <span>
-            {t("unsavedChanges")}: {" "}
-            {
-              items.filter((item) => {
-                if (draftActuals[item.id] === undefined) return false;
-                const draftValue = draftActuals[item.id];
-                const actualValue = item.actual_count ?? null;
-                return draftValue !== actualValue;
-              }).length
-            }
+            {t("unsavedChanges")}: {unsavedCount}
           </span>
-          <Button
-            type="primary"
-            onClick={handleSaveAll}
-            loading={savingAll}
-            disabled={
-              !items.some((item) => {
-                if (draftActuals[item.id] === undefined) return false;
-                const draftValue = draftActuals[item.id];
-                const actualValue = item.actual_count ?? null;
-                return draftValue !== actualValue;
-              })
-            }
-          >
-            {t("saveProgress")}
-          </Button>
+          <div className="flex gap-2">
+            <Input
+              allowClear
+              prefix={<SearchOutlined />}
+              placeholder={t("searchBooks")}
+              value={itemSearch}
+              onChange={(e) => setItemSearch(e.target.value)}
+              style={{ width: 280 }}
+            />
+            <Select<ItemStatusFilter>
+              value={itemStatusFilter}
+              onChange={(value) => setItemStatusFilter(value)}
+              style={{ width: 180 }}
+              options={[
+                { value: "ALL", label: t("all") },
+                { value: "UNSAVED", label: t("unsaved") },
+                { value: "NOT_COUNTED", label: t("notCounted") },
+                { value: "MATCHED", label: t("saved") },
+                { value: "MISSING", label: t("missing") },
+                { value: "INCREASED", label: t("increased") },
+              ]}
+            />
+            <Button
+              type="primary"
+              onClick={handleSaveAll}
+              loading={savingAll}
+              disabled={unsavedCount === 0}
+            >
+              {t("saveProgress")}
+            </Button>
+          </div>
         </div>
         <Table
           columns={itemColumns}
-          dataSource={items}
+          dataSource={filteredItems}
           rowKey="id"
           loading={itemsLoading}
           pagination={{ pageSize: 10 }}
+          onChange={handleItemTableChange}
           rowClassName={(record) => (isDirty(record) ? "bg-amber-50" : "")}
-          scroll={{ x: 900 }}
+          scroll={{ x: 1100 }}
         />
       </Modal>
     </div>

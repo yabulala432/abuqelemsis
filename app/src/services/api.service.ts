@@ -6,7 +6,13 @@ import type {
   User,
   DashboardStats,
   InventoryCount,
+  InventoryCountWithSection,
   InventoryCountItemWithBook,
+  LibrarianAttendanceTemplateWithSlots,
+  LibrarianAttendanceLogWithRelations,
+  LibrarianAttendanceSlotWithUser,
+  LibrarianJournalTemplateWithFields,
+  LibrarianJournalEntryWithRelations,
 } from '../types/entities';
 import type { Database } from '../types/database';
 import { authService } from './auth.service';
@@ -119,7 +125,13 @@ export const apiService = {
   async getBooksPaged(
     page = 1,
     limit = 10,
-    params: { search?: string; section_id?: string; content_id?: string } = {},
+    params: {
+      search?: string;
+      section_id?: string;
+      content_id?: string;
+      sort_by?: string;
+      sort_order?: 'asc' | 'desc';
+    } = {},
   ): Promise<PaginatedResponse<BookWithRelations>> {
     const query = buildQuery({
       page,
@@ -127,6 +139,8 @@ export const apiService = {
       search: params.search,
       section_id: params.section_id,
       content_id: params.content_id,
+      sort_by: params.sort_by,
+      sort_order: params.sort_order,
     });
     return request<PaginatedResponse<BookWithRelations>>(`/books/paged${query}`, {
       method: 'GET',
@@ -225,13 +239,17 @@ export const apiService = {
     });
   },
 
-  async getInventoryCounts(): Promise<InventoryCount[]> {
-    return request<InventoryCount[]>('/inventory-counts', {
+  async getInventoryCounts(): Promise<InventoryCountWithSection[]> {
+    return request<InventoryCountWithSection[]>('/inventory-counts', {
       method: 'GET',
     });
   },
 
-  async createInventoryCount(payload: { name: string; notes?: string | null }): Promise<InventoryCount> {
+  async createInventoryCount(payload: {
+    section_id: string;
+    count_date: string;
+    notes?: string | null;
+  }): Promise<InventoryCount> {
     return request<InventoryCount>('/inventory-counts', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -240,7 +258,14 @@ export const apiService = {
 
   async updateInventoryCount(
     id: string,
-    payload: { name?: string; status?: string; notes?: string | null; started_at?: string | null; ended_at?: string | null },
+    payload: {
+      section_id?: string;
+      count_date?: string;
+      status?: string;
+      notes?: string | null;
+      started_at?: string | null;
+      ended_at?: string | null;
+    },
   ): Promise<InventoryCount> {
     return request<InventoryCount>(`/inventory-counts/${id}`, {
       method: 'PUT',
@@ -248,8 +273,17 @@ export const apiService = {
     });
   },
 
-  async getInventoryCountItems(id: string): Promise<InventoryCountItemWithBook[]> {
-    return request<InventoryCountItemWithBook[]>(`/inventory-counts/${id}/items`, {
+  async getInventoryCountItems(
+    id: string,
+    params: {
+      search?: string;
+      status?: 'NOT_COUNTED' | 'MATCHED' | 'MISSING' | 'INCREASED';
+      sort_by?: string;
+      sort_order?: 'asc' | 'desc';
+    } = {},
+  ): Promise<InventoryCountItemWithBook[]> {
+    const query = buildQuery(params);
+    return request<InventoryCountItemWithBook[]>(`/inventory-counts/${id}/items${query}`, {
       method: 'GET',
     });
   },
@@ -303,6 +337,209 @@ export const apiService = {
 
   async exportBooksMainData(): Promise<void> {
     await downloadFile('/books/export/main-data', `main_data_export_${Date.now()}.xlsx`);
+  },
+
+  async getLibrarianAssignableUsers(): Promise<Array<Pick<User, 'id' | 'full_name' | 'email' | 'role' | 'is_active'>>> {
+    return request('/librarian-journal/assignable-users', {
+      method: 'GET',
+    });
+  },
+
+  async getAttendanceTemplates(): Promise<LibrarianAttendanceTemplateWithSlots[]> {
+    return request('/librarian-journal/attendance-templates', {
+      method: 'GET',
+    });
+  },
+
+  async createAttendanceTemplate(payload: {
+    name: string;
+    description?: string | null;
+    is_active?: boolean;
+    slots: Array<{
+      day_of_week: number;
+      start_time: string;
+      end_time: string;
+      label?: string | null;
+      assigned_user_id?: string | null;
+      sort_order?: number;
+    }>;
+  }): Promise<LibrarianAttendanceTemplateWithSlots> {
+    return request('/librarian-journal/attendance-templates', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateAttendanceTemplate(
+    id: string,
+    payload: {
+      name?: string;
+      description?: string | null;
+      is_active?: boolean;
+      slots?: Array<{
+        day_of_week: number;
+        start_time: string;
+        end_time: string;
+        label?: string | null;
+        assigned_user_id?: string | null;
+        sort_order?: number;
+      }>;
+    },
+  ): Promise<LibrarianAttendanceTemplateWithSlots> {
+    return request(`/librarian-journal/attendance-templates/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteAttendanceTemplate(id: string): Promise<void> {
+    await request<void>(`/librarian-journal/attendance-templates/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async getJournalTemplates(): Promise<LibrarianJournalTemplateWithFields[]> {
+    return request('/librarian-journal/journal-templates', {
+      method: 'GET',
+    });
+  },
+
+  async createJournalTemplate(payload: {
+    name: string;
+    description?: string | null;
+    is_active?: boolean;
+    fields: Array<{
+      key: string;
+      label: string;
+      field_type: 'CHECKBOX' | 'NUMBER' | 'BOOLEAN';
+      required?: boolean;
+      sort_order?: number;
+    }>;
+  }): Promise<LibrarianJournalTemplateWithFields> {
+    return request('/librarian-journal/journal-templates', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateJournalTemplate(
+    id: string,
+    payload: {
+      name?: string;
+      description?: string | null;
+      is_active?: boolean;
+      fields?: Array<{
+        key: string;
+        label: string;
+        field_type: 'CHECKBOX' | 'NUMBER' | 'BOOLEAN';
+        required?: boolean;
+        sort_order?: number;
+      }>;
+    },
+  ): Promise<LibrarianJournalTemplateWithFields> {
+    return request(`/librarian-journal/journal-templates/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteJournalTemplate(id: string): Promise<void> {
+    await request<void>(`/librarian-journal/journal-templates/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async getAttendanceSchedule(date: string): Promise<LibrarianAttendanceSlotWithUser[]> {
+    const query = buildQuery({ date });
+    return request(`/librarian-journal/attendance-schedule${query}`, {
+      method: 'GET',
+    });
+  },
+
+  async getAttendanceLogs(params: {
+    from?: string;
+    to?: string;
+    user_id?: string;
+    template_id?: string;
+  } = {}): Promise<LibrarianAttendanceLogWithRelations[]> {
+    const query = buildQuery(params);
+    return request(`/librarian-journal/attendance-logs${query}`, {
+      method: 'GET',
+    });
+  },
+
+  async createAttendanceLog(payload: {
+    template_id: string;
+    slot_id: string;
+    service_date: string;
+    user_id?: string;
+    arrival_time?: string | null;
+    leave_time?: string | null;
+    notes?: string | null;
+    service_events?: string | null;
+  }): Promise<LibrarianAttendanceLogWithRelations> {
+    return request('/librarian-journal/attendance-logs', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateAttendanceLog(
+    id: string,
+    payload: {
+      arrival_time?: string | null;
+      leave_time?: string | null;
+      notes?: string | null;
+      service_events?: string | null;
+    },
+  ): Promise<LibrarianAttendanceLogWithRelations> {
+    return request(`/librarian-journal/attendance-logs/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getJournalEntries(params: {
+    from?: string;
+    to?: string;
+    user_id?: string;
+    template_id?: string;
+  } = {}): Promise<LibrarianJournalEntryWithRelations[]> {
+    const query = buildQuery(params);
+    return request(`/librarian-journal/journal-entries${query}`, {
+      method: 'GET',
+    });
+  },
+
+  async createJournalEntry(payload: {
+    template_id: string;
+    service_date: string;
+    user_id?: string;
+    shift_start?: string | null;
+    shift_end?: string | null;
+    notes?: string | null;
+    field_values?: Record<string, unknown>;
+  }): Promise<LibrarianJournalEntryWithRelations> {
+    return request('/librarian-journal/journal-entries', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateJournalEntry(
+    id: string,
+    payload: {
+      service_date?: string;
+      shift_start?: string | null;
+      shift_end?: string | null;
+      notes?: string | null;
+      field_values?: Record<string, unknown>;
+    },
+  ): Promise<LibrarianJournalEntryWithRelations> {
+    return request(`/librarian-journal/journal-entries/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
   },
 
   async getUsersPaged(page = 1, limit = 10): Promise<PaginatedResponse<Omit<User, 'password'>>> {
