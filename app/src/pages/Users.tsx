@@ -12,7 +12,7 @@ import {
   Tag,
   Switch,
 } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined, DeleteOutlined, KeyOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import type { TablePaginationConfig } from 'antd/es/table/interface';
 import { apiService } from '../services/api.service';
@@ -88,6 +88,29 @@ export const Users = () => {
     }
   };
 
+  const handleResetPassword = async (userId: string) => {
+    try {
+      const result = await apiService.resetUserPassword(userId);
+      message.success(t('passwordResetSuccess'));
+      Modal.info({
+        title: t('defaultPasswordTitle'),
+        content: `${t('defaultPassword')}: ${result.default_password}`,
+      });
+    } catch {
+      message.error(t('passwordResetFailed'));
+    }
+  };
+
+  const handleDeleteUser = async (userId: string) => {
+    try {
+      await apiService.deleteUser(userId);
+      message.success(t('userDeleted'));
+      loadUsers();
+    } catch {
+      message.error(t('failedDeleteUser'));
+    }
+  };
+
   const handleTableChange = (pagination: TablePaginationConfig) => {
     const current = pagination.current || 1;
     const size = pagination.pageSize || 10;
@@ -155,6 +178,42 @@ export const Users = () => {
             checkedChildren={t('active')}
             unCheckedChildren={t('inactive')}
           />
+          {(isSuperAdmin || isAdmin) && (
+            <Button
+              icon={<KeyOutlined />}
+              onClick={() => {
+                Modal.confirm({
+                  title: t('resetPasswordConfirm'),
+                  okText: t('yes'),
+                  cancelText: t('no'),
+                  onOk: () => handleResetPassword(record.id),
+                });
+              }}
+              disabled={
+                (isAdmin && (record.role === 'SUPER_ADMIN' || record.role === 'ADMIN')) ||
+                record.id === currentUser?.id
+              }
+            />
+          )}
+          {(isSuperAdmin || isAdmin) && (
+            <Button
+              danger
+              icon={<DeleteOutlined />}
+              onClick={() => {
+                Modal.confirm({
+                  title: t('deleteUserConfirm'),
+                  okText: t('yes'),
+                  okType: 'danger',
+                  cancelText: t('no'),
+                  onOk: () => handleDeleteUser(record.id),
+                });
+              }}
+              disabled={
+                (isAdmin && (record.role === 'SUPER_ADMIN' || record.role === 'ADMIN')) ||
+                record.id === currentUser?.id
+              }
+            />
+          )}
         </Space>
       ),
     },

@@ -9,7 +9,7 @@ export type Json =
 export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'LIBRARIAN';
 export type CopyStatus = 'AVAILABLE' | 'LOST' | 'DAMAGED';
 export type InventoryCountStatus = 'DRAFT' | 'IN_PROGRESS' | 'COMPLETED';
-export type JournalFieldType = 'CHECKBOX' | 'NUMBER' | 'BOOLEAN';
+export type JournalFieldType = 'CHECKBOX' | 'NUMBER' | 'BOOLEAN' | 'CHOICE';
 
 export interface Database {
   public: {
@@ -287,6 +287,7 @@ export interface Database {
           end_time: string;
           label: string | null;
           assigned_user_id: string | null;
+          assigned_user_ids?: Json[] | null;
           sort_order: number;
           created_at: string;
         };
@@ -298,6 +299,7 @@ export interface Database {
           end_time: string;
           label?: string | null;
           assigned_user_id?: string | null;
+          assigned_user_ids?: Json[] | null;
           sort_order?: number;
           created_at?: string;
         };
@@ -309,6 +311,7 @@ export interface Database {
           end_time?: string;
           label?: string | null;
           assigned_user_id?: string | null;
+          assigned_user_ids?: Json[] | null;
           sort_order?: number;
           created_at?: string;
         };
@@ -381,6 +384,7 @@ export interface Database {
           key: string;
           label: string;
           field_type: JournalFieldType;
+          options?: Json[] | null;
           required: boolean;
           sort_order: number;
           created_at: string;
@@ -391,6 +395,7 @@ export interface Database {
           key: string;
           label: string;
           field_type: JournalFieldType;
+          options?: Json[] | null;
           required?: boolean;
           sort_order?: number;
           created_at?: string;
@@ -401,6 +406,7 @@ export interface Database {
           key?: string;
           label?: string;
           field_type?: JournalFieldType;
+          options?: Json[] | null;
           required?: boolean;
           sort_order?: number;
           created_at?: string;

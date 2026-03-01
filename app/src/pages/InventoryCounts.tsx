@@ -24,6 +24,7 @@ import {
   CheckOutlined,
   MinusOutlined,
   SearchOutlined,
+  DeleteOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { apiService } from "../services/api.service";
@@ -33,6 +34,7 @@ import type {
   Section,
 } from "../types/entities";
 import { useAppSettings } from "../contexts/AppSettingsContext";
+import { authService } from "../services/auth.service";
 
 type ItemStatusFilter =
   | "ALL"
@@ -73,6 +75,8 @@ export const InventoryCounts = () => {
   const [itemSortBy, setItemSortBy] = useState<string>("code");
   const [itemSortOrder, setItemSortOrder] = useState<"asc" | "desc">("asc");
   const [form] = Form.useForm();
+  const currentUser = authService.getCurrentUser();
+  const canDeleteCounts = currentUser?.role === "SUPER_ADMIN" || currentUser?.role === "ADMIN";
 
   const normalizeActualCount = (
     value: number | string | null | undefined,
@@ -193,6 +197,16 @@ export const InventoryCounts = () => {
       loadCounts();
     } catch {
       message.error(t("loadFailed"));
+    }
+  };
+
+  const handleDeleteCount = async (count: InventoryCountWithSection) => {
+    try {
+      await apiService.deleteInventoryCount(count.id);
+      message.success(t("deleteSuccess"));
+      loadCounts();
+    } catch {
+      message.error(t("deleteFailed"));
     }
   };
 
@@ -369,6 +383,23 @@ export const InventoryCounts = () => {
               onClick={() => handleComplete(record)}
             >
               {t("complete")}
+            </Button>
+          )}
+          {canDeleteCounts && (
+            <Button
+              danger
+              icon={<DeleteOutlined />}
+              onClick={() => {
+                Modal.confirm({
+                  title: t("deleteInventoryCountConfirm"),
+                  okText: t("yes"),
+                  okType: "danger",
+                  cancelText: t("no"),
+                  onOk: () => handleDeleteCount(record),
+                });
+              }}
+            >
+              {t("delete")}
             </Button>
           )}
         </Space>

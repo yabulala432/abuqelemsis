@@ -273,6 +273,12 @@ export const apiService = {
     });
   },
 
+  async deleteInventoryCount(id: string): Promise<void> {
+    await request<void>(`/inventory-counts/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
   async getInventoryCountItems(
     id: string,
     params: {
@@ -361,6 +367,7 @@ export const apiService = {
       end_time: string;
       label?: string | null;
       assigned_user_id?: string | null;
+      assigned_user_ids?: string[] | null;
       sort_order?: number;
     }>;
   }): Promise<LibrarianAttendanceTemplateWithSlots> {
@@ -382,6 +389,7 @@ export const apiService = {
         end_time: string;
         label?: string | null;
         assigned_user_id?: string | null;
+        assigned_user_ids?: string[] | null;
         sort_order?: number;
       }>;
     },
@@ -411,7 +419,8 @@ export const apiService = {
     fields: Array<{
       key: string;
       label: string;
-      field_type: 'CHECKBOX' | 'NUMBER' | 'BOOLEAN';
+      field_type: 'CHECKBOX' | 'NUMBER' | 'BOOLEAN' | 'CHOICE';
+      options?: string[];
       required?: boolean;
       sort_order?: number;
     }>;
@@ -431,7 +440,8 @@ export const apiService = {
       fields?: Array<{
         key: string;
         label: string;
-        field_type: 'CHECKBOX' | 'NUMBER' | 'BOOLEAN';
+        field_type: 'CHECKBOX' | 'NUMBER' | 'BOOLEAN' | 'CHOICE';
+        options?: string[];
         required?: boolean;
         sort_order?: number;
       }>;
@@ -473,6 +483,7 @@ export const apiService = {
     slot_id: string;
     service_date: string;
     user_id?: string;
+    user_ids?: string[];
     arrival_time?: string | null;
     leave_time?: string | null;
     notes?: string | null;
@@ -566,6 +577,29 @@ export const apiService = {
     return request<User>(`/users/${id}`, {
       method: 'PUT',
       body: JSON.stringify({ is_active: isActive }),
+    });
+  },
+
+  async deleteUser(id: string): Promise<void> {
+    await request<void>(`/users/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async resetUserPassword(id: string): Promise<{ message: string; default_password: string }> {
+    return request(`/users/${id}/reset-password`, {
+      method: 'POST',
+    });
+  },
+
+  async changePassword(payload: {
+    current_password: string;
+    new_password: string;
+    confirm_password: string;
+  }): Promise<{ message: string }> {
+    return request('/users/change-password', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
     });
   },
 };

@@ -303,24 +303,65 @@ export class BookService extends BaseService<Book> {
       ];
     }
 
-    const include: any[] = [...baseBookInclude];
     if (content_id) {
-      include[1] = {
-        ...baseBookInclude[1],
-        where: { id: content_id },
-        required: true,
-      };
+      const contentMatches = await Book.findAll({
+        attributes: ["id"],
+        where,
+        include: [
+          {
+            association: "contents",
+            attributes: [],
+            through: { attributes: [] },
+            where: { id: content_id },
+            required: true,
+          },
+        ],
+        distinct: true,
+      });
+
+      const contentIds = contentMatches.map((book: any) => book.id);
+      if (!contentIds.length) {
+        return { rows: [], count: 0 };
+      }
+      where.id = { [Op.in]: contentIds };
     }
 
-    return Book.findAndCountAll({
+    const { rows, count } = await Book.findAndCountAll({
       where,
       offset,
       limit,
-      include,
+      include: [
+        {
+          association: "section",
+          attributes: ["id", "name", "sheet_index", "description"],
+        },
+      ],
       distinct: true,
       subQuery: false,
       order: buildBookOrder(sort_by, sort_order),
     });
+
+    const bookIds = rows.map((row: any) => row.id);
+    if (bookIds.length) {
+      const booksWithContents = await Book.findAll({
+        where: { id: bookIds },
+        include: [
+          {
+            association: "contents",
+            attributes: ["id", "name", "description"],
+            through: { attributes: [] },
+          },
+        ],
+      });
+      const contentsById = new Map(
+        booksWithContents.map((book: any) => [book.id, book.contents || []]),
+      );
+      rows.forEach((row: any) => {
+        row.setDataValue("contents", contentsById.get(row.id) || []);
+      });
+    }
+
+    return { rows, count };
   }
 
   async findById(id: string | number): Promise<Book | null> {

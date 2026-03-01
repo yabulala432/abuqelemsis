@@ -1,6 +1,6 @@
 import { Sequelize, Model, DataTypes, Optional } from "sequelize";
 
-export type JournalFieldType = "CHECKBOX" | "NUMBER" | "BOOLEAN";
+export type JournalFieldType = "CHECKBOX" | "NUMBER" | "BOOLEAN" | "CHOICE";
 
 interface JournalFieldAttributes {
   id: string;
@@ -8,12 +8,16 @@ interface JournalFieldAttributes {
   key: string;
   label: string;
   field_type: JournalFieldType;
+  options?: string[] | null;
   required: boolean;
   sort_order: number;
 }
 
 interface JournalFieldCreationAttributes
-  extends Optional<JournalFieldAttributes, "id" | "required" | "sort_order"> {}
+  extends Optional<
+    JournalFieldAttributes,
+    "id" | "required" | "sort_order" | "options"
+  > {}
 
 export class LibrarianJournalField
   extends Model<JournalFieldAttributes, JournalFieldCreationAttributes>
@@ -24,6 +28,7 @@ export class LibrarianJournalField
   public key!: string;
   public label!: string;
   public field_type!: JournalFieldType;
+  public options?: string[] | null;
   public required!: boolean;
   public sort_order!: number;
 
@@ -65,8 +70,12 @@ export default (sequelize: Sequelize): typeof LibrarianJournalField => {
         allowNull: false,
       },
       field_type: {
-        type: DataTypes.ENUM("CHECKBOX", "NUMBER", "BOOLEAN"),
+        type: DataTypes.ENUM("CHECKBOX", "NUMBER", "BOOLEAN", "CHOICE"),
         allowNull: false,
+      },
+      options: {
+        type: DataTypes.JSONB,
+        allowNull: true,
       },
       required: {
         type: DataTypes.BOOLEAN,

@@ -408,6 +408,15 @@ export class InventoryCountService {
     return item.update(data);
   }
 
+  async deleteCount(id: string) {
+    return sequelize.transaction(async (transaction) => {
+      const count = await InventoryCount.findByPk(id, { transaction });
+      if (!count) return null;
+      await count.destroy({ transaction });
+      return count;
+    });
+  }
+
   private async loadReportData(countId: string) {
     const count = await InventoryCount.findByPk(countId, {
       include: [

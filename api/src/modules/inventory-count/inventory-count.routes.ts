@@ -29,6 +29,12 @@ router.put(
   authorize("update", "inventory_count"),
   controller.update
 );
+router.delete(
+  "/:id",
+  authenticateHeader,
+  authorize("delete", "inventory_count"),
+  controller.delete
+);
 router.get(
   "/:id/items",
   authenticateHeader,

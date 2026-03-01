@@ -101,7 +101,7 @@ export const authorize =
           book_copy: ["read", "create", "update", "delete"],
           inventory_count: ["read", "create", "update", "delete"],
           librarian_journal: ["read", "create", "update", "delete"],
-          user: ["read", "update"],
+          user: ["read", "update", "delete"],
         },
         LIBRARIAN: {
           book: ["read"],

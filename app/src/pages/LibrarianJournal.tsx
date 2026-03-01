@@ -51,6 +51,7 @@ const fieldTypeOptions = [
   { value: 'CHECKBOX', label: 'Checkbox' },
   { value: 'NUMBER', label: 'Number' },
   { value: 'BOOLEAN', label: 'Boolean' },
+  { value: 'CHOICE', label: 'Choice' },
 ];
 
 export const LibrarianJournal = () => {
@@ -73,6 +74,7 @@ export const LibrarianJournal = () => {
 
   const [editingAttendanceTemplate, setEditingAttendanceTemplate] = useState<LibrarianAttendanceTemplateWithSlots | null>(null);
   const [editingJournalTemplate, setEditingJournalTemplate] = useState<LibrarianJournalTemplateWithFields | null>(null);
+  const [editingJournalEntry, setEditingJournalEntry] = useState<LibrarianJournalEntryWithRelations | null>(null);
 
   const [attendanceFilterFrom, setAttendanceFilterFrom] = useState<string | undefined>(undefined);
   const [attendanceFilterTo, setAttendanceFilterTo] = useState<string | undefined>(undefined);
@@ -160,6 +162,28 @@ export const LibrarianJournal = () => {
     }
   };
 
+  const resolveAssignedUserIds = (slot: LibrarianAttendanceSlotWithUser) => {
+    const ids = Array.isArray(slot.assigned_user_ids)
+      ? slot.assigned_user_ids.map((id) => String(id))
+      : [];
+    if (slot.assigned_user_id && !ids.includes(slot.assigned_user_id)) {
+      ids.unshift(slot.assigned_user_id);
+    }
+    return ids;
+  };
+
+  const resolveAssignedUsersLabel = (slot: LibrarianAttendanceSlotWithUser) => {
+    const ids = resolveAssignedUserIds(slot);
+    if (!ids.length) {
+      return slot.assigned_user?.full_name || '-';
+    }
+    const names = ids
+      .map((id) => assignableUsers.find((user) => user.id === id)?.full_name)
+      .filter(Boolean);
+    if (names.length) return names.join(', ');
+    return slot.assigned_user?.full_name || '-';
+  };
+
   const openAttendanceTemplateModal = (template?: LibrarianAttendanceTemplateWithSlots) => {
     if (template) {
       setEditingAttendanceTemplate(template);
@@ -173,6 +197,12 @@ export const LibrarianJournal = () => {
           end_time: dayjs(slot.end_time, 'HH:mm'),
           label: slot.label,
           assigned_user_id: slot.assigned_user_id,
+          assigned_user_ids:
+            (Array.isArray(slot.assigned_user_ids) && slot.assigned_user_ids.length
+              ? slot.assigned_user_ids
+              : slot.assigned_user_id
+                ? [slot.assigned_user_id]
+                : []) ?? [],
           sort_order: slot.sort_order,
         })),
       });
@@ -206,7 +236,16 @@ export const LibrarianJournal = () => {
           start_time: slot.start_time.format('HH:mm'),
           end_time: slot.end_time.format('HH:mm'),
           label: slot.label || null,
-          assigned_user_id: slot.assigned_user_id || null,
+          assigned_user_id:
+            slot.assigned_user_id ||
+            (Array.isArray(slot.assigned_user_ids) && slot.assigned_user_ids.length
+              ? slot.assigned_user_ids[0]
+              : null),
+          assigned_user_ids: Array.isArray(slot.assigned_user_ids)
+            ? slot.assigned_user_ids
+            : slot.assigned_user_id
+              ? [slot.assigned_user_id]
+              : null,
           sort_order: slot.sort_order ?? index,
         })),
       };
@@ -247,6 +286,7 @@ export const LibrarianJournal = () => {
           key: field.key,
           label: field.label,
           field_type: field.field_type,
+          options: Array.isArray(field.options) ? field.options : [],
           required: field.required,
           sort_order: field.sort_order,
         })),
@@ -281,6 +321,7 @@ export const LibrarianJournal = () => {
           key: field.key,
           label: field.label,
           field_type: field.field_type,
+          options: field.field_type === 'CHOICE' ? (field.options || []) : undefined,
           required: !!field.required,
           sort_order: field.sort_order ?? index,
         })),
@@ -325,11 +366,17 @@ export const LibrarianJournal = () => {
   const submitAttendanceLog = async () => {
     try {
       const values = await attendanceLogForm.validateFields();
+      const selectedUserIds = Array.isArray(values.user_ids)
+        ? values.user_ids
+        : values.user_id
+          ? [values.user_id]
+          : undefined;
       await apiService.createAttendanceLog({
         template_id: values.template_id,
         slot_id: values.slot_id,
         service_date: values.service_date.format('YYYY-MM-DD'),
         user_id: values.user_id,
+        user_ids: selectedUserIds,
         arrival_time: values.arrival_time
           ? dayjs(values.arrival_time)
               .year(values.service_date.year())
@@ -356,30 +403,82 @@ export const LibrarianJournal = () => {
     }
   };
 
-  const openJournalEntryModal = () => {
-    journalEntryForm.resetFields();
-    journalEntryForm.setFieldsValue({
-      service_date: dayjs(),
-      field_values: {},
+  const buildJournalFieldValues = (
+    template: LibrarianJournalTemplateWithFields | undefined,
+    existingValues: Record<string, unknown> | null | undefined,
+  ) => {
+    const values = { ...(existingValues || {}) } as Record<string, unknown>;
+    if (!template?.fields?.length) return values;
+
+    template.fields.forEach((field) => {
+      if (field.field_type === 'CHOICE') {
+        const current = (values[field.key] || {}) as Record<string, unknown>;
+        const options = Array.isArray(field.options)
+          ? field.options.map((option) => String(option))
+          : [];
+        const normalized: Record<string, number> = {};
+        options.forEach((option) => {
+          const raw = current[option];
+          const numeric = Number(raw ?? 0);
+          normalized[option] = Number.isFinite(numeric) && numeric >= 0 ? Math.floor(numeric) : 0;
+        });
+        values[field.key] = normalized;
+      }
     });
+
+    return values;
+  };
+
+  const openJournalEntryModal = (entry?: LibrarianJournalEntryWithRelations) => {
+    journalEntryForm.resetFields();
+    if (entry) {
+      setEditingJournalEntry(entry);
+      const template = journalTemplates.find((item) => item.id === entry.template_id);
+      journalEntryForm.setFieldsValue({
+        service_date: dayjs(entry.service_date),
+        template_id: entry.template_id,
+        user_id: entry.user_id,
+        shift_start: entry.shift_start ? dayjs(entry.shift_start, 'HH:mm') : null,
+        shift_end: entry.shift_end ? dayjs(entry.shift_end, 'HH:mm') : null,
+        notes: entry.notes || null,
+        field_values: buildJournalFieldValues(template, (entry.field_values || {}) as Record<string, unknown>),
+      });
+    } else {
+      setEditingJournalEntry(null);
+      journalEntryForm.setFieldsValue({
+        service_date: dayjs(),
+        field_values: {},
+      });
+    }
     setJournalEntryModalOpen(true);
   };
 
   const submitJournalEntry = async () => {
     try {
       const values = await journalEntryForm.validateFields();
-      await apiService.createJournalEntry({
-        template_id: values.template_id,
-        service_date: values.service_date.format('YYYY-MM-DD'),
-        user_id: values.user_id,
-        shift_start: values.shift_start ? values.shift_start.format('HH:mm') : null,
-        shift_end: values.shift_end ? values.shift_end.format('HH:mm') : null,
-        notes: values.notes || null,
-        field_values: values.field_values || {},
-      });
+      if (editingJournalEntry) {
+        await apiService.updateJournalEntry(editingJournalEntry.id, {
+          service_date: values.service_date ? values.service_date.format('YYYY-MM-DD') : undefined,
+          shift_start: values.shift_start ? values.shift_start.format('HH:mm') : null,
+          shift_end: values.shift_end ? values.shift_end.format('HH:mm') : null,
+          notes: values.notes || null,
+          field_values: values.field_values || {},
+        });
+      } else {
+        await apiService.createJournalEntry({
+          template_id: values.template_id,
+          service_date: values.service_date.format('YYYY-MM-DD'),
+          user_id: values.user_id,
+          shift_start: values.shift_start ? values.shift_start.format('HH:mm') : null,
+          shift_end: values.shift_end ? values.shift_end.format('HH:mm') : null,
+          notes: values.notes || null,
+          field_values: values.field_values || {},
+        });
+      }
       message.success(t('save'));
       setJournalEntryModalOpen(false);
       journalEntryForm.resetFields();
+      setEditingJournalEntry(null);
       loadJournalEntries();
     } catch {
       message.error(t('loadFailed'));
@@ -395,6 +494,15 @@ export const LibrarianJournal = () => {
     () => journalTemplates.find((template) => template.id === watchedJournalTemplateId),
     [journalTemplates, watchedJournalTemplateId],
   );
+
+  useEffect(() => {
+    if (!watchedJournalTemplateId) return;
+    const template = journalTemplates.find((item) => item.id === watchedJournalTemplateId);
+    if (!template) return;
+    const currentValues = journalEntryForm.getFieldValue('field_values') as Record<string, unknown> | undefined;
+    const nextValues = buildJournalFieldValues(template, currentValues);
+    journalEntryForm.setFieldsValue({ field_values: nextValues });
+  }, [watchedJournalTemplateId, journalTemplates]);
 
   const attendanceTemplateColumns: ColumnsType<LibrarianAttendanceTemplateWithSlots> = [
     {
@@ -544,6 +652,21 @@ export const LibrarianJournal = () => {
           '-'
         ),
     },
+    {
+      title: t('actions'),
+      key: 'actions',
+      width: 120,
+      render: (_, record) => (
+        <Space>
+          <Button
+            type="text"
+            icon={<EditOutlined />}
+            onClick={() => openJournalEntryModal(record)}
+            disabled={isLibrarian && record.user_id !== currentUser?.id}
+          />
+        </Space>
+      ),
+    },
   ];
 
   const operationalTabs = [
@@ -657,7 +780,7 @@ export const LibrarianJournal = () => {
                       },
                       {
                         title: t('assignedTo'),
-                        render: (_, slot: any) => slot.assigned_user?.full_name || '-',
+                        render: (_, slot: any) => resolveAssignedUsersLabel(slot),
                       },
                     ]}
                   />
@@ -749,8 +872,9 @@ export const LibrarianJournal = () => {
                     <Form.Item {...field} name={[field.name, 'label']} label={t('name')}>
                       <Input />
                     </Form.Item>
-                    <Form.Item {...field} name={[field.name, 'assigned_user_id']} label={t('assignedTo')}>
+                    <Form.Item {...field} name={[field.name, 'assigned_user_ids']} label={t('assignedTo')}>
                       <Select
+                        mode="multiple"
                         allowClear
                         options={assignableUsers.map((user) => ({
                           value: user.id,
@@ -816,6 +940,28 @@ export const LibrarianJournal = () => {
                     <Form.Item {...field} name={[field.name, 'field_type']} label={t('type')} rules={[{ required: true }]}>
                       <Select options={fieldTypeOptions} />
                     </Form.Item>
+                    <Form.Item
+                      shouldUpdate={(prev, next) =>
+                        prev.fields?.[field.name]?.field_type !== next.fields?.[field.name]?.field_type
+                      }
+                      noStyle
+                    >
+                      {({ getFieldValue }) => {
+                        const type = getFieldValue(['fields', field.name, 'field_type']);
+                        if (type !== 'CHOICE') return null;
+                        return (
+                          <Form.Item
+                            {...field}
+                            name={[field.name, 'options']}
+                            label={t('choices')}
+                            className="md:col-span-2"
+                            rules={[{ required: true, message: t('enterChoices') }]}
+                          >
+                            <Select mode="tags" tokenSeparators={[',']} />
+                          </Form.Item>
+                        );
+                      }}
+                    </Form.Item>
                     <Form.Item {...field} name={[field.name, 'required']} label={t('required')} valuePropName="checked">
                       <Switch />
                     </Form.Item>
@@ -864,13 +1010,17 @@ export const LibrarianJournal = () => {
             <Select
               options={selectedScheduleSlots.map((slot) => ({
                 value: slot.id,
-                label: `${slot.start_time} - ${slot.end_time}${slot.assigned_user?.full_name ? ` (${slot.assigned_user.full_name})` : ''}`,
+                label: (() => {
+                  const label = resolveAssignedUsersLabel(slot);
+                  return `${slot.start_time} - ${slot.end_time}${label !== '-' ? ` (${label})` : ''}`;
+                })(),
               }))}
             />
           </Form.Item>
           {!isLibrarian && (
-            <Form.Item name="user_id" label={t('assignedTo')}>
+            <Form.Item name="user_ids" label={t('assignedTo')}>
               <Select
+                mode="multiple"
                 allowClear
                 options={assignableUsers.map((user) => ({
                   value: user.id,
@@ -897,9 +1047,12 @@ export const LibrarianJournal = () => {
       </Modal>
 
       <Modal
-        title={t('addJournalEntry')}
+        title={editingJournalEntry ? t('editJournalEntry') : t('addJournalEntry')}
         open={journalEntryModalOpen}
-        onCancel={() => setJournalEntryModalOpen(false)}
+        onCancel={() => {
+          setJournalEntryModalOpen(false);
+          setEditingJournalEntry(null);
+        }}
         onOk={submitJournalEntry}
       >
         <Form form={journalEntryForm} layout="vertical">
@@ -944,6 +1097,65 @@ export const LibrarianJournal = () => {
                 >
                   <InputNumber className="w-full" />
                 </Form.Item>
+              );
+            }
+
+            if (field.field_type === 'CHOICE') {
+              const options = Array.isArray(field.options)
+                ? field.options.map((option) => String(option))
+                : [];
+              return (
+                <div key={field.id} className="mb-3">
+                  <div className="font-medium mb-2">{field.label}</div>
+                  {options.map((option) => (
+                    <Form.Item key={`${field.id}-${option}`} label={option}>
+                      <Space>
+                        <Button
+                          onClick={() => {
+                            const current =
+                              journalEntryForm.getFieldValue(['field_values', field.key, option]) || 0;
+                            const existing = journalEntryForm.getFieldValue('field_values') || {};
+                            const fieldValues = {
+                              ...existing,
+                              [field.key]: {
+                                ...(existing?.[field.key] || {}),
+                                [option]: Math.max(0, Number(current) - 1),
+                              },
+                            };
+                            journalEntryForm.setFieldsValue({
+                              field_values: fieldValues,
+                            });
+                          }}
+                        >
+                          -
+                        </Button>
+                        <Form.Item name={['field_values', field.key, option]} noStyle>
+                          <InputNumber min={0} />
+                        </Form.Item>
+                        <Button
+                          type="primary"
+                          onClick={() => {
+                            const current =
+                              journalEntryForm.getFieldValue(['field_values', field.key, option]) || 0;
+                            const existing = journalEntryForm.getFieldValue('field_values') || {};
+                            const fieldValues = {
+                              ...existing,
+                              [field.key]: {
+                                ...(existing?.[field.key] || {}),
+                                [option]: Number(current) + 1,
+                              },
+                            };
+                            journalEntryForm.setFieldsValue({
+                              field_values: fieldValues,
+                            });
+                          }}
+                        >
+                          +
+                        </Button>
+                      </Space>
+                    </Form.Item>
+                  ))}
+                </div>
               );
             }
 

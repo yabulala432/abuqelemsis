@@ -14,4 +14,5 @@ export default {
   ), // default: 15 hours in seconds
   BCRYPT_SALT_ROUNDS: parseInt(process.env.BCRYPT_SALT_ROUNDS || "10", 10),
   URL: process.env.URL || "localhost:3000/api",
+  DEFAULT_PASSWORD: process.env.DEFAULT_PASSWORD || "ChangeMe123!",
 };

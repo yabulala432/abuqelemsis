@@ -8,20 +8,40 @@ const AttendanceSlotSchema = z.object({
   end_time: z.string().regex(timePattern, "Invalid end time"),
   label: z.string().max(255).optional().nullable(),
   assigned_user_id: z.string().uuid().optional().nullable(),
+  assigned_user_ids: z.array(z.string().uuid()).min(1).optional(),
   sort_order: z.number().int().min(0).optional(),
 });
 
-const JournalFieldSchema = z.object({
-  key: z
-    .string()
-    .min(1)
-    .max(120)
-    .regex(/^[a-zA-Z0-9_]+$/, "Field key must be alphanumeric with underscore"),
-  label: z.string().min(1).max(255),
-  field_type: z.enum(["CHECKBOX", "NUMBER", "BOOLEAN"]),
-  required: z.boolean().optional(),
-  sort_order: z.number().int().min(0).optional(),
-});
+const JournalFieldSchema = z
+  .object({
+    key: z
+      .string()
+      .min(1)
+      .max(120)
+      .regex(/^[a-zA-Z0-9_]+$/, "Field key must be alphanumeric with underscore"),
+    label: z.string().min(1).max(255),
+    field_type: z.enum(["CHECKBOX", "NUMBER", "BOOLEAN", "CHOICE"]),
+    options: z.array(z.string().min(1).max(80)).max(20).optional(),
+    required: z.boolean().optional(),
+    sort_order: z.number().int().min(0).optional(),
+  })
+  .superRefine((field, ctx) => {
+    if (field.field_type === "CHOICE") {
+      if (!field.options || field.options.length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Choices are required for CHOICE fields",
+          path: ["options"],
+        });
+      }
+    } else if (field.options && field.options.length > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Options are only allowed for CHOICE fields",
+        path: ["options"],
+      });
+    }
+  });
 
 export const CreateAttendanceTemplateSchema = z.object({
   name: z.string().min(1).max(255),
@@ -56,6 +76,7 @@ export const CreateAttendanceLogSchema = z.object({
   slot_id: z.string().uuid(),
   service_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   user_id: z.string().uuid().optional(),
+  user_ids: z.array(z.string().uuid()).min(1).optional(),
   arrival_time: z.string().datetime().optional().nullable(),
   leave_time: z.string().datetime().optional().nullable(),
   notes: z.string().max(5000).optional().nullable(),

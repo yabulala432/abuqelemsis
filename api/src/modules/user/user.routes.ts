@@ -20,6 +20,11 @@ router.get(
 
 	controller.findAllPaginated
 );
+router.put(
+	"/change-password",
+	authenticateHeader,
+	controller.changePassword
+);
 router.get(
 	"/:id",
 	authenticateHeader,
@@ -43,6 +48,12 @@ router.delete(
 	authenticateHeader,
 	authorize("delete", "user"),
 	controller.delete
+);
+router.post(
+	"/:id/reset-password",
+	authenticateHeader,
+	authorize("update", "user"),
+	controller.resetPassword
 );
 
 export default router;

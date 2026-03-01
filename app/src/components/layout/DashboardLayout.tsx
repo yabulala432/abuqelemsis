@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
-import { Layout, Menu, Avatar, Dropdown, Button, Select, Switch, Space } from "antd";
+import { Layout, Menu, Avatar, Dropdown, Button, Select, Switch, Space, Modal, Form, Input, message } from "antd";
 import {
   DashboardOutlined,
   BookOutlined,
@@ -16,11 +16,14 @@ import {
 import type { MenuProps } from "antd";
 import { authService } from "../../services/auth.service";
 import { useAppSettings } from "../../contexts/AppSettingsContext";
+import { apiService } from "../../services/api.service";
 
 const { Sider, Content } = Layout;
 
 export const DashboardLayout = () => {
   const [collapsed, setCollapsed] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [passwordForm] = Form.useForm();
   const navigate = useNavigate();
   const location = useLocation();
   const { language, setLanguage, themeMode, setThemeMode, t } = useAppSettings();
@@ -78,7 +81,28 @@ export const DashboardLayout = () => {
     navigate("/login");
   };
 
+  const handleChangePassword = async () => {
+    try {
+      const values = await passwordForm.validateFields();
+      await apiService.changePassword({
+        current_password: values.current_password,
+        new_password: values.new_password,
+        confirm_password: values.confirm_password,
+      });
+      message.success(t("passwordUpdated"));
+      setPasswordModalOpen(false);
+      passwordForm.resetFields();
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : t("passwordUpdateFailed"));
+    }
+  };
+
   const userMenuItems: MenuProps["items"] = [
+    {
+      key: "change-password",
+      label: t("changePassword"),
+      onClick: () => setPasswordModalOpen(true),
+    },
     {
       key: "logout",
       icon: <LogoutOutlined />,
@@ -183,6 +207,44 @@ export const DashboardLayout = () => {
           </div>
         </Content>
       </Layout>
+      <Modal
+        title={t("changePassword")}
+        open={passwordModalOpen}
+        onOk={handleChangePassword}
+        onCancel={() => {
+          setPasswordModalOpen(false);
+          passwordForm.resetFields();
+        }}
+        okText={t("save")}
+        cancelText={t("cancel")}
+      >
+        <Form form={passwordForm} layout="vertical">
+          <Form.Item
+            name="current_password"
+            label={t("currentPassword")}
+            rules={[{ required: true, message: t("enterCurrentPassword") }]}
+          >
+            <Input.Password />
+          </Form.Item>
+          <Form.Item
+            name="new_password"
+            label={t("newPassword")}
+            rules={[
+              { required: true, message: t("enterNewPassword") },
+              { min: 6, message: t("passwordMin6") },
+            ]}
+          >
+            <Input.Password />
+          </Form.Item>
+          <Form.Item
+            name="confirm_password"
+            label={t("confirmPassword")}
+            rules={[{ required: true, message: t("confirmNewPassword") }]}
+          >
+            <Input.Password />
+          </Form.Item>
+        </Form>
+      </Modal>
     </Layout>
   );
 };

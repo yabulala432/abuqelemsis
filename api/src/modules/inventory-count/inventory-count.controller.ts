@@ -149,4 +149,15 @@ export class InventoryCountController {
       next(error);
     }
   };
+
+  delete = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const data = await this.service.deleteCount(id);
+      if (!data) return res.status(404).json({ message: "Not found" });
+      return res.json({ message: "Deleted successfully" });
+    } catch (error) {
+      next(error);
+    }
+  };
 }

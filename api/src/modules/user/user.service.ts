@@ -30,4 +30,22 @@ export class UserService extends BaseService<User> {
       order: [["created_at", "DESC"]],
     });
   }
+
+  async resetPassword(userId: string, newPassword: string) {
+    const user = await User.scope("withSensitive").findByPk(userId);
+    if (!user) return null;
+    await user.update({ password: newPassword });
+    return user;
+  }
+
+  async changePassword(userId: string, currentPassword: string, newPassword: string) {
+    const user = await User.scope("withSensitive").findByPk(userId);
+    if (!user) return null;
+    const isMatch = await user.comparePassword(currentPassword);
+    if (!isMatch) {
+      throw new Error("Current password is incorrect");
+    }
+    await user.update({ password: newPassword });
+    return user;
+  }
 }

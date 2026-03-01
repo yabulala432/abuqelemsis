@@ -4,9 +4,10 @@ import { UniqueConstraintError } from "sequelize";
 
 import { CustomRequest } from "../../middlewares/auth.middleware";
 import { BaseController } from "../../shared/base.controller";
-import { CreateUserSchema, UpdateUserSchema } from "./user.dto";
+import { ChangePasswordSchema, CreateUserSchema, UpdateUserSchema } from "./user.dto";
 import { User } from "./user.model";
 import { UserService } from "./user.service";
+import config from "../../config/api.config";
 
 export class UserController extends BaseController<User> {
   constructor() {
@@ -110,6 +111,106 @@ export class UserController extends BaseController<User> {
       return res.json(data);
     } catch (err: any) {
       return res.status(500).json({ message: err.message });
+    }
+  };
+
+  delete = async (req: CustomRequest, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id;
+      if (!id) {
+        return res.status(400).json({ message: "Invalid ID" });
+      }
+
+      const requester = req.user as any;
+      if (requester?.id === id) {
+        return res.status(400).json({ message: "Users cannot delete themselves." });
+      }
+
+      if (requester?.role === "ADMIN") {
+        const target = await User.findByPk(id);
+        if (!target) {
+          return res.status(404).json({ message: "Not found" });
+        }
+        if (target.role === "SUPER_ADMIN" || target.role === "ADMIN") {
+          return res
+            .status(403)
+            .json({ message: "Admins cannot delete admins or super admins." });
+        }
+      }
+
+      const data = await this.service.delete(id);
+      if (!data) {
+        return res.status(404).json({ message: "Not found" });
+      }
+      return res.json({ message: "Deleted successfully" });
+    } catch (err: any) {
+      return res.status(500).json({ message: err.message });
+    }
+  };
+
+  resetPassword = async (req: CustomRequest, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id;
+      if (!id) {
+        return res.status(400).json({ message: "Invalid ID" });
+      }
+
+      const requester = req.user as any;
+      if (requester?.id === id) {
+        return res.status(400).json({ message: "Use change password to update your password." });
+      }
+
+      if (requester?.role === "ADMIN") {
+        const target = await User.findByPk(id);
+        if (!target) {
+          return res.status(404).json({ message: "Not found" });
+        }
+        if (target.role === "SUPER_ADMIN" || target.role === "ADMIN") {
+          return res
+            .status(403)
+            .json({ message: "Admins cannot reset admins or super admins." });
+        }
+      }
+
+      const data = await (this.service as UserService).resetPassword(
+        id,
+        config.DEFAULT_PASSWORD || "ChangeMe123!",
+      );
+      if (!data) {
+        return res.status(404).json({ message: "Not found" });
+      }
+
+      return res.json({
+        message: "Password reset successfully",
+        default_password: config.DEFAULT_PASSWORD || "ChangeMe123!",
+      });
+    } catch (err: any) {
+      next(err);
+    }
+  };
+
+  changePassword = async (req: CustomRequest, res: Response, next: NextFunction) => {
+    try {
+      if (!req.user || !("id" in req.user)) {
+        return res.status(401).json({ message: "User not authenticated" });
+      }
+      const parsed = ChangePasswordSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Validation failed", errors: parsed.error.issues });
+      }
+
+      const data = await (this.service as UserService).changePassword(
+        req.user.id,
+        parsed.data.current_password,
+        parsed.data.new_password,
+      );
+      if (!data) {
+        return res.status(404).json({ message: "Not found" });
+      }
+
+      return res.json({ message: "Password updated successfully" });
+    } catch (err: any) {
+      return res.status(400).json({ message: err.message });
     }
   };
 }

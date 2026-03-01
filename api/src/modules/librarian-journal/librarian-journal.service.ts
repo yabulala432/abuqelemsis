@@ -42,10 +42,48 @@ const sanitizeFieldValues = (
 
     if (field.field_type === "NUMBER") {
       const numberValue = Number(value);
-      if (!Number.isFinite(numberValue)) {
-        throw new Error(`Field '${field.label}' must be a number`);
+      if (!Number.isFinite(numberValue) || numberValue < 0) {
+        throw new Error(`Field '${field.label}' must be a non-negative number`);
       }
       normalized[field.key] = numberValue;
+      return;
+    }
+
+    if (field.field_type === "CHOICE") {
+      const options = Array.isArray(field.options) ? field.options : [];
+      if (!options.length) {
+        throw new Error(`Field '${field.label}' must define choices`);
+      }
+      if (typeof value !== "object" || value === null || Array.isArray(value)) {
+        throw new Error(`Field '${field.label}' must be an object of counts`);
+      }
+
+      const valueObject = value as Record<string, unknown>;
+      const allowed = new Set(options);
+      Object.keys(valueObject).forEach((key) => {
+        if (!allowed.has(key)) {
+          throw new Error(`Field '${field.label}' has invalid choice '${key}'`);
+        }
+      });
+
+      const choiceValues: Record<string, number> = {};
+      let total = 0;
+      options.forEach((option) => {
+        const rawCount = valueObject[option] ?? 0;
+        const count = Number(rawCount);
+        if (!Number.isFinite(count) || count < 0) {
+          throw new Error(`Field '${field.label}' must have non-negative counts`);
+        }
+        const normalizedCount = Math.floor(count);
+        choiceValues[option] = normalizedCount;
+        total += normalizedCount;
+      });
+
+      if (field.required && total === 0) {
+        throw new Error(`Field '${field.label}' must have at least one count`);
+      }
+
+      normalized[field.key] = choiceValues;
       return;
     }
 
@@ -68,6 +106,7 @@ const attendanceTemplateInclude: any = [
       "end_time",
       "label",
       "assigned_user_id",
+      "assigned_user_ids",
       "sort_order",
     ],
     include: [
@@ -88,7 +127,7 @@ const attendanceTemplateInclude: any = [
 const journalTemplateInclude: any = [
   {
     association: "fields",
-    attributes: ["id", "key", "label", "field_type", "required", "sort_order"],
+    attributes: ["id", "key", "label", "field_type", "options", "required", "sort_order"],
     separate: true,
     order: [
       ["sort_order", "ASC"],
@@ -107,11 +146,18 @@ export class LibrarianJournalService {
 
   async createAttendanceTemplate(payload: any) {
     return sequelize.transaction(async (transaction) => {
+      const isActive = payload.is_active ?? true;
+      if (isActive) {
+        await LibrarianAttendanceTemplate.update(
+          { is_active: false },
+          { where: {}, transaction },
+        );
+      }
       const template = await LibrarianAttendanceTemplate.create(
         {
           name: payload.name,
           description: payload.description ?? null,
-          is_active: payload.is_active ?? true,
+          is_active: isActive,
         },
         { transaction },
       );
@@ -123,7 +169,8 @@ export class LibrarianJournalService {
           start_time: slot.start_time,
           end_time: slot.end_time,
           label: slot.label ?? null,
-          assigned_user_id: slot.assigned_user_id ?? null,
+          assigned_user_id: slot.assigned_user_id ?? slot.assigned_user_ids?.[0] ?? null,
+          assigned_user_ids: slot.assigned_user_ids ?? null,
           sort_order: slot.sort_order ?? index,
         })),
         { transaction },
@@ -140,6 +187,13 @@ export class LibrarianJournalService {
     return sequelize.transaction(async (transaction) => {
       const template = await LibrarianAttendanceTemplate.findByPk(id, { transaction });
       if (!template) return null;
+
+      if (payload.is_active === true) {
+        await LibrarianAttendanceTemplate.update(
+          { is_active: false },
+          { where: { id: { [Op.ne]: id } }, transaction },
+        );
+      }
 
       await template.update(
         {
@@ -163,7 +217,8 @@ export class LibrarianJournalService {
             start_time: slot.start_time,
             end_time: slot.end_time,
             label: slot.label ?? null,
-            assigned_user_id: slot.assigned_user_id ?? null,
+            assigned_user_id: slot.assigned_user_id ?? slot.assigned_user_ids?.[0] ?? null,
+            assigned_user_ids: slot.assigned_user_ids ?? null,
             sort_order: slot.sort_order ?? index,
           })),
           { transaction },
@@ -193,11 +248,18 @@ export class LibrarianJournalService {
 
   async createJournalTemplate(payload: any) {
     return sequelize.transaction(async (transaction) => {
+      const isActive = payload.is_active ?? true;
+      if (isActive) {
+        await LibrarianJournalTemplate.update(
+          { is_active: false },
+          { where: {}, transaction },
+        );
+      }
       const template = await LibrarianJournalTemplate.create(
         {
           name: payload.name,
           description: payload.description ?? null,
-          is_active: payload.is_active ?? true,
+          is_active: isActive,
         },
         { transaction },
       );
@@ -208,6 +270,7 @@ export class LibrarianJournalService {
           key: field.key,
           label: field.label,
           field_type: field.field_type,
+          options: field.options ?? null,
           required: field.required ?? false,
           sort_order: field.sort_order ?? index,
         })),
@@ -225,6 +288,13 @@ export class LibrarianJournalService {
     return sequelize.transaction(async (transaction) => {
       const template = await LibrarianJournalTemplate.findByPk(id, { transaction });
       if (!template) return null;
+
+      if (payload.is_active === true) {
+        await LibrarianJournalTemplate.update(
+          { is_active: false },
+          { where: { id: { [Op.ne]: id } }, transaction },
+        );
+      }
 
       await template.update(
         {
@@ -247,6 +317,7 @@ export class LibrarianJournalService {
             key: field.key,
             label: field.label,
             field_type: field.field_type,
+            options: field.options ?? null,
             required: field.required ?? false,
             sort_order: field.sort_order ?? index,
           })),
@@ -274,7 +345,10 @@ export class LibrarianJournalService {
     };
 
     if (!isAdminLike(currentUser.role)) {
-      where.assigned_user_id = currentUser.id;
+      where[Op.or] = [
+        { assigned_user_id: currentUser.id },
+        { assigned_user_ids: { [Op.contains]: [currentUser.id] } },
+      ];
     }
 
     return LibrarianAttendanceSlot.findAll({
@@ -346,20 +420,43 @@ export class LibrarianJournalService {
       throw new Error("Invalid slot/template selection");
     }
 
-    const user_id = isAdminLike(currentUser.role)
-      ? payload.user_id || slot.assigned_user_id || currentUser.id
-      : currentUser.id;
+    let userIds: string[] = [];
+    if (isAdminLike(currentUser.role)) {
+      if (Array.isArray(payload.user_ids) && payload.user_ids.length) {
+        userIds = payload.user_ids;
+      } else if (payload.user_id) {
+        userIds = [payload.user_id];
+      } else if (slot.assigned_user_id) {
+        userIds = [slot.assigned_user_id];
+      } else if (Array.isArray(slot.assigned_user_ids) && slot.assigned_user_ids.length) {
+        userIds = slot.assigned_user_ids;
+      } else {
+        userIds = [currentUser.id];
+      }
+    } else {
+      userIds = [currentUser.id];
+    }
 
-    return LibrarianAttendanceLog.create({
-      template_id: payload.template_id,
-      slot_id: payload.slot_id,
-      user_id,
-      service_date: payload.service_date,
-      arrival_time: parseDate(payload.arrival_time),
-      leave_time: parseDate(payload.leave_time),
-      notes: payload.notes ?? null,
-      service_events: payload.service_events ?? null,
-    });
+    const uniqueUserIds = [...new Set(userIds.filter(Boolean))];
+    if (!uniqueUserIds.length) {
+      throw new Error("At least one user is required");
+    }
+
+    const logs = await LibrarianAttendanceLog.bulkCreate(
+      uniqueUserIds.map((user_id) => ({
+        template_id: payload.template_id,
+        slot_id: payload.slot_id,
+        user_id,
+        service_date: payload.service_date,
+        arrival_time: parseDate(payload.arrival_time),
+        leave_time: parseDate(payload.leave_time),
+        notes: payload.notes ?? null,
+        service_events: payload.service_events ?? null,
+      })),
+      { returning: true },
+    );
+
+    return logs;
   }
 
   async updateAttendanceLog(id: string, payload: any, currentUser: AuthPayload) {
@@ -435,12 +532,23 @@ export class LibrarianJournalService {
       throw new Error("Journal template not found");
     }
 
-    const fields = (template as any).fields as LibrarianJournalField[];
-    const values = sanitizeFieldValues(fields, payload.field_values || {});
-
     const user_id = isAdminLike(currentUser.role)
       ? payload.user_id || currentUser.id
       : currentUser.id;
+
+    const existing = await LibrarianJournalEntry.findOne({
+      where: {
+        template_id: payload.template_id,
+        user_id,
+        service_date: payload.service_date,
+      },
+    });
+    if (existing) {
+      throw new Error("Journal entry already exists for this date");
+    }
+
+    const fields = (template as any).fields as LibrarianJournalField[];
+    const values = sanitizeFieldValues(fields, payload.field_values || {});
 
     return LibrarianJournalEntry.create({
       template_id: payload.template_id,
