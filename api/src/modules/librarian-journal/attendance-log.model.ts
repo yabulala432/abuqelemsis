@@ -7,6 +7,7 @@ interface AttendanceLogAttributes {
   user_id: string;
   service_date: string;
   arrival_time?: Date | null;
+  opening_time?: Date | null;
   leave_time?: Date | null;
   notes?: string | null;
   service_events?: string | null;
@@ -15,7 +16,7 @@ interface AttendanceLogAttributes {
 interface AttendanceLogCreationAttributes
   extends Optional<
     AttendanceLogAttributes,
-    "id" | "arrival_time" | "leave_time" | "notes" | "service_events"
+    "id" | "arrival_time" | "opening_time" | "leave_time" | "notes" | "service_events"
   > {}
 
 export class LibrarianAttendanceLog
@@ -28,6 +29,7 @@ export class LibrarianAttendanceLog
   public user_id!: string;
   public service_date!: string;
   public arrival_time?: Date | null;
+  public opening_time?: Date | null;
   public leave_time?: Date | null;
   public notes?: string | null;
   public service_events?: string | null;
@@ -96,6 +98,10 @@ export default (sequelize: Sequelize): typeof LibrarianAttendanceLog => {
         allowNull: false,
       },
       arrival_time: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+      opening_time: {
         type: DataTypes.DATE,
         allowNull: true,
       },

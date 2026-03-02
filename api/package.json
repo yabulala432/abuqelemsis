@@ -8,7 +8,9 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "seed:admin": "ts-node-dev --transpile-only src/seeders/seed-admin.ts",
-    "seed:excel": "ts-node-dev --transpile-only src/seeders/seed-books-from-xlsx.ts"
+    "seed:excel": "ts-node-dev --transpile-only src/seeders/seed-books-from-xlsx.ts",
+    "seed:librarian-journal": "ts-node-dev --transpile-only src/seeders/seed-librarian-journal.ts",
+    "seed:librarian-attendance": "ts-node-dev --transpile-only src/seeders/seed-librarian-attendance.ts"
   },
 	"keywords": [],
 	"author": "",

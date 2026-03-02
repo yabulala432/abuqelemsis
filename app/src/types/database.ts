@@ -324,6 +324,7 @@ export interface Database {
           user_id: string;
           service_date: string;
           arrival_time: string | null;
+          opening_time: string | null;
           leave_time: string | null;
           notes: string | null;
           service_events: string | null;
@@ -336,6 +337,7 @@ export interface Database {
           user_id: string;
           service_date: string;
           arrival_time?: string | null;
+          opening_time?: string | null;
           leave_time?: string | null;
           notes?: string | null;
           service_events?: string | null;
@@ -348,6 +350,7 @@ export interface Database {
           user_id?: string;
           service_date?: string;
           arrival_time?: string | null;
+          opening_time?: string | null;
           leave_time?: string | null;
           notes?: string | null;
           service_events?: string | null;

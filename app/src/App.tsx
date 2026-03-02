@@ -8,6 +8,7 @@ import { Contents } from './pages/Contents';
 import { InventoryCounts } from './pages/InventoryCounts';
 import { Users } from './pages/Users';
 import { LibrarianJournal } from './pages/LibrarianJournal';
+import { LibrarianServingAssignments } from './pages/LibrarianServingAssignments';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { authService } from './services/auth.service';
@@ -59,6 +60,14 @@ function App() {
             <Route path="sections" element={<Sections />} />
             <Route path="contents" element={<Contents />} />
             <Route path="librarian-journal" element={<LibrarianJournal />} />
+            <Route
+              path="librarian-serving-assignments"
+              element={
+                <RoleRoute roles={['SUPER_ADMIN', 'ADMIN']}>
+                  <LibrarianServingAssignments />
+                </RoleRoute>
+              }
+            />
             <Route
               path="inventory-counts"
               element={

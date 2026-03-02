@@ -78,6 +78,7 @@ export const CreateAttendanceLogSchema = z.object({
   user_id: z.string().uuid().optional(),
   user_ids: z.array(z.string().uuid()).min(1).optional(),
   arrival_time: z.string().datetime().optional().nullable(),
+  opening_time: z.string().datetime().optional().nullable(),
   leave_time: z.string().datetime().optional().nullable(),
   notes: z.string().max(5000).optional().nullable(),
   service_events: z.string().max(5000).optional().nullable(),
@@ -85,6 +86,7 @@ export const CreateAttendanceLogSchema = z.object({
 
 export const UpdateAttendanceLogSchema = z.object({
   arrival_time: z.string().datetime().optional().nullable(),
+  opening_time: z.string().datetime().optional().nullable(),
   leave_time: z.string().datetime().optional().nullable(),
   notes: z.string().max(5000).optional().nullable(),
   service_events: z.string().max(5000).optional().nullable(),

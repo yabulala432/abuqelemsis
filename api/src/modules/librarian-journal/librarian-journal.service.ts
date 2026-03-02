@@ -449,6 +449,7 @@ export class LibrarianJournalService {
         user_id,
         service_date: payload.service_date,
         arrival_time: parseDate(payload.arrival_time),
+        opening_time: parseDate(payload.opening_time),
         leave_time: parseDate(payload.leave_time),
         notes: payload.notes ?? null,
         service_events: payload.service_events ?? null,
@@ -470,6 +471,9 @@ export class LibrarianJournalService {
     return log.update({
       ...(payload.arrival_time !== undefined
         ? { arrival_time: parseDate(payload.arrival_time) }
+        : {}),
+      ...(payload.opening_time !== undefined
+        ? { opening_time: parseDate(payload.opening_time) }
         : {}),
       ...(payload.leave_time !== undefined
         ? { leave_time: parseDate(payload.leave_time) }

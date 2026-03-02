@@ -485,6 +485,7 @@ export const apiService = {
     user_id?: string;
     user_ids?: string[];
     arrival_time?: string | null;
+    opening_time?: string | null;
     leave_time?: string | null;
     notes?: string | null;
     service_events?: string | null;
@@ -499,6 +500,7 @@ export const apiService = {
     id: string,
     payload: {
       arrival_time?: string | null;
+      opening_time?: string | null;
       leave_time?: string | null;
       notes?: string | null;
       service_events?: string | null;
