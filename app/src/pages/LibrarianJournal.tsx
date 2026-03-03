@@ -654,7 +654,13 @@ export const LibrarianJournal = () => {
         }}
         onOk={submitAttendanceLog}
       >
-        <Form form={attendanceLogForm} layout="vertical">
+        <Form
+          form={attendanceLogForm}
+          layout="horizontal"
+          labelCol={{ flex: '120px' }}
+          wrapperCol={{ flex: 'auto' }}
+          labelAlign="left"
+        >
           <Form.Item name="service_date" label={t('countDate')} rules={[{ required: true }]}>
             <DatePicker
               className="w-full"
@@ -693,7 +699,7 @@ export const LibrarianJournal = () => {
               />
             </Form.Item>
           )}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-3">
             <Form.Item name="arrival_time" label={t('arrivalTime')}>
               <TimePicker format="HH:mm" className="w-full" />
             </Form.Item>
@@ -706,10 +712,10 @@ export const LibrarianJournal = () => {
               <TimePicker format="HH:mm" className="w-full" />
             </Form.Item>
           </div>
-          <Form.Item name="notes" label={t('notes')}>
+          <Form.Item name="service_events" label={t('serviceEvents')}>
             <Input.TextArea rows={2} />
           </Form.Item>
-          <Form.Item name="service_events" label={t('serviceEvents')}>
+          <Form.Item name="notes" label={t('notes')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
@@ -724,7 +730,13 @@ export const LibrarianJournal = () => {
         }}
         onOk={submitJournalEntry}
       >
-        <Form form={journalEntryForm} layout="vertical">
+        <Form
+          form={journalEntryForm}
+          layout="horizontal"
+          labelCol={{ flex: '120px' }}
+          wrapperCol={{ flex: 'auto' }}
+          labelAlign="left"
+        >
           <Form.Item name="service_date" label={t('countDate')} rules={[{ required: true }]}>
             <DatePicker
               className="w-full"
@@ -748,7 +760,7 @@ export const LibrarianJournal = () => {
               />
             </Form.Item>
           )}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-3">
             <Form.Item name="shift_start" label={t('start')}>
               <TimePicker format="HH:mm" className="w-full" />
             </Form.Item>
@@ -757,91 +769,96 @@ export const LibrarianJournal = () => {
             </Form.Item>
           </div>
 
-          {(selectedJournalTemplate?.fields || []).map((field) => {
-            if (field.field_type === 'NUMBER') {
-              return (
+          <div className="flex flex-wrap gap-3 mb-3">
+            {(selectedJournalTemplate?.fields || [])
+              .filter((field) => field.field_type === 'NUMBER')
+              .map((field) => (
                 <Form.Item
                   key={field.id}
                   name={['field_values', field.key]}
                   label={field.label}
                   rules={field.required ? [{ required: true }] : undefined}
+                  className="mb-0 min-w-[180px] flex-1"
                 >
                   <InputNumber className="w-full" />
                 </Form.Item>
-              );
-            }
+              ))}
+          </div>
 
-            if (field.field_type === 'CHOICE') {
-              const options = Array.isArray(field.options)
-                ? field.options.map((option) => String(option))
-                : [];
+          {(selectedJournalTemplate?.fields || [])
+            .filter((field) => field.field_type !== 'NUMBER')
+            .map((field) => {
+              if (field.field_type === 'CHOICE') {
+                const options = Array.isArray(field.options)
+                  ? field.options.map((option) => String(option))
+                  : [];
+                return (
+                  <div key={field.id} className="mb-3">
+                    <div className="font-medium mb-2">{field.label}</div>
+                    {options.map((option) => (
+                      <Form.Item key={`${field.id}-${option}`} label={option}>
+                        <Space>
+                          <Button
+                            onClick={() => {
+                              const current =
+                                journalEntryForm.getFieldValue(['field_values', field.key, option]) || 0;
+                              const existing = journalEntryForm.getFieldValue('field_values') || {};
+                              const fieldValues = {
+                                ...existing,
+                                [field.key]: {
+                                  ...(existing?.[field.key] || {}),
+                                  [option]: Math.max(0, Number(current) - 1),
+                                },
+                              };
+                              journalEntryForm.setFieldsValue({
+                                field_values: fieldValues,
+                              });
+                            }}
+                          >
+                            -
+                          </Button>
+                          <Form.Item name={['field_values', field.key, option]} noStyle>
+                            <InputNumber min={0} />
+                          </Form.Item>
+                          <Button
+                            type="primary"
+                            onClick={() => {
+                              const current =
+                                journalEntryForm.getFieldValue(['field_values', field.key, option]) || 0;
+                              const existing = journalEntryForm.getFieldValue('field_values') || {};
+                              const fieldValues = {
+                                ...existing,
+                                [field.key]: {
+                                  ...(existing?.[field.key] || {}),
+                                  [option]: Number(current) + 1,
+                                },
+                              };
+                              journalEntryForm.setFieldsValue({
+                                field_values: fieldValues,
+                              });
+                            }}
+                          >
+                            +
+                          </Button>
+                        </Space>
+                      </Form.Item>
+                    ))}
+                  </div>
+                );
+              }
+
               return (
-                <div key={field.id} className="mb-3">
-                  <div className="font-medium mb-2">{field.label}</div>
-                  {options.map((option) => (
-                    <Form.Item key={`${field.id}-${option}`} label={option}>
-                      <Space>
-                        <Button
-                          onClick={() => {
-                            const current =
-                              journalEntryForm.getFieldValue(['field_values', field.key, option]) || 0;
-                            const existing = journalEntryForm.getFieldValue('field_values') || {};
-                            const fieldValues = {
-                              ...existing,
-                              [field.key]: {
-                                ...(existing?.[field.key] || {}),
-                                [option]: Math.max(0, Number(current) - 1),
-                              },
-                            };
-                            journalEntryForm.setFieldsValue({
-                              field_values: fieldValues,
-                            });
-                          }}
-                        >
-                          -
-                        </Button>
-                        <Form.Item name={['field_values', field.key, option]} noStyle>
-                          <InputNumber min={0} />
-                        </Form.Item>
-                        <Button
-                          type="primary"
-                          onClick={() => {
-                            const current =
-                              journalEntryForm.getFieldValue(['field_values', field.key, option]) || 0;
-                            const existing = journalEntryForm.getFieldValue('field_values') || {};
-                            const fieldValues = {
-                              ...existing,
-                              [field.key]: {
-                                ...(existing?.[field.key] || {}),
-                                [option]: Number(current) + 1,
-                              },
-                            };
-                            journalEntryForm.setFieldsValue({
-                              field_values: fieldValues,
-                            });
-                          }}
-                        >
-                          +
-                        </Button>
-                      </Space>
-                    </Form.Item>
-                  ))}
-                </div>
+                <Form.Item
+                  key={field.id}
+                  name={['field_values', field.key]}
+                  label={field.label}
+                  valuePropName="checked"
+                  rules={field.required ? [{ required: true }] : undefined}
+                >
+                  <Switch />
+                </Form.Item>
               );
-            }
-
-            return (
-              <Form.Item
-                key={field.id}
-                name={['field_values', field.key]}
-                label={field.label}
-                valuePropName="checked"
-                rules={field.required ? [{ required: true }] : undefined}
-              >
-                <Switch />
-              </Form.Item>
-            );
-          })}
+            })}
 
           <Form.Item name="notes" label={t('notes')}>
             <Input.TextArea rows={2} />
