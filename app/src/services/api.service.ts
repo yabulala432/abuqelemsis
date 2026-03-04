@@ -165,8 +165,21 @@ export const apiService = {
     });
   },
 
-  async getBooks(): Promise<BookWithRelations[]> {
-    return request<BookWithRelations[]>('/books', {
+  async getBooks(params: {
+    search?: string;
+    section_id?: string;
+    content_id?: string;
+    sort_by?: string;
+    sort_order?: 'asc' | 'desc';
+  } = {}): Promise<BookWithRelations[]> {
+    const query = buildQuery({
+      search: params.search,
+      section_id: params.section_id,
+      content_id: params.content_id,
+      sort_by: params.sort_by,
+      sort_order: params.sort_order,
+    });
+    return request<BookWithRelations[]>(`/books${query}`, {
       method: 'GET',
     });
   },
