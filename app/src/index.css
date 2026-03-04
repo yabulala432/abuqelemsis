@@ -7,8 +7,8 @@ body {
 }
 
 body.app-theme-dark {
-  background: #0d1317;
-  color: #e5e7eb;
+  background: #071a13;
+  color: #e4f2eb;
 }
 
 body.app-theme-light {
@@ -26,13 +26,26 @@ body.app-theme-light {
 .sidebar-flex-container.ant-layout-sider,
 .sidebar-flex-container .ant-menu-dark,
 .sidebar-flex-container .ant-layout-sider-trigger {
-  background: #0f3d2e !important;
+  background: #0d3326 !important;
 }
 
 body.app-theme-dark .app-main-content {
-  background: #111b21 !important;
+  background: #0d251c !important;
+  border: 1px solid #1f4d3b;
 }
 
 body.app-theme-light .app-main-content {
   background: #ffffff !important;
+}
+
+.sidebar-user-avatar {
+  background: #1f8f68 !important;
+}
+
+.sidebar-user-trigger:hover {
+  background: #174535 !important;
+}
+
+body.app-theme-dark .sidebar-user-trigger:hover {
+  background: #1b4b3a !important;
 }

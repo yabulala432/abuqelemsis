@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
   Table,
   Button,
@@ -19,6 +19,7 @@ import {
   SearchOutlined,
   MoreOutlined,
   DownloadOutlined,
+  UploadOutlined,
   MinusCircleOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
@@ -55,6 +56,8 @@ export const Books = () => {
   const [sortBy, setSortBy] = useState<string>("code");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [exportingMainData, setExportingMainData] = useState(false);
+  const [importingMainData, setImportingMainData] = useState(false);
+  const importFileInputRef = useRef<HTMLInputElement>(null);
   const [form] = Form.useForm();
   const acquisitionEntries = Form.useWatch("acquisition_entries", form) as
     | Array<{
@@ -268,6 +271,23 @@ export const Books = () => {
     }
   };
 
+  const handleImportMainData = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setImportingMainData(true);
+    try {
+      await apiService.importBooksMainData(file);
+      message.success(t("importMainDataSuccess"));
+      await Promise.all([loadLookups(), loadData()]);
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : t("importMainDataFailed"));
+    } finally {
+      setImportingMainData(false);
+      event.target.value = "";
+    }
+  };
+
   const sectionMap = useMemo(() => {
     const map = new Map<string, Section>();
     sections.forEach((section) => map.set(section.id, section));
@@ -379,6 +399,13 @@ export const Books = () => {
 
   return (
     <div>
+      <input
+        ref={importFileInputRef}
+        type="file"
+        accept=".xlsx,.xls"
+        style={{ display: "none" }}
+        onChange={handleImportMainData}
+      />
       <div className="mb-2 w-full gap-4 items-center flex">
         <Input
           placeholder={t("searchBooks")}
@@ -429,6 +456,15 @@ export const Books = () => {
         >
           {t("exportMainData")}
         </Button>
+        {!isLibrarian && (
+          <Button
+            icon={<UploadOutlined />}
+            onClick={() => importFileInputRef.current?.click()}
+            loading={importingMainData}
+          >
+            {t("importMainData")}
+          </Button>
+        )}
         {!isLibrarian && (
           <Button
             className="ml-auto"

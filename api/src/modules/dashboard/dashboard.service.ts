@@ -56,11 +56,29 @@ type DashboardAnalytics = {
 const dayMs = 24 * 60 * 60 * 1000;
 
 const toDateOnly = (value: Date) => value.toISOString().slice(0, 10);
+const toMonthOnly = (value: Date) => {
+  const year = value.getUTCFullYear();
+  const month = String(value.getUTCMonth() + 1).padStart(2, "0");
+  return `${year}-${month}`;
+};
 
 const parseDate = (value?: string) => {
   if (!value) return null;
   const date = new Date(`${value}T00:00:00.000Z`);
   return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const toMonthKey = (value?: string | Date | null) => {
+  if (!value) return null;
+  if (typeof value === "string") {
+    if (/^\d{4}-\d{2}/.test(value)) {
+      return value.slice(0, 7);
+    }
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : toMonthOnly(parsed);
+  }
+
+  return Number.isNaN(value.getTime()) ? null : toMonthOnly(value);
 };
 
 const resolveDateRange = (from?: string, to?: string): DateRange => {
@@ -82,13 +100,16 @@ const resolveDateRange = (from?: string, to?: string): DateRange => {
   };
 };
 
-const buildPeriods = (range: DateRange) => {
+const buildMonthlyPeriods = (range: DateRange) => {
   const start = parseDate(range.from)!;
   const end = parseDate(range.to)!;
   const periods: string[] = [];
+  const startMonth = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+  const endMonth = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 1));
 
-  for (let ts = start.getTime(); ts <= end.getTime(); ts += dayMs) {
-    periods.push(toDateOnly(new Date(ts)));
+  for (let cursor = startMonth; cursor.getTime() <= endMonth.getTime(); ) {
+    periods.push(toMonthOnly(cursor));
+    cursor = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 1));
   }
 
   return periods;
@@ -148,7 +169,7 @@ export class DashboardService {
 
   async getAnalytics(filters: { from?: string; to?: string }): Promise<DashboardAnalytics> {
     const range = resolveDateRange(filters.from, filters.to);
-    const periods = buildPeriods(range);
+    const periods = buildMonthlyPeriods(range);
     const nowIsoDate = toDateOnly(new Date());
 
     const [
@@ -248,13 +269,14 @@ export class DashboardService {
     });
 
     loansIssued.forEach((loan) => {
-      const period = loan.issue_date;
+      const period = toMonthKey(loan.issue_date);
+      if (!period) return;
       const row = loansTrendMap.get(period);
       if (row) row.loans += 1;
     });
 
     returnsInRange.forEach((loan) => {
-      const returnedAt = loan.returned_at ? new Date(loan.returned_at).toISOString().slice(0, 10) : null;
+      const returnedAt = toMonthKey(loan.returned_at);
       if (!returnedAt) return;
       const row = loansTrendMap.get(returnedAt);
       if (row) row.returns += 1;

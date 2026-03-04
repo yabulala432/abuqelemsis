@@ -27,9 +27,14 @@ export const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [range, setRange] = useState<[Dayjs, Dayjs]>([
-    dayjs().subtract(29, 'day').startOf('day'),
-    dayjs().endOf('day'),
+    dayjs().startOf('month'),
+    dayjs().endOf('month'),
   ]);
+
+  const buildApiRange = (selectedRange: [Dayjs, Dayjs]) => ({
+    from: selectedRange[0].startOf('month').format('YYYY-MM-DD'),
+    to: selectedRange[1].endOf('month').format('YYYY-MM-DD'),
+  });
 
   useEffect(() => {
     loadDashboard();
@@ -40,16 +45,11 @@ export const Dashboard = () => {
     const selectedRange = nextRange || range;
 
     try {
+      const apiRange = buildApiRange(selectedRange);
       const [statsData, analyticsData, journalAnalyticsData] = await Promise.all([
         apiService.getDashboardStats(),
-        apiService.getDashboardAnalytics({
-          from: selectedRange[0].format('YYYY-MM-DD'),
-          to: selectedRange[1].format('YYYY-MM-DD'),
-        }),
-        apiService.getJournalTrafficAnalytics({
-          from: selectedRange[0].format('YYYY-MM-DD'),
-          to: selectedRange[1].format('YYYY-MM-DD'),
-        }),
+        apiService.getDashboardAnalytics(apiRange),
+        apiService.getJournalTrafficAnalytics(apiRange),
       ]);
 
       setStats(statsData);
@@ -70,10 +70,7 @@ export const Dashboard = () => {
   const handleExport = async () => {
     try {
       setExporting(true);
-      await apiService.exportDashboardAnalytics({
-        from: range[0].format('YYYY-MM-DD'),
-        to: range[1].format('YYYY-MM-DD'),
-      });
+      await apiService.exportDashboardAnalytics(buildApiRange(range));
       message.success(t('exportStarted'));
     } catch (error) {
       console.error('Export failed:', error);
@@ -85,7 +82,7 @@ export const Dashboard = () => {
 
   const trendRows = useMemo(() => {
     if (!analytics?.loans_trend?.length) return [];
-    return analytics.loans_trend.slice(-14);
+    return analytics.loans_trend;
   }, [analytics]);
 
   const maxTrendValue = useMemo(() => {
@@ -315,10 +312,11 @@ export const Dashboard = () => {
       <Card className="mt-6" title={t('analyticsRangeTitle')}>
         <div className="flex flex-wrap gap-3 items-center">
           <RangePicker
+            picker="month"
             value={range}
             onChange={(value) => {
               if (!value || !value[0] || !value[1]) return;
-              setRange([value[0], value[1]]);
+              setRange([value[0].startOf('month'), value[1].endOf('month')]);
             }}
             allowClear={false}
           />

@@ -172,10 +172,10 @@ export const DashboardLayout = () => {
         {/* 3. User Dropdown - Stays at bottom because of flex: 1 above */}
         <div className="p-4 border-t border-gray-700 flex-shrink-0">
           <Dropdown menu={{ items: userMenuItems }} placement="topRight">
-            <div className="flex items-center gap-3 cursor-pointer hover:bg-gray-800 p-2 rounded transition-colors overflow-hidden">
+            <div className="sidebar-user-trigger flex items-center gap-3 cursor-pointer p-2 rounded transition-colors overflow-hidden">
               <Avatar
                 icon={<UserOutlined />}
-                className="bg-blue-500 flex-shrink-0"
+                className="sidebar-user-avatar flex-shrink-0"
               />
               {!collapsed && (
                 <span className="font-medium text-white truncate">

@@ -1,9 +1,14 @@
 import ExcelJS from "exceljs";
 import { Op, col, literal } from "sequelize";
+import * as XLSX from "xlsx";
+import { BadRequestError } from "../../errors/errors";
 import { BaseService } from "../../shared/base.service";
 import sequelize from "../../shared/sequelize";
 import { Book } from "./book.model";
 import { Content } from "../content/content.model";
+import { Section } from "../section/section.model";
+import { BookCopy } from "../book-copy/book-copy.model";
+import { BookContent } from "../book-content/book-content.model";
 
 const baseBookInclude = [
   {
@@ -34,6 +39,46 @@ const MAIN_DATA_HEADERS = [
   "ዲዛይን/ሥዕል",
   "እድሜ",
 ] as const;
+
+type ImportAcquisitionEntry = {
+  donor_name: string | null;
+  price: number | null;
+  received_by: string | null;
+  received_month: string | null;
+  received_year: string | null;
+};
+
+type MainDataImportDraft = {
+  key: string;
+  section_name: string;
+  code: string;
+  title: string;
+  author: string | null;
+  publisher: string | null;
+  published_year: string | null;
+  translator: string | null;
+  donor_name: string | null;
+  price: number | null;
+  received_by: string | null;
+  received_month: string | null;
+  received_year: string | null;
+  design_illustration: string | null;
+  age_range: string | null;
+  copy_labels: Array<string | null>;
+  content_names: Set<string>;
+  acquisition_entries: ImportAcquisitionEntry[];
+};
+
+type MainDataImportSummary = {
+  rows_processed: number;
+  rows_skipped: number;
+  sections_created: number;
+  contents_created: number;
+  books_created: number;
+  books_updated: number;
+  copies_created: number;
+  content_links_created: number;
+};
 
 const toCellValue = (value: unknown): string | number => {
   if (value === null || value === undefined) return "";
@@ -88,6 +133,226 @@ const sanitizePrice = (value: unknown) => {
   const numeric = Number(value);
   if (!Number.isFinite(numeric) || numeric < 0) return null;
   return numeric;
+};
+
+const normalizeHeader = (value: unknown) => {
+  const text = sanitizeText(value, 255);
+  if (!text) return null;
+  return text.replace(/[\s,፣،\-]+/g, "");
+};
+
+const parseCopyNumber = (label: string | null) => {
+  if (!label) return null;
+  const match = label.match(/(\d+)/);
+  if (!match) return null;
+  const value = Number(match[1]);
+  return Number.isNaN(value) ? null : value;
+};
+
+const parseContents = (value: string | null): string[] => {
+  if (!value) return [];
+  return value
+    .split(/[,፣]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+};
+
+const findHeaderIndex = (row: unknown[], needles: string[]) => {
+  return row.findIndex((cell) => {
+    const normalized = normalizeHeader(cell);
+    if (!normalized) return false;
+    return needles.some((needle) => normalized.includes(needle));
+  });
+};
+
+const normalizeCopyLabel = (label: string | null) => {
+  if (!label) return null;
+  return label.trim().toLowerCase();
+};
+
+const acquisitionSignature = (entry: ImportAcquisitionEntry) =>
+  [
+    entry.donor_name || "",
+    entry.price == null ? "" : String(entry.price),
+    entry.received_by || "",
+    entry.received_month || "",
+    entry.received_year || "",
+  ].join("|");
+
+const isEmptyAcquisitionEntry = (entry: ImportAcquisitionEntry) =>
+  !entry.donor_name &&
+  entry.price == null &&
+  !entry.received_by &&
+  !entry.received_month &&
+  !entry.received_year;
+
+const compactAcquisitionEntries = (entries: ImportAcquisitionEntry[]) =>
+  entries.filter((entry) => !isEmptyAcquisitionEntry(entry));
+
+const mergeAcquisitionEntries = (
+  existing: ImportAcquisitionEntry[],
+  incoming: ImportAcquisitionEntry[],
+) => {
+  const merged = [...compactAcquisitionEntries(existing)];
+  const signatures = new Set(merged.map(acquisitionSignature));
+
+  compactAcquisitionEntries(incoming).forEach((entry) => {
+    const signature = acquisitionSignature(entry);
+    if (signatures.has(signature)) return;
+    signatures.add(signature);
+    merged.push(entry);
+  });
+
+  return merged;
+};
+
+const parseMainDataImportWorkbook = (fileBuffer: Buffer) => {
+  const workbook = XLSX.read(fileBuffer, { type: "buffer", cellDates: false });
+  const drafts = new Map<string, MainDataImportDraft>();
+  let rowsProcessed = 0;
+  let rowsSkipped = 0;
+
+  workbook.SheetNames.forEach((sheetName) => {
+    const sheet = workbook.Sheets[sheetName];
+    if (!sheet) return;
+
+    const data = XLSX.utils.sheet_to_json<any[]>(sheet, {
+      header: 1,
+      raw: true,
+      defval: null,
+    });
+
+    if (!data.length) return;
+
+    let headerRowIndex = -1;
+    let headerRow: unknown[] = [];
+
+    for (let i = 0; i < Math.min(10, data.length); i += 1) {
+      const row = data[i] || [];
+      const hasCode = row.some((cell) =>
+        (normalizeHeader(cell) || "").includes("የኮድቁጥር"),
+      );
+      const hasTitle = row.some((cell) =>
+        (normalizeHeader(cell) || "").includes("አርዕስት"),
+      );
+      if (!hasCode || !hasTitle) continue;
+
+      headerRowIndex = i;
+      headerRow = row;
+      break;
+    }
+
+    if (headerRowIndex === -1) return;
+
+    const codeIdx = findHeaderIndex(headerRow, ["የኮድቁጥር"]);
+    const titleIdx = findHeaderIndex(headerRow, ["አርዕስት"]);
+    const authorIdx = findHeaderIndex(headerRow, ["ደራሲ"]);
+    const publisherIdx = findHeaderIndex(headerRow, ["አሳታሚ"]);
+    const publishedYearIdx = findHeaderIndex(headerRow, ["የታተመበትዓ.ም"]);
+    const translatorIdx = findHeaderIndex(headerRow, ["ተርጓሚ"]);
+    const copyIdx = findHeaderIndex(headerRow, ["ቅጂ"]);
+    const donorIdx = findHeaderIndex(headerRow, ["የለገሰውሰውስም"]);
+    const priceIdx = findHeaderIndex(headerRow, ["ዋጋ"]);
+    const receivedByIdx = findHeaderIndex(headerRow, ["የተረከበውሰውስም"]);
+    const receivedMonthIdx = findHeaderIndex(headerRow, ["የተረከቡበትወር"]);
+    const receivedYearIdx = findHeaderIndex(headerRow, ["የተረከቡበትዓመት"]);
+    const contentIdx = findHeaderIndex(headerRow, ["ይዘት"]);
+    const designIdx = findHeaderIndex(headerRow, ["ዲዛይን", "ሥዕል"]);
+    const ageIdx = findHeaderIndex(headerRow, ["እድሜ"]);
+
+    if (codeIdx === -1 || titleIdx === -1) return;
+
+    for (let i = headerRowIndex + 1; i < data.length; i += 1) {
+      const row = data[i] || [];
+      const code = sanitizeText(row[codeIdx], 100);
+      const title = sanitizeText(row[titleIdx], 255);
+
+      if (!code || !title) {
+        rowsSkipped += 1;
+        continue;
+      }
+
+      rowsProcessed += 1;
+
+      const sectionName = sanitizeText(sheetName, 255) || "Unassigned";
+      const key = `${sectionName}::${code}::${title}`;
+
+      let draft = drafts.get(key);
+      if (!draft) {
+        draft = {
+          key,
+          section_name: sectionName,
+          code,
+          title,
+          author: authorIdx === -1 ? null : sanitizeText(row[authorIdx], 255),
+          publisher: publisherIdx === -1 ? null : sanitizeText(row[publisherIdx], 255),
+          published_year:
+            publishedYearIdx === -1 ? null : sanitizeText(row[publishedYearIdx], 50),
+          translator: translatorIdx === -1 ? null : sanitizeText(row[translatorIdx], 255),
+          donor_name: donorIdx === -1 ? null : sanitizeText(row[donorIdx], 255),
+          price: priceIdx === -1 ? null : sanitizePrice(row[priceIdx]),
+          received_by: receivedByIdx === -1 ? null : sanitizeText(row[receivedByIdx], 255),
+          received_month:
+            receivedMonthIdx === -1 ? null : sanitizeText(row[receivedMonthIdx], 50),
+          received_year:
+            receivedYearIdx === -1 ? null : sanitizeText(row[receivedYearIdx], 50),
+          design_illustration: designIdx === -1 ? null : sanitizeText(row[designIdx], 255),
+          age_range: ageIdx === -1 ? null : sanitizeText(row[ageIdx], 50),
+          copy_labels: [],
+          content_names: new Set<string>(),
+          acquisition_entries: [],
+        };
+        drafts.set(key, draft);
+      }
+
+      if (!draft.author && authorIdx !== -1) {
+        draft.author = sanitizeText(row[authorIdx], 255);
+      }
+      if (!draft.publisher && publisherIdx !== -1) {
+        draft.publisher = sanitizeText(row[publisherIdx], 255);
+      }
+      if (!draft.published_year && publishedYearIdx !== -1) {
+        draft.published_year = sanitizeText(row[publishedYearIdx], 50);
+      }
+      if (!draft.translator && translatorIdx !== -1) {
+        draft.translator = sanitizeText(row[translatorIdx], 255);
+      }
+      if (!draft.design_illustration && designIdx !== -1) {
+        draft.design_illustration = sanitizeText(row[designIdx], 255);
+      }
+      if (!draft.age_range && ageIdx !== -1) {
+        draft.age_range = sanitizeText(row[ageIdx], 50);
+      }
+
+      const copyLabel = copyIdx === -1 ? null : sanitizeText(row[copyIdx], 50);
+      draft.copy_labels.push(copyLabel);
+
+      if (contentIdx !== -1) {
+        const contentNames = parseContents(sanitizeText(row[contentIdx], 1200));
+        contentNames.forEach((name) => draft?.content_names.add(name));
+      }
+
+      const acquisitionEntry: ImportAcquisitionEntry = {
+        donor_name: donorIdx === -1 ? null : sanitizeText(row[donorIdx], 255),
+        price: priceIdx === -1 ? null : sanitizePrice(row[priceIdx]),
+        received_by: receivedByIdx === -1 ? null : sanitizeText(row[receivedByIdx], 255),
+        received_month:
+          receivedMonthIdx === -1 ? null : sanitizeText(row[receivedMonthIdx], 50),
+        received_year:
+          receivedYearIdx === -1 ? null : sanitizeText(row[receivedYearIdx], 50),
+      };
+
+      if (!isEmptyAcquisitionEntry(acquisitionEntry)) {
+        draft.acquisition_entries.push(acquisitionEntry);
+      }
+    }
+  });
+
+  return {
+    drafts: [...drafts.values()],
+    rowsProcessed,
+    rowsSkipped,
+  };
 };
 
 const normalizeAcquisitionEntries = (entries: unknown) => {
@@ -366,6 +631,283 @@ export class BookService extends BaseService<Book> {
 
   async findById(id: string | number): Promise<Book | null> {
     return Book.findByPk(id, { include: baseBookInclude });
+  }
+
+  async importMainDataWorkbook(fileBuffer: Buffer): Promise<MainDataImportSummary> {
+    if (!Buffer.isBuffer(fileBuffer) || fileBuffer.length === 0) {
+      throw new BadRequestError("Please upload a non-empty Excel file.");
+    }
+
+    let parsed: ReturnType<typeof parseMainDataImportWorkbook>;
+    try {
+      parsed = parseMainDataImportWorkbook(fileBuffer);
+    } catch {
+      throw new BadRequestError("Invalid Excel file.");
+    }
+
+    if (!parsed.drafts.length) {
+      throw new BadRequestError("No valid book rows found in Excel file.");
+    }
+
+    const summary: MainDataImportSummary = {
+      rows_processed: parsed.rowsProcessed,
+      rows_skipped: parsed.rowsSkipped,
+      sections_created: 0,
+      contents_created: 0,
+      books_created: 0,
+      books_updated: 0,
+      copies_created: 0,
+      content_links_created: 0,
+    };
+
+    await sequelize.transaction(async (transaction) => {
+      const sectionRows = await Section.findAll({ transaction });
+      const contentRows = await Content.findAll({ transaction });
+
+      const sectionMap = new Map(
+        sectionRows.map((section) => [section.name.trim().toLowerCase(), section]),
+      );
+      const contentMap = new Map(
+        contentRows.map((content) => [content.name.trim().toLowerCase(), content]),
+      );
+
+      for (const draft of parsed.drafts) {
+        const sectionName = draft.section_name || "Unassigned";
+        const sectionKey = sectionName.trim().toLowerCase();
+        let section = sectionMap.get(sectionKey);
+        if (!section) {
+          section = await Section.create(
+            {
+              name: sectionName,
+              description: null,
+            },
+            { transaction },
+          );
+          sectionMap.set(sectionKey, section);
+          summary.sections_created += 1;
+        }
+
+        const contentIds: string[] = [];
+        const uniqueContentNames = [...draft.content_names];
+        for (const contentName of uniqueContentNames) {
+          const key = contentName.trim().toLowerCase();
+          let content = contentMap.get(key);
+          if (!content) {
+            content = await Content.create(
+              {
+                name: contentName,
+                description: null,
+              },
+              { transaction },
+            );
+            contentMap.set(key, content);
+            summary.contents_created += 1;
+          }
+          contentIds.push(content.id);
+        }
+
+        let book = await Book.findOne({
+          where: {
+            code: draft.code,
+            title: draft.title,
+            section_id: section.id,
+          },
+          transaction,
+        });
+
+        const normalizedIncomingEntries = compactAcquisitionEntries(
+          normalizeAcquisitionEntries(draft.acquisition_entries) as ImportAcquisitionEntry[],
+        );
+
+        if (!book) {
+          const fallbackEntry = normalizedIncomingEntries[0] || {
+            donor_name: draft.donor_name,
+            price: draft.price,
+            received_by: draft.received_by,
+            received_month: draft.received_month,
+            received_year: draft.received_year,
+          };
+
+          book = await Book.create(
+            {
+              code: draft.code,
+              title: draft.title,
+              author: draft.author,
+              publisher: draft.publisher,
+              published_year: draft.published_year,
+              translator: draft.translator,
+              donor_name: fallbackEntry.donor_name ?? null,
+              price: fallbackEntry.price ?? null,
+              received_by: fallbackEntry.received_by ?? null,
+              received_month: fallbackEntry.received_month ?? null,
+              received_year: fallbackEntry.received_year ?? null,
+              acquisition_entries: normalizedIncomingEntries,
+              design_illustration: draft.design_illustration,
+              age_range: draft.age_range,
+              total_copies: Math.max(
+                draft.copy_labels.length,
+                normalizedIncomingEntries.length,
+                1,
+              ),
+              section_id: section.id,
+            },
+            { transaction },
+          );
+          summary.books_created += 1;
+        } else {
+          const mergedEntries = mergeAcquisitionEntries(
+            compactAcquisitionEntries(
+              normalizeAcquisitionEntries((book as any).acquisition_entries) as ImportAcquisitionEntry[],
+            ),
+            normalizedIncomingEntries,
+          );
+          const fallbackEntry = mergedEntries[0] || null;
+
+          await book.update(
+            {
+              author: draft.author ?? book.author ?? null,
+              publisher: draft.publisher ?? book.publisher ?? null,
+              published_year: draft.published_year ?? book.published_year ?? null,
+              translator: draft.translator ?? book.translator ?? null,
+              donor_name: fallbackEntry?.donor_name ?? book.donor_name ?? null,
+              price: fallbackEntry?.price ?? book.price ?? null,
+              received_by: fallbackEntry?.received_by ?? book.received_by ?? null,
+              received_month: fallbackEntry?.received_month ?? book.received_month ?? null,
+              received_year: fallbackEntry?.received_year ?? book.received_year ?? null,
+              acquisition_entries: mergedEntries,
+              design_illustration:
+                draft.design_illustration ?? book.design_illustration ?? null,
+              age_range: draft.age_range ?? book.age_range ?? null,
+              total_copies: Math.max(
+                Number(book.total_copies || 0),
+                draft.copy_labels.length,
+                mergedEntries.length,
+                1,
+              ),
+            },
+            { transaction },
+          );
+          summary.books_updated += 1;
+        }
+
+        if (!book) {
+          continue;
+        }
+        const currentBook = book;
+
+        if (contentIds.length) {
+          const uniqueContentIds = [...new Set(contentIds)];
+          const existingLinks = await BookContent.findAll({
+            where: {
+              book_id: currentBook.id,
+              content_id: { [Op.in]: uniqueContentIds },
+            },
+            attributes: ["content_id"],
+            transaction,
+          });
+          const existingContentSet = new Set(
+            existingLinks.map((link) => link.content_id),
+          );
+          const newContentLinks = uniqueContentIds
+            .filter((contentId) => !existingContentSet.has(contentId))
+            .map((content_id) => ({
+              book_id: currentBook.id,
+              content_id,
+            }));
+
+          if (newContentLinks.length) {
+            await BookContent.bulkCreate(newContentLinks, { transaction });
+            summary.content_links_created += newContentLinks.length;
+          }
+        }
+
+        const existingCopies = await BookCopy.findAll({
+          where: { book_id: currentBook.id },
+          attributes: ["copy_label", "copy_number"],
+          transaction,
+        });
+        const existingCopyLabels = new Set(
+          existingCopies
+            .map((copy) => normalizeCopyLabel(copy.copy_label || null))
+            .filter((label): label is string => Boolean(label)),
+        );
+        let maxCopyNumber = existingCopies.reduce((max, copy) => {
+          const value = copy.copy_number ?? parseCopyNumber(copy.copy_label || null) ?? 0;
+          return value > max ? value : max;
+        }, 0);
+
+        const copiesToCreate: Array<{
+          book_id: string;
+          copy_label: string;
+          copy_number: number | null;
+        }> = [];
+
+        draft.copy_labels.forEach((labelValue) => {
+          const label = sanitizeText(labelValue, 50);
+          if (!label) return;
+
+          const normalized = normalizeCopyLabel(label);
+          if (!normalized || existingCopyLabels.has(normalized)) return;
+
+          const parsedCopyNumber = parseCopyNumber(label);
+          if (parsedCopyNumber && parsedCopyNumber > maxCopyNumber) {
+            maxCopyNumber = parsedCopyNumber;
+          }
+
+          existingCopyLabels.add(normalized);
+          copiesToCreate.push({
+            book_id: currentBook.id,
+            copy_label: label,
+            copy_number: parsedCopyNumber,
+          });
+        });
+
+        const targetCopyCount = Math.max(
+          draft.copy_labels.length,
+          normalizedIncomingEntries.length,
+          1,
+        );
+        let copyCountAfterImport = existingCopies.length + copiesToCreate.length;
+
+        while (copyCountAfterImport < targetCopyCount) {
+          maxCopyNumber += 1;
+          const generatedLabel = `ቅ${maxCopyNumber}`;
+          const normalized = normalizeCopyLabel(generatedLabel)!;
+          if (existingCopyLabels.has(normalized)) continue;
+
+          existingCopyLabels.add(normalized);
+          copiesToCreate.push({
+            book_id: currentBook.id,
+            copy_label: generatedLabel,
+            copy_number: maxCopyNumber,
+          });
+          copyCountAfterImport += 1;
+        }
+
+        if (copiesToCreate.length) {
+          await BookCopy.bulkCreate(copiesToCreate, { transaction });
+          summary.copies_created += copiesToCreate.length;
+        }
+
+        const effectiveCopyCount = existingCopies.length + copiesToCreate.length;
+        const expectedTotalCopies = Math.max(
+          Number(currentBook.total_copies || 0),
+          targetCopyCount,
+          effectiveCopyCount,
+          1,
+        );
+        if (currentBook.total_copies !== expectedTotalCopies) {
+          await currentBook.update(
+            {
+              total_copies: expectedTotalCopies,
+            },
+            { transaction },
+          );
+        }
+      }
+    });
+
+    return summary;
   }
 
   async exportMainDataWorkbook() {

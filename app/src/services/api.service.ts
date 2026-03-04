@@ -363,6 +363,44 @@ export const apiService = {
     await downloadFile('/books/export/main-data', `main_data_export_${Date.now()}.xlsx`);
   },
 
+  async importBooksMainData(file: File): Promise<{
+    message: string;
+    summary: {
+      rows_processed: number;
+      rows_skipped: number;
+      sections_created: number;
+      contents_created: number;
+      books_created: number;
+      books_updated: number;
+      copies_created: number;
+      content_links_created: number;
+    };
+  }> {
+    const token = authService.getToken();
+    const response = await fetch(`${API_URL}/books/import/main-data`, {
+      method: 'POST',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        'Content-Type':
+          file.type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      },
+      body: file,
+    });
+
+    if (!response.ok) {
+      let message = 'Request failed';
+      try {
+        const data = await response.json();
+        message = data?.message || data?.error || message;
+      } catch {
+        // ignore
+      }
+      throw new Error(message);
+    }
+
+    return response.json();
+  },
+
   async getLibrarianAssignableUsers(): Promise<Array<Pick<User, 'id' | 'full_name' | 'email' | 'role' | 'is_active'>>> {
     return request('/librarian-journal/assignable-users', {
       method: 'GET',

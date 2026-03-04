@@ -25,16 +25,24 @@ const RoleRoute: React.FC<{ roles: string[]; children: React.ReactNode }> = ({ r
 
 function App() {
   const { themeMode } = useAppSettings();
+  const isDarkTheme = themeMode === 'dark';
 
   return (
     <ConfigProvider
       theme={{
-        algorithm:
-          themeMode === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
-        token: {
-          colorPrimary: '#0f8a5f',
-          colorBgBase: themeMode === 'dark' ? '#0f1418' : '#f6f7f9',
-        },
+        algorithm: isDarkTheme ? theme.darkAlgorithm : theme.defaultAlgorithm,
+        token: isDarkTheme
+          ? {
+              colorPrimary: '#2ca678',
+              colorBgBase: '#071a13',
+              colorBgContainer: '#0d251c',
+              colorBgElevated: '#133327',
+              colorBorder: '#1f4d3b',
+            }
+          : {
+              colorPrimary: '#0f8a5f',
+              colorBgBase: '#f6f7f9',
+            },
       }}
     >
       <BrowserRouter>
