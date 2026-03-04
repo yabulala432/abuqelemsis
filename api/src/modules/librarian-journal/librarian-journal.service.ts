@@ -8,6 +8,12 @@ import { LibrarianAttendanceLog } from "./attendance-log.model";
 import { LibrarianJournalTemplate } from "./journal-template.model";
 import { LibrarianJournalField } from "./journal-field.model";
 import { LibrarianJournalEntry } from "./journal-entry.model";
+import {
+  FIXED_JOURNAL_FIELDS,
+  FIXED_JOURNAL_TEMPLATE_DESCRIPTION,
+  FIXED_JOURNAL_TEMPLATE_NAME,
+  type FixedJournalFieldDefinition,
+} from "./fixed-journal.config";
 
 const parseDate = (value?: string | null) => {
   if (!value) return null;
@@ -22,8 +28,13 @@ const parseDayOfWeek = (dateString: string) => {
 
 const isAdminLike = (role?: string) => role === "SUPER_ADMIN" || role === "ADMIN";
 
+type JournalFieldShape = Pick<
+  LibrarianJournalField,
+  "key" | "label" | "field_type" | "options" | "required" | "sort_order"
+>;
+
 const sanitizeFieldValues = (
-  fields: LibrarianJournalField[],
+  fields: JournalFieldShape[],
   rawValues?: Record<string, unknown>,
 ) => {
   const values = rawValues || {};
@@ -136,7 +147,208 @@ const journalTemplateInclude: any = [
   },
 ];
 
+const dayLabels = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+const userMetricKeywords = [
+  "user",
+  "users",
+  "student",
+  "students",
+  "reader",
+  "readers",
+  "visitor",
+  "visitors",
+  "borrower",
+  "borrowers",
+  "member",
+  "members",
+  "children",
+  "child",
+  "customer",
+  "customers",
+  "ተጠቃሚ",
+  "ተጠቃሚዎች",
+  "ተማሪ",
+  "ተማሪዎች",
+  "አንባቢ",
+  "አንባቢዎች",
+  "ጎብኚ",
+  "ጎብኚዎች",
+];
+
+const toNonNegativeCount = (value: unknown) => {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric < 0) return 0;
+  return Math.floor(numeric);
+};
+
+const parseHourFromTime = (value?: string | null) => {
+  if (!value) return null;
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  if (!Number.isFinite(hour) || hour < 0 || hour > 23) return null;
+  return hour;
+};
+
+const fieldLooksLikeUserMetric = (field: JournalFieldShape) => {
+  const haystack = `${field.key} ${field.label}`.toLowerCase();
+  return userMetricKeywords.some((keyword) => haystack.includes(keyword.toLowerCase()));
+};
+
+const inferEntryUserCount = (
+  fields: JournalFieldShape[],
+  rawFieldValues?: Record<string, unknown> | null,
+) => {
+  const values = rawFieldValues || {};
+
+  let keywordMatchedTotal = 0;
+  let fallbackTotal = 0;
+  let keywordMatchedFields = 0;
+  const fieldTotals: number[] = [];
+  let hasChoiceMetric = false;
+  let hasNumberMetric = false;
+
+  fields.forEach((field) => {
+    const rawValue = values[field.key];
+    if (rawValue === undefined || rawValue === null) return;
+
+    let count = 0;
+    if (field.field_type === "NUMBER") {
+      hasNumberMetric = true;
+      count = toNonNegativeCount(rawValue);
+    } else if (
+      field.field_type === "CHOICE" &&
+      typeof rawValue === "object" &&
+      !Array.isArray(rawValue)
+    ) {
+      hasChoiceMetric = true;
+      const optionCounts = rawValue as Record<string, unknown>;
+      Object.values(optionCounts).forEach((optionCount) => {
+        count += toNonNegativeCount(optionCount);
+      });
+    } else {
+      return;
+    }
+
+    fieldTotals.push(count);
+    fallbackTotal += count;
+    if (fieldLooksLikeUserMetric(field)) {
+      keywordMatchedTotal += count;
+      keywordMatchedFields += 1;
+    }
+  });
+
+  if (keywordMatchedFields > 0) {
+    return {
+      count: keywordMatchedTotal,
+      strategy: "keyword_match" as const,
+      matched_fields: keywordMatchedFields,
+    };
+  }
+
+  if (fallbackTotal > 0) {
+    const inferredFallback =
+      hasChoiceMetric && !hasNumberMetric && fieldTotals.length > 1
+        ? Math.max(...fieldTotals)
+        : fallbackTotal;
+
+    return {
+      count: inferredFallback,
+      strategy: "numeric_fallback" as const,
+      matched_fields: 0,
+    };
+  }
+
+  return {
+    count: 0,
+    strategy: "none" as const,
+    matched_fields: 0,
+  };
+};
+
+const toJournalFieldShape = (
+  field: Pick<
+    FixedJournalFieldDefinition,
+    "key" | "label" | "field_type" | "options" | "required" | "sort_order"
+  >,
+): JournalFieldShape => ({
+  key: field.key,
+  label: field.label,
+  field_type: field.field_type,
+  options: field.options ?? null,
+  required: field.required,
+  sort_order: field.sort_order,
+});
+
+const fixedJournalFields: JournalFieldShape[] = FIXED_JOURNAL_FIELDS.map(toJournalFieldShape).sort(
+  (a, b) => a.sort_order - b.sort_order,
+);
+
 export class LibrarianJournalService {
+  private async ensureFixedJournalTemplate(transaction?: any) {
+    const existing = await LibrarianJournalTemplate.findOne({
+      where: { name: FIXED_JOURNAL_TEMPLATE_NAME },
+      order: [["created_at", "ASC"]],
+      ...(transaction ? { transaction } : {}),
+    });
+
+    if (existing) return existing;
+
+    const payload = {
+      name: FIXED_JOURNAL_TEMPLATE_NAME,
+      description: FIXED_JOURNAL_TEMPLATE_DESCRIPTION,
+      is_active: true,
+    };
+
+    if (transaction) {
+      return LibrarianJournalTemplate.create(payload, { transaction });
+    }
+
+    return LibrarianJournalTemplate.create(payload);
+  }
+
+  private getEntryAnalyticsFields(entry: any): JournalFieldShape[] {
+    const templateFields = ((entry.template?.fields || []) as JournalFieldShape[]).sort(
+      (a, b) => a.sort_order - b.sort_order,
+    );
+
+    if (templateFields.length) return templateFields;
+    return fixedJournalFields;
+  }
+
+  async getFixedJournalDefinition() {
+    const template = await this.ensureFixedJournalTemplate();
+
+    return {
+      template: {
+        id: template.id,
+        name: template.name,
+        description: template.description,
+        is_active: template.is_active,
+        is_system: true,
+      },
+      fields: FIXED_JOURNAL_FIELDS.map((field) => ({
+        id: `fixed-${field.key}`,
+        template_id: template.id,
+        key: field.key,
+        label: field.label,
+        field_type: field.field_type,
+        options: field.options ?? null,
+        required: field.required,
+        sort_order: field.sort_order,
+      })),
+    };
+  }
+
   async listAttendanceTemplates() {
     return LibrarianAttendanceTemplate.findAll({
       include: attendanceTemplateInclude,
@@ -340,7 +552,7 @@ export class LibrarianJournalService {
   }
 
   async attendanceSchedule(date: string, currentUser: AuthPayload) {
-    const where: Record<string, unknown> = {
+    const where: any = {
       day_of_week: parseDayOfWeek(date),
     };
 
@@ -524,45 +736,257 @@ export class LibrarianJournalService {
     });
   }
 
-  async createJournalEntry(payload: any, currentUser: AuthPayload) {
-    const template = await LibrarianJournalTemplate.findByPk(payload.template_id, {
+  async journalTrafficAnalytics(
+    filters: { from?: string; to?: string; user_id?: string; template_id?: string },
+    currentUser: AuthPayload,
+  ) {
+    const today = new Date();
+    const to = filters.to || today.toISOString().slice(0, 10);
+    const from =
+      filters.from ||
+      new Date(today.getTime() - 29 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    const where: Record<string, any> = {
+      service_date: {
+        [Op.gte]: from,
+        [Op.lte]: to,
+      },
+    };
+
+    if (filters.template_id) where.template_id = filters.template_id;
+
+    if (!isAdminLike(currentUser.role)) {
+      where.user_id = currentUser.id;
+    } else if (filters.user_id) {
+      where.user_id = filters.user_id;
+    }
+
+    const entries = await LibrarianJournalEntry.findAll({
+      where,
       include: [
         {
-          association: "fields",
+          association: "template",
+          attributes: ["id", "name"],
+          include: [
+            {
+              association: "fields",
+              attributes: ["id", "key", "label", "field_type", "options", "required", "sort_order"],
+            },
+          ],
+        },
+        {
+          association: "user",
+          attributes: ["id", "full_name", "email"],
         },
       ],
+      order: [
+        ["service_date", "ASC"],
+        ["created_at", "ASC"],
+      ],
     });
-    if (!template) {
-      throw new Error("Journal template not found");
+
+    const byDay = dayLabels.map((label, day_of_week) => ({
+      day_of_week,
+      label,
+      user_count: 0,
+      entries: 0,
+    }));
+
+    const byHour = Array.from({ length: 24 }, (_, hour) => ({
+      hour,
+      label: `${String(hour).padStart(2, "0")}:00`,
+      user_count: 0,
+      entries: 0,
+    }));
+
+    const heatmapRows = dayLabels.map((label, day_of_week) => ({
+      day_of_week,
+      label,
+      hours: Array.from({ length: 24 }, (_, hour) => ({
+        hour,
+        label: `${String(hour).padStart(2, "0")}:00`,
+        user_count: 0,
+        entries: 0,
+      })),
+    }));
+
+    const dailyTrendMap = new Map<string, { date: string; user_count: number; entries: number }>();
+    const timeSlotMap = new Map<string, { slot: string; user_count: number; entries: number }>();
+    const librarianMap = new Map<
+      string,
+      { user_id: string; full_name: string; entries: number; estimated_users: number }
+    >();
+
+    let totalEstimatedUsers = 0;
+    let keywordMatchedEntries = 0;
+    let numericFallbackEntries = 0;
+    let zeroMetricEntries = 0;
+
+    entries.forEach((entry: any) => {
+      const inferred = inferEntryUserCount(
+        this.getEntryAnalyticsFields(entry),
+        entry.field_values || {},
+      );
+      const estimatedUsers = inferred.count;
+      totalEstimatedUsers += estimatedUsers;
+
+      if (inferred.strategy === "keyword_match") keywordMatchedEntries += 1;
+      else if (inferred.strategy === "numeric_fallback") numericFallbackEntries += 1;
+      else zeroMetricEntries += 1;
+
+      const dayOfWeek = parseDayOfWeek(entry.service_date);
+      if (Number.isInteger(dayOfWeek) && dayOfWeek >= 0 && dayOfWeek <= 6) {
+        byDay[dayOfWeek].user_count += estimatedUsers;
+        byDay[dayOfWeek].entries += 1;
+      }
+
+      const hour = parseHourFromTime(entry.shift_start);
+      if (hour !== null) {
+        byHour[hour].user_count += estimatedUsers;
+        byHour[hour].entries += 1;
+        if (dayOfWeek >= 0 && dayOfWeek <= 6) {
+          heatmapRows[dayOfWeek].hours[hour].user_count += estimatedUsers;
+          heatmapRows[dayOfWeek].hours[hour].entries += 1;
+        }
+      }
+
+      const trendRow = dailyTrendMap.get(entry.service_date) || {
+        date: entry.service_date,
+        user_count: 0,
+        entries: 0,
+      };
+      trendRow.user_count += estimatedUsers;
+      trendRow.entries += 1;
+      dailyTrendMap.set(entry.service_date, trendRow);
+
+      const slotLabel =
+        entry.shift_start && entry.shift_end
+          ? `${entry.shift_start} - ${entry.shift_end}`
+          : entry.shift_start
+            ? entry.shift_start
+            : "Unknown";
+      const slotRow = timeSlotMap.get(slotLabel) || {
+        slot: slotLabel,
+        user_count: 0,
+        entries: 0,
+      };
+      slotRow.user_count += estimatedUsers;
+      slotRow.entries += 1;
+      timeSlotMap.set(slotLabel, slotRow);
+
+      const librarianId = entry.user_id;
+      const librarianRow = librarianMap.get(librarianId) || {
+        user_id: librarianId,
+        full_name: entry.user?.full_name || "Unknown",
+        entries: 0,
+        estimated_users: 0,
+      };
+      librarianRow.entries += 1;
+      librarianRow.estimated_users += estimatedUsers;
+      librarianMap.set(librarianId, librarianRow);
+    });
+
+    const peakDay = byDay.reduce((best, row) =>
+      row.user_count > best.user_count ? row : best,
+    );
+    const peakHour = byHour.reduce((best, row) =>
+      row.user_count > best.user_count ? row : best,
+    );
+
+    const topTimeSlots = Array.from(timeSlotMap.values())
+      .sort((a, b) => b.user_count - a.user_count)
+      .slice(0, 12);
+
+    const byLibrarian = Array.from(librarianMap.values()).sort(
+      (a, b) => b.estimated_users - a.estimated_users,
+    );
+
+    const dailyTrend = Array.from(dailyTrendMap.values()).sort((a, b) =>
+      a.date.localeCompare(b.date),
+    );
+
+    return {
+      range: { from, to },
+      summary: {
+        total_entries: entries.length,
+        total_estimated_users: totalEstimatedUsers,
+        average_users_per_entry: entries.length
+          ? Number((totalEstimatedUsers / entries.length).toFixed(2))
+          : 0,
+        peak_day: peakDay?.label || null,
+        peak_day_user_count: peakDay?.user_count || 0,
+        peak_hour: peakHour?.label || null,
+        peak_hour_user_count: peakHour?.user_count || 0,
+        keyword_matched_entries: keywordMatchedEntries,
+        numeric_fallback_entries: numericFallbackEntries,
+        zero_metric_entries: zeroMetricEntries,
+      },
+      by_day_of_week: byDay,
+      by_hour_of_day: byHour,
+      heatmap: heatmapRows,
+      daily_trend: dailyTrend,
+      top_time_slots: topTimeSlots,
+      by_librarian: byLibrarian,
+    };
+  }
+
+  async createJournalEntry(payload: any, currentUser: AuthPayload) {
+    const template = await this.ensureFixedJournalTemplate();
+
+    let userIds: string[] = [];
+    if (isAdminLike(currentUser.role)) {
+      if (Array.isArray(payload.user_ids) && payload.user_ids.length) {
+        userIds = payload.user_ids;
+      } else if (payload.user_id) {
+        userIds = [payload.user_id];
+      } else {
+        userIds = [currentUser.id];
+      }
+    } else {
+      userIds = [currentUser.id];
     }
 
-    const user_id = isAdminLike(currentUser.role)
-      ? payload.user_id || currentUser.id
-      : currentUser.id;
+    const uniqueUserIds = [...new Set(userIds.filter(Boolean))];
+    if (!uniqueUserIds.length) {
+      throw new Error("At least one user is required");
+    }
 
-    const existing = await LibrarianJournalEntry.findOne({
+    const validUsers = await User.findAll({
+      where: { id: { [Op.in]: uniqueUserIds } },
+      attributes: ["id"],
+    });
+    if (validUsers.length !== uniqueUserIds.length) {
+      throw new Error("One or more selected users are invalid");
+    }
+
+    const existingEntries = await LibrarianJournalEntry.findAll({
       where: {
-        template_id: payload.template_id,
-        user_id,
+        template_id: template.id,
+        user_id: { [Op.in]: uniqueUserIds },
         service_date: payload.service_date,
       },
+      attributes: ["id"],
     });
-    if (existing) {
-      throw new Error("Journal entry already exists for this date");
+    if (existingEntries.length) {
+      throw new Error("Journal entry already exists for one or more selected users on this date");
     }
 
-    const fields = (template as any).fields as LibrarianJournalField[];
-    const values = sanitizeFieldValues(fields, payload.field_values || {});
+    const values = sanitizeFieldValues(fixedJournalFields, payload.field_values || {});
 
-    return LibrarianJournalEntry.create({
-      template_id: payload.template_id,
-      user_id,
-      service_date: payload.service_date,
-      shift_start: payload.shift_start ?? null,
-      shift_end: payload.shift_end ?? null,
-      notes: payload.notes ?? null,
-      field_values: values,
-    });
+    const entries = await LibrarianJournalEntry.bulkCreate(
+      uniqueUserIds.map((user_id) => ({
+        template_id: template.id,
+        user_id,
+        service_date: payload.service_date,
+        shift_start: payload.shift_start ?? null,
+        shift_end: payload.shift_end ?? null,
+        notes: payload.notes ?? null,
+        field_values: values,
+      })),
+      { returning: true },
+    );
+
+    return entries.length === 1 ? entries[0] : entries;
   }
 
   async updateJournalEntry(id: string, payload: any, currentUser: AuthPayload) {
@@ -585,9 +1009,20 @@ export class LibrarianJournalService {
     }
 
     let fieldValues = entry.field_values;
-    if (payload.field_values) {
-      const template = (entry as any).template;
-      fieldValues = sanitizeFieldValues(template.fields || [], payload.field_values);
+    if (payload.field_values !== undefined) {
+      const sanitized = sanitizeFieldValues(fixedJournalFields, payload.field_values || {});
+      const fixedKeys = new Set(fixedJournalFields.map((field) => field.key));
+      const existingValues =
+        typeof entry.field_values === "object" && entry.field_values !== null
+          ? (entry.field_values as Record<string, unknown>)
+          : {};
+      const preservedExisting = Object.fromEntries(
+        Object.entries(existingValues).filter(([key]) => !fixedKeys.has(key)),
+      );
+      fieldValues = {
+        ...preservedExisting,
+        ...sanitized,
+      };
     }
 
     return entry.update({

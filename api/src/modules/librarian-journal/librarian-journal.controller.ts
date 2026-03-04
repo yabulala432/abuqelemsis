@@ -74,6 +74,15 @@ export class LibrarianJournalController {
     }
   };
 
+  getJournalDefinition = async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const data = await this.service.getFixedJournalDefinition();
+      return res.json(data);
+    } catch (error) {
+      next(error);
+    }
+  };
+
   createJournalTemplate = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = CreateJournalTemplateSchema.safeParse(req.body);
@@ -195,6 +204,26 @@ export class LibrarianJournalController {
         return res.status(401).json({ message: "User not authenticated" });
       }
       const data = await this.service.listJournalEntries(
+        {
+          from: req.query.from as string,
+          to: req.query.to as string,
+          user_id: req.query.user_id as string,
+          template_id: req.query.template_id as string,
+        },
+        req.user as any,
+      );
+      return res.json(data);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  journalTrafficAnalytics = async (req: CustomRequest, res: Response, next: NextFunction) => {
+    try {
+      if (!req.user || !("id" in req.user)) {
+        return res.status(401).json({ message: "User not authenticated" });
+      }
+      const data = await this.service.journalTrafficAnalytics(
         {
           from: req.query.from as string,
           to: req.query.to as string,

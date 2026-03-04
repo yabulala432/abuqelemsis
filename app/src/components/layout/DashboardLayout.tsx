@@ -9,6 +9,7 @@ import {
   FileTextOutlined,
   CalendarOutlined,
   ScheduleOutlined,
+  SwapOutlined,
   UserOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
@@ -56,6 +57,12 @@ export const DashboardLayout = () => {
       icon: <ReadOutlined />,
       label: t("contents"),
       onClick: () => navigate("/contents"),
+    },
+    {
+      key: "/lending",
+      icon: <SwapOutlined />,
+      label: t("lending"),
+      onClick: () => navigate("/lending"),
     },
     {
       key: "/librarian-journal",

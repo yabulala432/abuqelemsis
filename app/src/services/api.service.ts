@@ -5,6 +5,8 @@ import type {
   Section,
   User,
   DashboardStats,
+  DashboardAnalytics,
+  JournalTrafficAnalytics,
   InventoryCount,
   InventoryCountWithSection,
   InventoryCountItemWithBook,
@@ -12,7 +14,11 @@ import type {
   LibrarianAttendanceLogWithRelations,
   LibrarianAttendanceSlotWithUser,
   LibrarianJournalTemplateWithFields,
+  LibrarianJournalDefinition,
   LibrarianJournalEntryWithRelations,
+  BorrowerWithRegistrar,
+  BookLoanWithRelations,
+  BookIncidentWithRelations,
 } from '../types/entities';
 import type { Database } from '../types/database';
 import { authService } from './auth.service';
@@ -120,6 +126,18 @@ export const apiService = {
     return request<DashboardStats>('/dashboard/stats', {
       method: 'GET',
     });
+  },
+
+  async getDashboardAnalytics(params: { from?: string; to?: string } = {}): Promise<DashboardAnalytics> {
+    const query = buildQuery(params);
+    return request<DashboardAnalytics>(`/dashboard/analytics${query}`, {
+      method: 'GET',
+    });
+  },
+
+  async exportDashboardAnalytics(params: { from?: string; to?: string } = {}): Promise<void> {
+    const query = buildQuery(params);
+    await downloadFile(`/dashboard/analytics/export${query}`, `dashboard_analytics_${Date.now()}.xlsx`);
   },
 
   async getBooksPaged(
@@ -412,6 +430,12 @@ export const apiService = {
     });
   },
 
+  async getJournalDefinition(): Promise<LibrarianJournalDefinition> {
+    return request('/librarian-journal/journal-definition', {
+      method: 'GET',
+    });
+  },
+
   async createJournalTemplate(payload: {
     name: string;
     description?: string | null;
@@ -525,14 +549,14 @@ export const apiService = {
   },
 
   async createJournalEntry(payload: {
-    template_id: string;
     service_date: string;
     user_id?: string;
+    user_ids?: string[];
     shift_start?: string | null;
     shift_end?: string | null;
     notes?: string | null;
     field_values?: Record<string, unknown>;
-  }): Promise<LibrarianJournalEntryWithRelations> {
+  }): Promise<LibrarianJournalEntryWithRelations | LibrarianJournalEntryWithRelations[]> {
     return request('/librarian-journal/journal-entries', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -550,6 +574,208 @@ export const apiService = {
     },
   ): Promise<LibrarianJournalEntryWithRelations> {
     return request(`/librarian-journal/journal-entries/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getJournalTrafficAnalytics(params: {
+    from?: string;
+    to?: string;
+    user_id?: string;
+    template_id?: string;
+  } = {}): Promise<JournalTrafficAnalytics> {
+    const query = buildQuery(params);
+    return request(`/librarian-journal/journal-analytics${query}`, {
+      method: 'GET',
+    });
+  },
+
+  async getBorrowers(params: {
+    search?: string;
+    is_authorized?: boolean;
+    is_active?: boolean;
+  } = {}): Promise<BorrowerWithRegistrar[]> {
+    const query = buildQuery({
+      search: params.search,
+      is_authorized:
+        params.is_authorized === undefined ? undefined : String(params.is_authorized),
+      is_active: params.is_active === undefined ? undefined : String(params.is_active),
+    });
+    return request(`/lending/borrowers${query}`, {
+      method: 'GET',
+    });
+  },
+
+  async createBorrower(payload: {
+    full_name: string;
+    phone?: string | null;
+    email?: string | null;
+    address?: string | null;
+    is_authorized?: boolean;
+    is_active?: boolean;
+    notes?: string | null;
+  }): Promise<BorrowerWithRegistrar> {
+    return request('/lending/borrowers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateBorrower(
+    id: string,
+    payload: {
+      full_name?: string;
+      phone?: string | null;
+      email?: string | null;
+      address?: string | null;
+      is_authorized?: boolean;
+      is_active?: boolean;
+      notes?: string | null;
+    },
+  ): Promise<BorrowerWithRegistrar> {
+    return request(`/lending/borrowers/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getLendingLibrarians(): Promise<Array<Pick<User, 'id' | 'full_name' | 'email' | 'role'>>> {
+    return request('/lending/librarians', {
+      method: 'GET',
+    });
+  },
+
+  async getAvailableBookCopies(search?: string): Promise<Array<{
+    id: string;
+    copy_label: string | null;
+    copy_number: number | null;
+    status: string;
+    book_id: string;
+    book?: {
+      id: string;
+      code: string;
+      title: string;
+      author: string | null;
+      section?: {
+        id: string;
+        name: string;
+      } | null;
+    } | null;
+  }>> {
+    const query = buildQuery({ search });
+    return request(`/lending/available-copies${query}`, {
+      method: 'GET',
+    });
+  },
+
+  async getLendingBookCopies(params: { search?: string; status?: string } = {}): Promise<Array<{
+    id: string;
+    copy_label: string | null;
+    copy_number: number | null;
+    status: string;
+    book_id: string;
+    book?: {
+      id: string;
+      code: string;
+      title: string;
+      author: string | null;
+      section?: {
+        id: string;
+        name: string;
+      } | null;
+    } | null;
+  }>> {
+    const query = buildQuery(params);
+    return request(`/lending/copies${query}`, {
+      method: 'GET',
+    });
+  },
+
+  async getBookLoans(params: {
+    from?: string;
+    to?: string;
+    status?: 'BORROWED' | 'RETURNED';
+    borrower_id?: string;
+    issued_by_user_id?: string;
+    search?: string;
+  } = {}): Promise<BookLoanWithRelations[]> {
+    const query = buildQuery(params);
+    return request(`/lending/loans${query}`, {
+      method: 'GET',
+    });
+  },
+
+  async createBookLoan(payload: {
+    borrower_id: string;
+    book_copy_id: string;
+    issue_date?: string;
+    due_date?: string | null;
+    notes?: string | null;
+  }): Promise<BookLoanWithRelations> {
+    return request('/lending/loans', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async returnBookLoan(
+    id: string,
+    payload: {
+      returned_at?: string | null;
+      notes?: string | null;
+    } = {},
+  ): Promise<BookLoanWithRelations> {
+    return request(`/lending/loans/${id}/return`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getBookIncidents(params: {
+    from?: string;
+    to?: string;
+    incident_type?: 'DAMAGED' | 'RIPPED' | 'MISSING' | 'OTHER';
+    resolved?: boolean;
+    reported_by_user_id?: string;
+  } = {}): Promise<BookIncidentWithRelations[]> {
+    const query = buildQuery({
+      from: params.from,
+      to: params.to,
+      incident_type: params.incident_type,
+      resolved: params.resolved === undefined ? undefined : String(params.resolved),
+      reported_by_user_id: params.reported_by_user_id,
+    });
+    return request(`/lending/incidents${query}`, {
+      method: 'GET',
+    });
+  },
+
+  async createBookIncident(payload: {
+    book_copy_id: string;
+    incident_type: 'DAMAGED' | 'RIPPED' | 'MISSING' | 'OTHER';
+    incident_date?: string;
+    user_ids?: string[];
+    description?: string | null;
+    action_taken?: string | null;
+  }): Promise<BookIncidentWithRelations> {
+    return request('/lending/incidents', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateBookIncident(
+    id: string,
+    payload: {
+      description?: string | null;
+      action_taken?: string | null;
+      resolved?: boolean;
+      resolved_at?: string | null;
+      resolved_notes?: string | null;
+    },
+  ): Promise<BookIncidentWithRelations> {
+    return request(`/lending/incidents/${id}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     });

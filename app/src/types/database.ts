@@ -10,6 +10,8 @@ export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'LIBRARIAN';
 export type CopyStatus = 'AVAILABLE' | 'LOST' | 'DAMAGED';
 export type InventoryCountStatus = 'DRAFT' | 'IN_PROGRESS' | 'COMPLETED';
 export type JournalFieldType = 'CHECKBOX' | 'NUMBER' | 'BOOLEAN' | 'CHOICE';
+export type BookLoanStatus = 'BORROWED' | 'RETURNED';
+export type BookIncidentType = 'DAMAGED' | 'RIPPED' | 'MISSING' | 'OTHER';
 
 export interface Database {
   public: {
@@ -447,6 +449,129 @@ export interface Database {
           shift_end?: string | null;
           notes?: string | null;
           field_values?: Json;
+          created_at?: string;
+        };
+      };
+      borrowers: {
+        Row: {
+          id: string;
+          full_name: string;
+          phone: string | null;
+          email: string | null;
+          address: string | null;
+          is_authorized: boolean;
+          is_active: boolean;
+          registered_by_user_id: string | null;
+          notes: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          full_name: string;
+          phone?: string | null;
+          email?: string | null;
+          address?: string | null;
+          is_authorized?: boolean;
+          is_active?: boolean;
+          registered_by_user_id?: string | null;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          full_name?: string;
+          phone?: string | null;
+          email?: string | null;
+          address?: string | null;
+          is_authorized?: boolean;
+          is_active?: boolean;
+          registered_by_user_id?: string | null;
+          notes?: string | null;
+          created_at?: string;
+        };
+      };
+      book_loans: {
+        Row: {
+          id: string;
+          borrower_id: string;
+          book_copy_id: string;
+          issued_by_user_id: string;
+          issue_date: string;
+          due_date: string | null;
+          returned_at: string | null;
+          returned_by_user_id: string | null;
+          status: BookLoanStatus;
+          notes: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          borrower_id: string;
+          book_copy_id: string;
+          issued_by_user_id: string;
+          issue_date: string;
+          due_date?: string | null;
+          returned_at?: string | null;
+          returned_by_user_id?: string | null;
+          status?: BookLoanStatus;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          borrower_id?: string;
+          book_copy_id?: string;
+          issued_by_user_id?: string;
+          issue_date?: string;
+          due_date?: string | null;
+          returned_at?: string | null;
+          returned_by_user_id?: string | null;
+          status?: BookLoanStatus;
+          notes?: string | null;
+          created_at?: string;
+        };
+      };
+      book_incidents: {
+        Row: {
+          id: string;
+          book_copy_id: string;
+          reported_by_user_id: string | null;
+          reported_by_user_ids: Json[] | null;
+          incident_type: BookIncidentType;
+          incident_date: string;
+          description: string | null;
+          action_taken: string | null;
+          resolved: boolean;
+          resolved_at: string | null;
+          resolved_notes: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          book_copy_id: string;
+          reported_by_user_id?: string | null;
+          reported_by_user_ids?: Json[] | null;
+          incident_type: BookIncidentType;
+          incident_date: string;
+          description?: string | null;
+          action_taken?: string | null;
+          resolved?: boolean;
+          resolved_at?: string | null;
+          resolved_notes?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          book_copy_id?: string;
+          reported_by_user_id?: string | null;
+          reported_by_user_ids?: Json[] | null;
+          incident_type?: BookIncidentType;
+          incident_date?: string;
+          description?: string | null;
+          action_taken?: string | null;
+          resolved?: boolean;
+          resolved_at?: string | null;
+          resolved_notes?: string | null;
           created_at?: string;
         };
       };

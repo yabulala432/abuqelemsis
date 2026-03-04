@@ -101,6 +101,7 @@ export const authorize =
           book_copy: ["read", "create", "update", "delete"],
           inventory_count: ["read", "create", "update", "delete"],
           librarian_journal: ["read", "create", "update", "delete"],
+          lending: ["read", "create", "update", "delete"],
           user: ["read", "update", "delete"],
         },
         LIBRARIAN: {
@@ -109,6 +110,7 @@ export const authorize =
           content: ["read"],
           book_copy: ["read"],
           librarian_journal: ["read", "create", "update"],
+          lending: ["read", "create", "update"],
         },
       };
 

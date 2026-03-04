@@ -9,6 +9,7 @@ import { InventoryCounts } from './pages/InventoryCounts';
 import { Users } from './pages/Users';
 import { LibrarianJournal } from './pages/LibrarianJournal';
 import { LibrarianServingAssignments } from './pages/LibrarianServingAssignments';
+import { Lending } from './pages/Lending';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { authService } from './services/auth.service';
@@ -59,6 +60,7 @@ function App() {
             <Route path="books" element={<Books />} />
             <Route path="sections" element={<Sections />} />
             <Route path="contents" element={<Contents />} />
+            <Route path="lending" element={<Lending />} />
             <Route path="librarian-journal" element={<LibrarianJournal />} />
             <Route
               path="librarian-serving-assignments"

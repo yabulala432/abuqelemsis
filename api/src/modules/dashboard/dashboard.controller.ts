@@ -1,26 +1,45 @@
-import { Request, Response } from "express";
-import { Book } from "../book/book.model";
-import { Content } from "../content/content.model";
-import { Section } from "../section/section.model";
-import { User } from "../user/user.model";
+import { NextFunction, Request, Response } from "express";
+import { DashboardService } from "./dashboard.service";
 
 export class DashboardController {
-  getStats = async (_req: Request, res: Response) => {
-    const [totalBooks, totalSections, totalContents, totalCopiesRaw, totalAdmins] =
-      await Promise.all([
-        Book.count(),
-        Section.count(),
-        Content.count(),
-        Book.sum("total_copies"),
-        User.count(),
-      ]);
+  private service = new DashboardService();
 
-    return res.json({
-      totalBooks,
-      totalSections,
-      totalContents,
-      totalCopies: totalCopiesRaw ? Number(totalCopiesRaw) : 0,
-      totalAdmins,
-    });
+  getStats = async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const data = await this.service.getStats();
+      return res.json(data);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getAnalytics = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const data = await this.service.getAnalytics({
+        from: req.query.from as string,
+        to: req.query.to as string,
+      });
+      return res.json(data);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  exportAnalytics = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const data = await this.service.exportAnalyticsWorkbook({
+        from: req.query.from as string,
+        to: req.query.to as string,
+      });
+
+      res.setHeader(
+        "Content-Type",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      );
+      res.setHeader("Content-Disposition", `attachment; filename=\"${data.fileName}\"`);
+      return res.send(data.buffer);
+    } catch (error) {
+      next(error);
+    }
   };
 }

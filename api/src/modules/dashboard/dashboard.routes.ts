@@ -9,7 +9,21 @@ router.get(
   "/stats",
   authenticateHeader,
   authorize("read", "dashboard"),
-  controller.getStats
+  controller.getStats,
+);
+
+router.get(
+  "/analytics",
+  authenticateHeader,
+  authorize("read", "dashboard"),
+  controller.getAnalytics,
+);
+
+router.get(
+  "/analytics/export",
+  authenticateHeader,
+  authorize("read", "dashboard"),
+  controller.exportAnalytics,
 );
 
 export default router;

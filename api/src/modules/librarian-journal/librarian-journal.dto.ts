@@ -93,9 +93,9 @@ export const UpdateAttendanceLogSchema = z.object({
 });
 
 export const CreateJournalEntrySchema = z.object({
-  template_id: z.string().uuid(),
   service_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   user_id: z.string().uuid().optional(),
+  user_ids: z.array(z.string().uuid()).min(1).optional(),
   shift_start: z.string().regex(timePattern).optional().nullable(),
   shift_end: z.string().regex(timePattern).optional().nullable(),
   notes: z.string().max(5000).optional().nullable(),

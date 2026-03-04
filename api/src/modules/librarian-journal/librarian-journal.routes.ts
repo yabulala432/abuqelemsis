@@ -43,6 +43,12 @@ router.get(
   authorize("read", "librarian_journal"),
   controller.listJournalTemplates,
 );
+router.get(
+  "/journal-definition",
+  authenticateHeader,
+  authorize("read", "librarian_journal"),
+  controller.getJournalDefinition,
+);
 router.post(
   "/journal-templates",
   authenticateHeader,
@@ -92,6 +98,12 @@ router.get(
   authenticateHeader,
   authorize("read", "librarian_journal"),
   controller.listJournalEntries,
+);
+router.get(
+  "/journal-analytics",
+  authenticateHeader,
+  authorize("read", "librarian_journal"),
+  controller.journalTrafficAnalytics,
 );
 router.post(
   "/journal-entries",
