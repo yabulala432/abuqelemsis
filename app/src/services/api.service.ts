@@ -475,6 +475,19 @@ export const apiService = {
     });
   },
 
+  async updateAttendanceAssignments(payload: {
+    assignments: Array<{
+      slot_id: string;
+      assigned_user_id?: string | null;
+      assigned_user_ids?: string[] | null;
+    }>;
+  }): Promise<LibrarianAttendanceTemplateWithSlots> {
+    return request('/librarian-journal/attendance-assignments', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
   async getJournalTemplates(): Promise<LibrarianJournalTemplateWithFields[]> {
     return request('/librarian-journal/journal-templates', {
       method: 'GET',

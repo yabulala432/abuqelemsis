@@ -57,6 +57,18 @@ export const UpdateAttendanceTemplateSchema = z.object({
   slots: z.array(AttendanceSlotSchema).min(1).optional(),
 });
 
+export const UpdateAttendanceAssignmentsSchema = z.object({
+  assignments: z
+    .array(
+      z.object({
+        slot_id: z.string().uuid(),
+        assigned_user_id: z.string().uuid().optional().nullable(),
+        assigned_user_ids: z.array(z.string().uuid()).optional().nullable(),
+      }),
+    )
+    .min(1),
+});
+
 export const CreateJournalTemplateSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string().max(5000).optional().nullable(),
@@ -112,6 +124,7 @@ export const UpdateJournalEntrySchema = z.object({
 
 export type CreateAttendanceTemplateInput = z.infer<typeof CreateAttendanceTemplateSchema>;
 export type UpdateAttendanceTemplateInput = z.infer<typeof UpdateAttendanceTemplateSchema>;
+export type UpdateAttendanceAssignmentsInput = z.infer<typeof UpdateAttendanceAssignmentsSchema>;
 export type CreateJournalTemplateInput = z.infer<typeof CreateJournalTemplateSchema>;
 export type UpdateJournalTemplateInput = z.infer<typeof UpdateJournalTemplateSchema>;
 export type CreateAttendanceLogInput = z.infer<typeof CreateAttendanceLogSchema>;

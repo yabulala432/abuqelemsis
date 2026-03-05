@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import { CustomRequest } from "../../middlewares/auth.middleware";
 import {
   CreateAttendanceTemplateSchema,
+  UpdateAttendanceAssignmentsSchema,
   UpdateAttendanceTemplateSchema,
   CreateJournalTemplateSchema,
   UpdateJournalTemplateSchema,
@@ -51,6 +52,21 @@ export class LibrarianJournalController {
       return res.json(data);
     } catch (error) {
       next(error);
+    }
+  };
+
+  updateAttendanceAssignments = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = UpdateAttendanceAssignmentsSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Validation failed", errors: parsed.error.issues });
+      }
+      const data = await this.service.updateAttendanceAssignments(parsed.data);
+      return res.json(data);
+    } catch (error: any) {
+      return res.status(400).json({
+        message: error?.message || "Failed to update attendance assignments",
+      });
     }
   };
 

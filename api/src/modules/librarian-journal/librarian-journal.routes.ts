@@ -30,6 +30,12 @@ router.put(
   authorize("update", "librarian_journal"),
   controller.updateAttendanceTemplate,
 );
+router.put(
+  "/attendance-assignments",
+  authenticateHeader,
+  authorize("update", "librarian_journal"),
+  controller.updateAttendanceAssignments,
+);
 router.delete(
   "/attendance-templates/:id",
   authenticateHeader,

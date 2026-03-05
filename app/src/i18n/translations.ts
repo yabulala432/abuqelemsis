@@ -283,6 +283,8 @@ export const translations = {
     servingPeriodUnavailable: "No serving periods available for selected date",
     selectTemplate: "Select Template",
     saveAssignments: "Save Assignments",
+    servingAssignmentsStaticHint:
+      "Serving times are fixed in code. You can edit and save librarian assignments to the database.",
     sunday: "Sunday",
     monday: "Monday",
     tuesday: "Tuesday",
@@ -628,6 +630,8 @@ export const translations = {
     servingPeriodUnavailable: "ለተመረጠው ቀን የአገልግሎት ጊዜ አልተገኘም",
     selectTemplate: "ቴምፕሌት ምረጥ",
     saveAssignments: "መመደቦችን አስቀምጥ",
+    servingAssignmentsStaticHint:
+      "የአገልግሎት ሰዓቶች በኮድ ውስጥ ቋሚ ናቸው። የላይብረሪያኖች መመደብ ግን ተስተካክሎ ወደ ዳታቤዝ ይቀመጣል።",
     sunday: "እሑድ",
     monday: "ሰኞ",
     tuesday: "ማክሰኞ",

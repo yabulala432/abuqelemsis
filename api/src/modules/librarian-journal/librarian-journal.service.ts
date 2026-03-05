@@ -9,6 +9,11 @@ import { LibrarianJournalTemplate } from "./journal-template.model";
 import { LibrarianJournalField } from "./journal-field.model";
 import { LibrarianJournalEntry } from "./journal-entry.model";
 import {
+  FIXED_ATTENDANCE_SLOTS,
+  FIXED_ATTENDANCE_TEMPLATE_DESCRIPTION,
+  FIXED_ATTENDANCE_TEMPLATE_NAME,
+} from "./fixed-attendance.config";
+import {
   FIXED_JOURNAL_FIELDS,
   FIXED_JOURNAL_TEMPLATE_DESCRIPTION,
   FIXED_JOURNAL_TEMPLATE_NAME,
@@ -293,7 +298,139 @@ const fixedJournalFields: JournalFieldShape[] = FIXED_JOURNAL_FIELDS.map(toJourn
   (a, b) => a.sort_order - b.sort_order,
 );
 
+const getAttendanceSlotKey = (slot: {
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+}) => `${slot.day_of_week}-${slot.start_time}-${slot.end_time}`;
+
+const fixedAttendanceSlotKeySet = new Set(FIXED_ATTENDANCE_SLOTS.map(getAttendanceSlotKey));
+
 export class LibrarianJournalService {
+  private async ensureFixedAttendanceTemplate(transaction?: any) {
+    const existing = await LibrarianAttendanceTemplate.findOne({
+      where: { name: FIXED_ATTENDANCE_TEMPLATE_NAME },
+      order: [["created_at", "ASC"]],
+      ...(transaction ? { transaction } : {}),
+    });
+
+    if (existing) {
+      if (!existing.is_active) {
+        if (transaction) {
+          await existing.update({ is_active: true }, { transaction });
+        } else {
+          await existing.update({ is_active: true });
+        }
+      }
+      return existing;
+    }
+
+    const payload = {
+      name: FIXED_ATTENDANCE_TEMPLATE_NAME,
+      description: FIXED_ATTENDANCE_TEMPLATE_DESCRIPTION,
+      is_active: true,
+    };
+
+    if (transaction) {
+      return LibrarianAttendanceTemplate.create(payload, { transaction });
+    }
+
+    return LibrarianAttendanceTemplate.create(payload);
+  }
+
+  private async ensureFixedAttendanceTemplateAndSlots(transaction?: any) {
+    const template = await this.ensureFixedAttendanceTemplate(transaction);
+
+    const existingSlots = await LibrarianAttendanceSlot.findAll({
+      where: { template_id: template.id },
+      order: [["created_at", "ASC"]],
+      ...(transaction ? { transaction } : {}),
+    });
+
+    const slotByKey = new Map<string, LibrarianAttendanceSlot>();
+    existingSlots.forEach((slot) => {
+      const key = getAttendanceSlotKey(slot);
+      if (!fixedAttendanceSlotKeySet.has(key)) return;
+      if (!slotByKey.has(key)) {
+        slotByKey.set(key, slot);
+      }
+    });
+
+    const missing = FIXED_ATTENDANCE_SLOTS.filter(
+      (slot) => !slotByKey.has(getAttendanceSlotKey(slot)),
+    );
+    if (missing.length) {
+      const created = await LibrarianAttendanceSlot.bulkCreate(
+        missing.map((slot) => ({
+          template_id: template.id,
+          day_of_week: slot.day_of_week,
+          start_time: slot.start_time,
+          end_time: slot.end_time,
+          sort_order: slot.sort_order,
+          label: null,
+        })),
+        {
+          ...(transaction ? { transaction } : {}),
+          returning: true,
+        },
+      );
+
+      created.forEach((slot) => {
+        const key = getAttendanceSlotKey(slot);
+        if (!slotByKey.has(key)) {
+          slotByKey.set(key, slot);
+        }
+      });
+    }
+
+    for (const fixedSlot of FIXED_ATTENDANCE_SLOTS) {
+      const key = getAttendanceSlotKey(fixedSlot);
+      const slot = slotByKey.get(key);
+      if (!slot) continue;
+      if (slot.sort_order !== fixedSlot.sort_order) {
+        if (transaction) {
+          await slot.update({ sort_order: fixedSlot.sort_order }, { transaction });
+        } else {
+          await slot.update({ sort_order: fixedSlot.sort_order });
+        }
+      }
+    }
+
+    const slotsWithUsers = await LibrarianAttendanceSlot.findAll({
+      where: { template_id: template.id },
+      include: [
+        {
+          association: "assigned_user",
+          attributes: ["id", "full_name", "email", "role"],
+        },
+        {
+          association: "template",
+          attributes: ["id", "name", "description", "is_active"],
+        },
+      ],
+      order: [
+        ["created_at", "ASC"],
+        ["id", "ASC"],
+      ],
+      ...(transaction ? { transaction } : {}),
+    });
+
+    const dedupedByKey = new Map<string, any>();
+    slotsWithUsers.forEach((slot: any) => {
+      const key = getAttendanceSlotKey(slot);
+      if (!fixedAttendanceSlotKeySet.has(key)) return;
+      if (!dedupedByKey.has(key)) {
+        dedupedByKey.set(key, slot);
+      }
+    });
+
+    const orderedSlots = FIXED_ATTENDANCE_SLOTS.map((slot) =>
+      dedupedByKey.get(getAttendanceSlotKey(slot)),
+    ).filter(Boolean);
+
+    return { template, slots: orderedSlots };
+  }
+
   private async ensureFixedJournalTemplate(transaction?: any) {
     const existing = await LibrarianJournalTemplate.findOne({
       where: { name: FIXED_JOURNAL_TEMPLATE_NAME },
@@ -350,10 +487,14 @@ export class LibrarianJournalService {
   }
 
   async listAttendanceTemplates() {
-    return LibrarianAttendanceTemplate.findAll({
-      include: attendanceTemplateInclude,
-      order: [["created_at", "DESC"]],
-    });
+    const { template, slots } = await this.ensureFixedAttendanceTemplateAndSlots();
+
+    return [
+      {
+        ...(template.toJSON() as any),
+        slots: slots.map((slot: any) => slot.toJSON()),
+      },
+    ];
   }
 
   async createAttendanceTemplate(payload: any) {
@@ -552,34 +693,96 @@ export class LibrarianJournalService {
   }
 
   async attendanceSchedule(date: string, currentUser: AuthPayload) {
-    const where: any = {
-      day_of_week: parseDayOfWeek(date),
-    };
+    const day = parseDayOfWeek(date);
+    const { template, slots } = await this.ensureFixedAttendanceTemplateAndSlots();
 
-    if (!isAdminLike(currentUser.role)) {
-      where[Op.or] = [
-        { assigned_user_id: currentUser.id },
-        { assigned_user_ids: { [Op.contains]: [currentUser.id] } },
-      ];
-    }
+    const daySlots = (slots as any[]).filter((slot) => slot.day_of_week === day);
+    const filteredSlots = isAdminLike(currentUser.role)
+      ? daySlots
+      : daySlots.filter((slot) => {
+          const assignedIds = Array.isArray(slot.assigned_user_ids) ? slot.assigned_user_ids : [];
+          return slot.assigned_user_id === currentUser.id || assignedIds.includes(currentUser.id);
+        });
 
-    return LibrarianAttendanceSlot.findAll({
-      where,
-      include: [
-        {
-          association: "template",
-          attributes: ["id", "name", "description", "is_active"],
-          where: { is_active: true },
+    return filteredSlots.map((slot) => {
+      const payload = slot.toJSON() as Record<string, unknown>;
+      return {
+        ...payload,
+        template: {
+          id: template.id,
+          name: template.name,
+          description: template.description,
+          is_active: template.is_active,
         },
-        {
-          association: "assigned_user",
-          attributes: ["id", "full_name", "email", "role"],
-        },
-      ],
-      order: [
-        ["start_time", "ASC"],
-        ["end_time", "ASC"],
-      ],
+      };
+    });
+  }
+
+  async updateAttendanceAssignments(payload: {
+    assignments: Array<{
+      slot_id: string;
+      assigned_user_id?: string | null;
+      assigned_user_ids?: string[] | null;
+    }>;
+  }) {
+    return sequelize.transaction(async (transaction) => {
+      const { template, slots } = await this.ensureFixedAttendanceTemplateAndSlots(transaction);
+      const slotById = new Map<string, any>();
+      (slots as any[]).forEach((slot) => {
+        slotById.set(slot.id, slot);
+      });
+
+      const allAssignedUserIds = new Set<string>();
+      payload.assignments.forEach((assignment) => {
+        const ids = Array.isArray(assignment.assigned_user_ids)
+          ? assignment.assigned_user_ids
+          : assignment.assigned_user_id
+            ? [assignment.assigned_user_id]
+            : [];
+        ids.filter(Boolean).forEach((id) => allAssignedUserIds.add(id));
+      });
+
+      if (allAssignedUserIds.size > 0) {
+        const existingUsers = await User.findAll({
+          where: {
+            id: { [Op.in]: [...allAssignedUserIds] },
+            is_active: true,
+          },
+          attributes: ["id"],
+          transaction,
+        });
+        if (existingUsers.length !== allAssignedUserIds.size) {
+          throw new Error("One or more selected users are invalid");
+        }
+      }
+
+      for (const assignment of payload.assignments) {
+        const slot = slotById.get(assignment.slot_id);
+        if (!slot) {
+          throw new Error("Invalid serving slot");
+        }
+
+        const normalizedIds = Array.isArray(assignment.assigned_user_ids)
+          ? [...new Set(assignment.assigned_user_ids.filter(Boolean))]
+          : assignment.assigned_user_id
+            ? [assignment.assigned_user_id]
+            : [];
+
+        await slot.update(
+          {
+            assigned_user_id: normalizedIds[0] ?? null,
+            assigned_user_ids: normalizedIds.length ? normalizedIds : null,
+          },
+          { transaction },
+        );
+      }
+
+      const refreshed = await this.ensureFixedAttendanceTemplateAndSlots(transaction);
+
+      return {
+        ...(template.toJSON() as any),
+        slots: (refreshed.slots as any[]).map((slot) => slot.toJSON()),
+      };
     });
   }
 
@@ -627,8 +830,9 @@ export class LibrarianJournalService {
   }
 
   async createAttendanceLog(payload: any, currentUser: AuthPayload) {
-    const slot = await LibrarianAttendanceSlot.findByPk(payload.slot_id);
-    if (!slot || slot.template_id !== payload.template_id) {
+    const { template, slots } = await this.ensureFixedAttendanceTemplateAndSlots();
+    const slot = (slots as any[]).find((item) => item.id === payload.slot_id);
+    if (!slot || payload.template_id !== template.id) {
       throw new Error("Invalid slot/template selection");
     }
 
