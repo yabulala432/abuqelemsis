@@ -26,6 +26,7 @@ import type {
   LibrarianJournalEntryWithRelations,
   LibrarianAttendanceSlotWithUser,
   BookIncidentWithRelations,
+  Section,
   User,
 } from '../types/entities';
 import { useAppSettings } from '../contexts/AppSettingsContext';
@@ -48,9 +49,11 @@ export const LibrarianJournal = () => {
   const [assignableUsers, setAssignableUsers] = useState<Array<Pick<User, 'id' | 'full_name' | 'email' | 'role'>>>([]);
   const [schedule, setSchedule] = useState<LibrarianAttendanceSlotWithUser[]>([]);
   const [journalSchedule, setJournalSchedule] = useState<LibrarianAttendanceSlotWithUser[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
   const [bookCopies, setBookCopies] = useState<Array<any>>([]);
 
   const [loading, setLoading] = useState(false);
+  const [incidentCopyLoading, setIncidentCopyLoading] = useState(false);
   const [attendanceLogModalOpen, setAttendanceLogModalOpen] = useState(false);
   const [journalEntryModalOpen, setJournalEntryModalOpen] = useState(false);
   const [bookIncidentModalOpen, setBookIncidentModalOpen] = useState(false);
@@ -72,6 +75,7 @@ export const LibrarianJournal = () => {
 
   const watchedAttendanceDate = Form.useWatch('service_date', attendanceLogForm);
   const watchedAttendanceSlotId = Form.useWatch('slot_id', attendanceLogForm);
+  const watchedIncidentSectionId = Form.useWatch('section_id', bookIncidentForm);
 
   useEffect(() => {
     loadEverything();
@@ -91,7 +95,7 @@ export const LibrarianJournal = () => {
         apiService.getAttendanceLogs(),
         apiService.getJournalEntries(),
         apiService.getBookIncidents(),
-        apiService.getLendingBookCopies(),
+        apiService.getSections(),
         apiService.getLibrarianAssignableUsers(),
       ];
 
@@ -100,7 +104,7 @@ export const LibrarianJournal = () => {
         attendanceLogsData,
         journalEntriesData,
         incidentsData,
-        copiesData,
+        sectionsData,
         usersData,
       ] =
         await Promise.all(requests);
@@ -109,7 +113,7 @@ export const LibrarianJournal = () => {
       setAttendanceLogs(attendanceLogsData);
       setJournalEntries(journalEntriesData);
       setBookIncidents(incidentsData);
-      setBookCopies(copiesData);
+      setSections(sectionsData);
       setAssignableUsers(usersData || []);
     } catch {
       message.error(t('loadFailed'));
@@ -485,7 +489,25 @@ export const LibrarianJournal = () => {
       incident_date: dayjs(),
       reported_by_user_ids: currentUserId ? [currentUserId] : [],
     });
+    setBookCopies([]);
     setBookIncidentModalOpen(true);
+  };
+
+  const loadIncidentCopies = async (sectionId?: string) => {
+    if (!sectionId) {
+      setBookCopies([]);
+      return;
+    }
+
+    setIncidentCopyLoading(true);
+    try {
+      const data = await apiService.getLendingBookCopies({ section_id: sectionId });
+      setBookCopies(data);
+    } catch {
+      setBookCopies([]);
+    } finally {
+      setIncidentCopyLoading(false);
+    }
   };
 
   const submitBookIncident = async () => {
@@ -502,6 +524,7 @@ export const LibrarianJournal = () => {
       message.success(t('incidentCreated'));
       setBookIncidentModalOpen(false);
       bookIncidentForm.resetFields();
+      setBookCopies([]);
       await loadEverything();
     } catch {
       message.error(t('failedSaveIncident'));
@@ -528,6 +551,33 @@ export const LibrarianJournal = () => {
         label: `${copy.book?.code || '-'} - ${copy.book?.title || '-'}${copy.copy_label ? ` (${copy.copy_label})` : ''}`,
       })),
     [bookCopies],
+  );
+
+  const incidentTypeOptions = useMemo(
+    () => [
+      { value: 'DAMAGED', label: t('incidentTypeDamaged') },
+      { value: 'RIPPED', label: t('incidentTypeRipped') },
+      { value: 'MISSING', label: t('incidentTypeMissing') },
+      { value: 'OTHER', label: t('incidentTypeOther') },
+    ],
+    [t],
+  );
+
+  const getIncidentTypeLabel = (type?: string) => {
+    if (type === 'DAMAGED') return t('incidentTypeDamaged');
+    if (type === 'RIPPED') return t('incidentTypeRipped');
+    if (type === 'MISSING') return t('incidentTypeMissing');
+    if (type === 'OTHER') return t('incidentTypeOther');
+    return type || '-';
+  };
+
+  const sectionOptions = useMemo(
+    () =>
+      sections.map((section) => ({
+        value: section.id,
+        label: section.name,
+      })),
+    [sections],
   );
 
   const incidentRecorderOptions = useMemo(
@@ -751,7 +801,7 @@ export const LibrarianJournal = () => {
       title: t('incidentTypeTitle'),
       dataIndex: 'incident_type',
       key: 'incident_type',
-      render: (value) => <Tag color={incidentTypeColor(value)}>{value || '-'}</Tag>,
+      render: (value) => <Tag color={incidentTypeColor(value)}>{getIncidentTypeLabel(value)}</Tag>,
     },
     {
       title: t('recordedByTitle'),
@@ -896,12 +946,7 @@ export const LibrarianJournal = () => {
               className="min-w-[180px]"
               value={incidentTypeFilter}
               onChange={(value) => setIncidentTypeFilter(value || undefined)}
-              options={[
-                { value: 'DAMAGED', label: 'DAMAGED' },
-                { value: 'RIPPED', label: 'RIPPED' },
-                { value: 'MISSING', label: 'MISSING' },
-                { value: 'OTHER', label: 'OTHER' },
-              ]}
+              options={incidentTypeOptions}
             />
             <Button onClick={loadBookIncidents}>{t('applyFilters')}</Button>
           </div>
@@ -928,6 +973,7 @@ export const LibrarianJournal = () => {
         onCancel={() => {
           setBookIncidentModalOpen(false);
           bookIncidentForm.resetFields();
+          setBookCopies([]);
         }}
         onOk={submitBookIncident}
       >
@@ -948,25 +994,39 @@ export const LibrarianJournal = () => {
             />
           </Form.Item>
           <Form.Item
+            name="section_id"
+            label={t('section')}
+            rules={[{ required: true, message: t('selectSection') }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={sectionOptions}
+              onChange={(value) => {
+                bookIncidentForm.setFieldValue('book_copy_id', undefined);
+                loadIncidentCopies(value || undefined);
+              }}
+            />
+          </Form.Item>
+          <Form.Item
             name="book_copy_id"
             label={t('bookCopyTitle')}
             rules={[{ required: true, message: t('selectBookCopyTitle') }]}
           >
-            <Select showSearch optionFilterProp="label" options={incidentCopyOptions} />
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={incidentCopyOptions}
+              loading={incidentCopyLoading}
+              disabled={!watchedIncidentSectionId}
+            />
           </Form.Item>
           <Form.Item
             name="incident_type"
             label={t('incidentTypeTitle')}
             rules={[{ required: true, message: t('selectIncidentTypeTitle') }]}
           >
-            <Select
-              options={[
-                { value: 'DAMAGED', label: 'DAMAGED' },
-                { value: 'RIPPED', label: 'RIPPED' },
-                { value: 'MISSING', label: 'MISSING' },
-                { value: 'OTHER', label: 'OTHER' },
-              ]}
-            />
+            <Select options={incidentTypeOptions} />
           </Form.Item>
           <Form.Item name="reported_by_user_ids" label={t('recordedByTitle')}>
             <Select

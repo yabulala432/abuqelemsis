@@ -177,6 +177,7 @@ export class LendingController {
       const data = await this.service.listBookCopies({
         search: req.query.search as string,
         status: req.query.status as string,
+        section_id: req.query.section_id as string,
       });
       return res.json(data);
     } catch (error) {

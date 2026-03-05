@@ -398,9 +398,20 @@ export class LendingService {
     });
   }
 
-  async listBookCopies(filters: { search?: string; status?: string }) {
+  async listBookCopies(filters: { search?: string; status?: string; section_id?: string }) {
     const where: Record<string, any> = {};
+    const bookWhere: any = {};
+
     if (filters.status) where.status = filters.status;
+    if (filters.section_id) {
+      bookWhere.section_id = filters.section_id;
+    }
+    if (filters.search) {
+      bookWhere[Op.or] = [
+        { title: { [Op.iLike]: `%${filters.search}%` } },
+        { code: { [Op.iLike]: `%${filters.search}%` } },
+      ];
+    }
 
     return BookCopy.findAll({
       where,
@@ -414,14 +425,9 @@ export class LendingService {
               attributes: ["id", "name"],
             },
           ],
-          ...(filters.search
+          ...(Object.keys(bookWhere).length
             ? {
-                where: {
-                  [Op.or]: [
-                    { title: { [Op.iLike]: `%${filters.search}%` } },
-                    { code: { [Op.iLike]: `%${filters.search}%` } },
-                  ],
-                },
+                where: bookWhere,
                 required: true,
               }
             : {}),

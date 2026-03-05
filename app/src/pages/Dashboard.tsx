@@ -108,6 +108,14 @@ export const Dashboard = () => {
     return rows.sort((a, b) => b.user_count - a.user_count).slice(0, 18);
   }, [journalAnalytics]);
 
+  const getIncidentTypeLabel = (type?: string) => {
+    if (type === 'DAMAGED') return t('incidentTypeDamaged');
+    if (type === 'RIPPED') return t('incidentTypeRipped');
+    if (type === 'MISSING') return t('incidentTypeMissing');
+    if (type === 'OTHER') return t('incidentTypeOther');
+    return type || '-';
+  };
+
   const dayBarOption = useMemo(() => {
     const source = journalAnalytics?.by_day_of_week || [];
     return {
@@ -388,7 +396,7 @@ export const Dashboard = () => {
               analytics.incidents_by_type.map((row) => (
                 <div key={row.incident_type} className="mb-2">
                   <div className="flex justify-between text-sm">
-                    <span>{row.incident_type}</span>
+                    <span>{getIncidentTypeLabel(row.incident_type)}</span>
                     <span>{row.count}</span>
                   </div>
                   <Progress

@@ -720,7 +720,7 @@ export const apiService = {
     });
   },
 
-  async getLendingBookCopies(params: { search?: string; status?: string } = {}): Promise<Array<{
+  async getLendingBookCopies(params: { search?: string; status?: string; section_id?: string } = {}): Promise<Array<{
     id: string;
     copy_label: string | null;
     copy_number: number | null;

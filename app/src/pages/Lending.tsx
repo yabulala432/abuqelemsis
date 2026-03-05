@@ -22,6 +22,7 @@ import type {
   BookIncidentWithRelations,
   BookLoanWithRelations,
   BorrowerWithRegistrar,
+  Section,
 } from '../types/entities';
 import { useAppSettings } from '../contexts/AppSettingsContext';
 import { formatEthiopianDateFromGregorian } from '../utils/ethiopianDate';
@@ -41,11 +42,13 @@ export const Lending = () => {
   const [incidents, setIncidents] = useState<BookIncidentWithRelations[]>([]);
 
   const [availableCopies, setAvailableCopies] = useState<Array<any>>([]);
-  const [allCopies, setAllCopies] = useState<Array<any>>([]);
+  const [incidentCopies, setIncidentCopies] = useState<Array<any>>([]);
+  const [sections, setSections] = useState<Section[]>([]);
 
   const [borrowerLoading, setBorrowerLoading] = useState(false);
   const [loanLoading, setLoanLoading] = useState(false);
   const [incidentLoading, setIncidentLoading] = useState(false);
+  const [incidentCopyLoading, setIncidentCopyLoading] = useState(false);
 
   const [borrowerSearch, setBorrowerSearch] = useState('');
   const [loanSearch, setLoanSearch] = useState('');
@@ -56,6 +59,7 @@ export const Lending = () => {
   const [borrowerForm] = Form.useForm();
   const [loanForm] = Form.useForm();
   const [incidentForm] = Form.useForm();
+  const watchedIncidentSectionId = Form.useWatch('section_id', incidentForm);
 
   const [resolveModalOpen, setResolveModalOpen] = useState(false);
   const [resolvingIncident, setResolvingIncident] = useState<BookIncidentWithRelations | null>(null);
@@ -71,7 +75,7 @@ export const Lending = () => {
       loadLoans(),
       loadIncidents(),
       loadAvailableCopies(),
-      loadAllCopies(),
+      loadSections(),
     ]);
   };
 
@@ -131,12 +135,29 @@ export const Lending = () => {
     }
   };
 
-  const loadAllCopies = async () => {
+  const loadSections = async () => {
     try {
-      const data = await apiService.getLendingBookCopies();
-      setAllCopies(data);
+      const data = await apiService.getSections();
+      setSections(data);
     } catch {
-      setAllCopies([]);
+      setSections([]);
+    }
+  };
+
+  const loadIncidentCopies = async (sectionId?: string) => {
+    if (!sectionId) {
+      setIncidentCopies([]);
+      return;
+    }
+
+    setIncidentCopyLoading(true);
+    try {
+      const data = await apiService.getLendingBookCopies({ section_id: sectionId });
+      setIncidentCopies(data);
+    } catch {
+      setIncidentCopies([]);
+    } finally {
+      setIncidentCopyLoading(false);
     }
   };
 
@@ -160,14 +181,55 @@ export const Lending = () => {
     [availableCopies],
   );
 
-  const allCopyOptions = useMemo(
+  const sectionOptions = useMemo(
     () =>
-      allCopies.map((copy) => ({
+      sections.map((section) => ({
+        value: section.id,
+        label: section.name,
+      })),
+    [sections],
+  );
+
+  const incidentCopyOptions = useMemo(
+    () =>
+      incidentCopies.map((copy) => ({
         value: copy.id,
         label: `${copy.book?.code || '-'} - ${copy.book?.title || '-'}${copy.copy_label ? ` (${copy.copy_label})` : ''}`,
       })),
-    [allCopies],
+    [incidentCopies],
   );
+
+  const incidentTypeOptions = useMemo(
+    () => [
+      { value: 'DAMAGED', label: t('incidentTypeDamaged') },
+      { value: 'RIPPED', label: t('incidentTypeRipped') },
+      { value: 'MISSING', label: t('incidentTypeMissing') },
+      { value: 'OTHER', label: t('incidentTypeOther') },
+    ],
+    [t],
+  );
+
+  const loanStatusOptions = useMemo(
+    () => [
+      { value: 'BORROWED', label: t('loanStatusBorrowed') },
+      { value: 'RETURNED', label: t('loanStatusReturned') },
+    ],
+    [t],
+  );
+
+  const getIncidentTypeLabel = (type?: string) => {
+    if (type === 'DAMAGED') return t('incidentTypeDamaged');
+    if (type === 'RIPPED') return t('incidentTypeRipped');
+    if (type === 'MISSING') return t('incidentTypeMissing');
+    if (type === 'OTHER') return t('incidentTypeOther');
+    return type || '-';
+  };
+
+  const getLoanStatusLabel = (status?: string) => {
+    if (status === 'BORROWED') return t('loanStatusBorrowed');
+    if (status === 'RETURNED') return t('loanStatusReturned');
+    return status || '-';
+  };
 
   const submitBorrower = async () => {
     try {
@@ -247,9 +309,9 @@ export const Lending = () => {
       message.success(t('incidentCreated'));
       incidentForm.resetFields();
       incidentForm.setFieldValue('incident_date', dayjs());
+      setIncidentCopies([]);
       loadIncidents();
       loadAvailableCopies();
-      loadAllCopies();
     } catch {
       message.error(t('failedSaveIncident'));
     }
@@ -356,7 +418,11 @@ export const Lending = () => {
       dataIndex: 'status',
       key: 'status',
       render: (value) =>
-        value === 'BORROWED' ? <Tag color="processing">BORROWED</Tag> : <Tag color="success">RETURNED</Tag>,
+        value === 'BORROWED' ? (
+          <Tag color="processing">{getLoanStatusLabel(value)}</Tag>
+        ) : (
+          <Tag color="success">{getLoanStatusLabel(value)}</Tag>
+        ),
     },
     {
       title: t('issuedByTitle'),
@@ -402,7 +468,7 @@ export const Lending = () => {
       title: t('incidentTypeTitle'),
       dataIndex: 'incident_type',
       key: 'incident_type',
-      render: (value) => <Tag color={incidentColors[value] || 'default'}>{value}</Tag>,
+      render: (value) => <Tag color={incidentColors[value] || 'default'}>{getIncidentTypeLabel(value)}</Tag>,
     },
     {
       title: t('incidentDateTitle'),
@@ -572,10 +638,7 @@ export const Lending = () => {
                         setLoanStatus(value);
                         loadLoans({ status: value });
                       }}
-                      options={[
-                        { value: 'BORROWED', label: 'BORROWED' },
-                        { value: 'RETURNED', label: 'RETURNED' },
-                      ]}
+                      options={loanStatusOptions}
                     />
                     <Button onClick={() => loadLoans()}>{t('applyFilters')}</Button>
                   </div>
@@ -600,25 +663,39 @@ export const Lending = () => {
                   <Form form={incidentForm} layout="vertical" initialValues={{ incident_date: dayjs() }}>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
                       <Form.Item
+                        name="section_id"
+                        label={t('section')}
+                        rules={[{ required: true, message: t('selectSection') }]}
+                      >
+                        <Select
+                          showSearch
+                          optionFilterProp="label"
+                          options={sectionOptions}
+                          onChange={(value) => {
+                            incidentForm.setFieldValue('book_copy_id', undefined);
+                            loadIncidentCopies(value || undefined);
+                          }}
+                        />
+                      </Form.Item>
+                      <Form.Item
                         name="book_copy_id"
                         label={t('bookCopyTitle')}
                         rules={[{ required: true, message: t('selectBookCopyTitle') }]}
                       >
-                        <Select showSearch optionFilterProp="label" options={allCopyOptions} />
+                        <Select
+                          showSearch
+                          optionFilterProp="label"
+                          options={incidentCopyOptions}
+                          loading={incidentCopyLoading}
+                          disabled={!watchedIncidentSectionId}
+                        />
                       </Form.Item>
                       <Form.Item
                         name="incident_type"
                         label={t('incidentTypeTitle')}
                         rules={[{ required: true, message: t('selectIncidentTypeTitle') }]}
                       >
-                        <Select
-                          options={[
-                            { value: 'DAMAGED', label: 'DAMAGED' },
-                            { value: 'RIPPED', label: 'RIPPED' },
-                            { value: 'MISSING', label: 'MISSING' },
-                            { value: 'OTHER', label: 'OTHER' },
-                          ]}
-                        />
+                        <Select options={incidentTypeOptions} />
                       </Form.Item>
                       <Form.Item name="incident_date" label={t('incidentDateTitle')}>
                         <DatePicker style={{ width: '100%' }} />
@@ -646,12 +723,7 @@ export const Lending = () => {
                         setIncidentTypeFilter(value);
                         loadIncidents({ incident_type: value });
                       }}
-                      options={[
-                        { value: 'DAMAGED', label: 'DAMAGED' },
-                        { value: 'RIPPED', label: 'RIPPED' },
-                        { value: 'MISSING', label: 'MISSING' },
-                        { value: 'OTHER', label: 'OTHER' },
-                      ]}
+                      options={incidentTypeOptions}
                     />
                     <Select
                       allowClear
