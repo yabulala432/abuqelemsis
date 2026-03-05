@@ -212,7 +212,7 @@ export const LibrarianJournal = () => {
   useEffect(() => {
     if (!selectedSlot) return;
     const nextValues: Record<string, unknown> = { template_id: selectedSlot.template_id };
-    if (!isLibrarian && !editingAttendanceLog) {
+    if (!editingAttendanceLog) {
       const current = attendanceLogForm.getFieldValue('user_ids') as string[] | undefined;
       if (!current || current.length === 0) {
         const assigned = resolveAssignedUserIds(selectedSlot);
@@ -286,14 +286,11 @@ export const LibrarianJournal = () => {
       } else {
         const selectedUserIds = Array.isArray(values.user_ids)
           ? values.user_ids
-          : values.user_id
-            ? [values.user_id]
-            : undefined;
+          : undefined;
         await apiService.createAttendanceLog({
           template_id: values.template_id,
           slot_id: values.slot_id,
           service_date: values.service_date.format('YYYY-MM-DD'),
-          user_id: values.user_id,
           user_ids: selectedUserIds,
           arrival_time: values.arrival_time
             ? dayjs(values.arrival_time)
@@ -397,7 +394,7 @@ export const LibrarianJournal = () => {
       setEditingJournalEntry(entry);
       journalEntryForm.setFieldsValue({
         service_date: serviceDate,
-        user_ids: entry.user_id ? [entry.user_id] : [],
+        user_ids: resolveJournalEntryUserIds(entry),
         notes: entry.notes || null,
         field_values: buildJournalFieldValues(
           journalFields,
@@ -589,6 +586,15 @@ export const LibrarianJournal = () => {
     [assignableUsers],
   );
 
+  const attendanceRecorderOptions = useMemo(
+    () =>
+      assignableUsers.map((user) => ({
+        value: user.id,
+        label: `${user.full_name} (${user.role})${user.email ? ` - ${user.email}` : ''}`,
+      })),
+    [assignableUsers],
+  );
+
   const resolveIncidentRecorderNames = (incident: BookIncidentWithRelations) => {
     const ids = Array.isArray(incident.reported_by_user_ids)
       ? incident.reported_by_user_ids.map((id) => String(id))
@@ -601,6 +607,31 @@ export const LibrarianJournal = () => {
       .filter(Boolean);
     if (names.length) return names.join(', ');
     return incident.reported_by_user?.full_name || '-';
+  };
+
+  const resolveJournalEntryUserIds = (entry: LibrarianJournalEntryWithRelations) => {
+    const values =
+      entry.field_values && typeof entry.field_values === 'object' && !Array.isArray(entry.field_values)
+        ? (entry.field_values as Record<string, unknown>)
+        : {};
+    const sharedIds = Array.isArray(values._shared_user_ids)
+      ? values._shared_user_ids.map((id) => String(id))
+      : [];
+    const ids = [...new Set(sharedIds.filter(Boolean))];
+    if (entry.user_id && !ids.includes(entry.user_id)) {
+      ids.unshift(entry.user_id);
+    }
+    return ids;
+  };
+
+  const resolveJournalEntryUserNames = (entry: LibrarianJournalEntryWithRelations) => {
+    const ids = resolveJournalEntryUserIds(entry);
+    if (!ids.length) return entry.user?.full_name || '-';
+    const names = ids
+      .map((id) => assignableUsers.find((user) => user.id === id)?.full_name)
+      .filter(Boolean);
+    if (names.length) return names.join(', ');
+    return entry.user?.full_name || '-';
   };
 
   useEffect(() => {
@@ -689,7 +720,7 @@ export const LibrarianJournal = () => {
     {
       title: t('fullName'),
       key: 'user',
-      render: (_, record) => record.user?.full_name || '-',
+      render: (_, record) => resolveJournalEntryUserNames(record),
     },
     {
       title: t('notes'),
@@ -1086,16 +1117,15 @@ export const LibrarianJournal = () => {
               }))}
             />
           </Form.Item>
-          {!isLibrarian && (
+          {!editingAttendanceLog && (
             <Form.Item name="user_ids" label={t('assignedTo')}>
               <Select
                 mode="multiple"
                 allowClear
-                disabled={!!editingAttendanceLog}
-                options={assignableUsers.map((user) => ({
-                  value: user.id,
-                  label: `${user.full_name} (${user.role})`,
-                }))}
+                showSearch
+                optionFilterProp="label"
+                options={attendanceRecorderOptions}
+                placeholder={t('assignedTo')}
               />
             </Form.Item>
           )}
@@ -1147,12 +1177,12 @@ export const LibrarianJournal = () => {
               }
             />
           </Form.Item>
-          {!isLibrarian && (
+          {(!isLibrarian || !!editingJournalEntry) && (
             <Form.Item name="user_ids" label={t('assignedTo')}>
               <Select
                 mode="multiple"
                 allowClear
-                disabled={!!editingJournalEntry}
+                disabled={isLibrarian || !!editingJournalEntry}
                 options={assignableUsers.map((user) => ({
                   value: user.id,
                   label: `${user.full_name} (${user.role})`,

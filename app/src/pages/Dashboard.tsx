@@ -1,5 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Button, Card, Col, DatePicker, Progress, Row, Spin, Statistic, Table, Typography, message } from 'antd';
+import { useEffect, useMemo, useState } from "react";
+import {
+  Button,
+  Card,
+  Col,
+  DatePicker,
+  Progress,
+  Row,
+  Spin,
+  Statistic,
+  Table,
+  Typography,
+  message,
+} from "antd";
 import {
   BookOutlined,
   TagsOutlined,
@@ -10,12 +22,16 @@ import {
   SwapOutlined,
   AlertOutlined,
   DownloadOutlined,
-} from '@ant-design/icons';
-import dayjs, { type Dayjs } from 'dayjs';
-import { apiService } from '../services/api.service';
-import type { DashboardAnalytics, DashboardStats, JournalTrafficAnalytics } from '../types/entities';
-import { useAppSettings } from '../contexts/AppSettingsContext';
-import { EChart } from '../components/charts/EChart';
+} from "@ant-design/icons";
+import dayjs, { type Dayjs } from "dayjs";
+import { apiService } from "../services/api.service";
+import type {
+  DashboardAnalytics,
+  DashboardStats,
+  JournalTrafficAnalytics,
+} from "../types/entities";
+import { useAppSettings } from "../contexts/AppSettingsContext";
+import { EChart } from "../components/charts/EChart";
 
 const { RangePicker } = DatePicker;
 
@@ -23,17 +39,18 @@ export const Dashboard = () => {
   const { t } = useAppSettings();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [analytics, setAnalytics] = useState<DashboardAnalytics | null>(null);
-  const [journalAnalytics, setJournalAnalytics] = useState<JournalTrafficAnalytics | null>(null);
+  const [journalAnalytics, setJournalAnalytics] =
+    useState<JournalTrafficAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [range, setRange] = useState<[Dayjs, Dayjs]>([
-    dayjs().startOf('month'),
-    dayjs().endOf('month'),
+    dayjs().startOf("month"),
+    dayjs().endOf("month"),
   ]);
 
   const buildApiRange = (selectedRange: [Dayjs, Dayjs]) => ({
-    from: selectedRange[0].startOf('month').format('YYYY-MM-DD'),
-    to: selectedRange[1].endOf('month').format('YYYY-MM-DD'),
+    from: selectedRange[0].startOf("month").format("YYYY-MM-DD"),
+    to: selectedRange[1].endOf("month").format("YYYY-MM-DD"),
   });
 
   useEffect(() => {
@@ -46,18 +63,19 @@ export const Dashboard = () => {
 
     try {
       const apiRange = buildApiRange(selectedRange);
-      const [statsData, analyticsData, journalAnalyticsData] = await Promise.all([
-        apiService.getDashboardStats(),
-        apiService.getDashboardAnalytics(apiRange),
-        apiService.getJournalTrafficAnalytics(apiRange),
-      ]);
+      const [statsData, analyticsData, journalAnalyticsData] =
+        await Promise.all([
+          apiService.getDashboardStats(),
+          apiService.getDashboardAnalytics(apiRange),
+          apiService.getJournalTrafficAnalytics(apiRange),
+        ]);
 
       setStats(statsData);
       setAnalytics(analyticsData);
       setJournalAnalytics(journalAnalyticsData);
     } catch (error) {
-      console.error('Failed to load dashboard:', error);
-      message.error(t('loadFailed'));
+      console.error("Failed to load dashboard:", error);
+      message.error(t("loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -71,10 +89,10 @@ export const Dashboard = () => {
     try {
       setExporting(true);
       await apiService.exportDashboardAnalytics(buildApiRange(range));
-      message.success(t('exportStarted'));
+      message.success(t("exportStarted"));
     } catch (error) {
-      console.error('Export failed:', error);
-      message.error(t('exportFailed'));
+      console.error("Export failed:", error);
+      message.error(t("exportFailed"));
     } finally {
       setExporting(false);
     }
@@ -87,7 +105,9 @@ export const Dashboard = () => {
 
   const maxTrendValue = useMemo(() => {
     if (!trendRows.length) return 1;
-    const max = Math.max(...trendRows.map((item) => Math.max(item.loans, item.returns)));
+    const max = Math.max(
+      ...trendRows.map((item) => Math.max(item.loans, item.returns)),
+    );
     return max || 1;
   }, [trendRows]);
 
@@ -109,29 +129,29 @@ export const Dashboard = () => {
   }, [journalAnalytics]);
 
   const getIncidentTypeLabel = (type?: string) => {
-    if (type === 'DAMAGED') return t('incidentTypeDamaged');
-    if (type === 'RIPPED') return t('incidentTypeRipped');
-    if (type === 'MISSING') return t('incidentTypeMissing');
-    if (type === 'OTHER') return t('incidentTypeOther');
-    return type || '-';
+    if (type === "DAMAGED") return t("incidentTypeDamaged");
+    if (type === "RIPPED") return t("incidentTypeRipped");
+    if (type === "MISSING") return t("incidentTypeMissing");
+    if (type === "OTHER") return t("incidentTypeOther");
+    return type || "-";
   };
 
   const dayBarOption = useMemo(() => {
     const source = journalAnalytics?.by_day_of_week || [];
     return {
-      tooltip: { trigger: 'axis' },
+      tooltip: { trigger: "axis" },
       grid: { left: 40, right: 20, top: 20, bottom: 30 },
       xAxis: {
-        type: 'category',
+        type: "category",
         data: source.map((row) => row.label.slice(0, 3)),
       },
-      yAxis: { type: 'value' },
+      yAxis: { type: "value" },
       series: [
         {
-          name: t('journalEstimatedUsersTitle'),
-          type: 'bar',
+          name: t("journalEstimatedUsersTitle"),
+          type: "bar",
           barMaxWidth: 36,
-          itemStyle: { color: '#13c2c2' },
+          itemStyle: { color: "#13c2c2" },
           data: source.map((row) => row.user_count),
         },
       ],
@@ -141,20 +161,20 @@ export const Dashboard = () => {
   const hourLineOption = useMemo(() => {
     const source = journalAnalytics?.by_hour_of_day || [];
     return {
-      tooltip: { trigger: 'axis' },
+      tooltip: { trigger: "axis" },
       grid: { left: 40, right: 20, top: 20, bottom: 30 },
       xAxis: {
-        type: 'category',
+        type: "category",
         data: source.map((row) => row.label),
       },
-      yAxis: { type: 'value' },
+      yAxis: { type: "value" },
       series: [
         {
-          name: t('journalEstimatedUsersTitle'),
-          type: 'line',
+          name: t("journalEstimatedUsersTitle"),
+          type: "line",
           smooth: true,
-          itemStyle: { color: '#1677ff' },
-          areaStyle: { color: 'rgba(22,119,255,0.18)' },
+          itemStyle: { color: "#1677ff" },
+          areaStyle: { color: "rgba(22,119,255,0.18)" },
           data: source.map((row) => row.user_count),
         },
       ],
@@ -163,21 +183,21 @@ export const Dashboard = () => {
 
   const dayTimeBarOption = useMemo(() => {
     return {
-      tooltip: { trigger: 'axis' },
+      tooltip: { trigger: "axis" },
       grid: { left: 50, right: 20, top: 20, bottom: 90 },
       xAxis: {
-        type: 'category',
+        type: "category",
         data: dayTimeTopRows.map((row) => row.label),
         axisLabel: {
           rotate: 45,
         },
       },
-      yAxis: { type: 'value' },
+      yAxis: { type: "value" },
       series: [
         {
-          type: 'bar',
+          type: "bar",
           barMaxWidth: 24,
-          itemStyle: { color: '#08979c' },
+          itemStyle: { color: "#08979c" },
           data: dayTimeTopRows.map((row) => row.user_count),
         },
       ],
@@ -187,20 +207,20 @@ export const Dashboard = () => {
   const dailyLineOption = useMemo(() => {
     const source = journalAnalytics?.daily_trend || [];
     return {
-      tooltip: { trigger: 'axis' },
+      tooltip: { trigger: "axis" },
       grid: { left: 40, right: 20, top: 20, bottom: 40 },
       xAxis: {
-        type: 'category',
+        type: "category",
         data: source.map((row) => row.date),
       },
-      yAxis: { type: 'value' },
+      yAxis: { type: "value" },
       series: [
         {
-          name: t('journalEstimatedUsersTitle'),
-          type: 'line',
+          name: t("journalEstimatedUsersTitle"),
+          type: "line",
           smooth: true,
-          itemStyle: { color: '#52c41a' },
-          areaStyle: { color: 'rgba(82,196,26,0.18)' },
+          itemStyle: { color: "#52c41a" },
+          areaStyle: { color: "rgba(82,196,26,0.18)" },
           data: source.map((row) => row.user_count),
         },
       ],
@@ -210,20 +230,20 @@ export const Dashboard = () => {
   const librarianBarOption = useMemo(() => {
     const source = (journalAnalytics?.by_librarian || []).slice(0, 10);
     return {
-      tooltip: { trigger: 'axis' },
+      tooltip: { trigger: "axis" },
       grid: { left: 50, right: 20, top: 20, bottom: 60 },
       xAxis: {
-        type: 'category',
+        type: "category",
         data: source.map((row) => row.full_name),
         axisLabel: {
           rotate: 35,
         },
       },
-      yAxis: { type: 'value' },
+      yAxis: { type: "value" },
       series: [
         {
-          type: 'bar',
-          itemStyle: { color: '#722ed1' },
+          type: "bar",
+          itemStyle: { color: "#722ed1" },
           data: source.map((row) => row.estimated_users),
         },
       ],
@@ -240,13 +260,13 @@ export const Dashboard = () => {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold mb-6">{t('dashboardTitle')}</h1>
+      <h1 className="text-2xl font-bold mb-6">{t("dashboardTitle")}</h1>
 
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title={t('totalBooks')}
+              title={t("totalBooks")}
               value={stats?.totalBooks || 0}
               prefix={<BookOutlined className="text-blue-500" />}
             />
@@ -255,7 +275,7 @@ export const Dashboard = () => {
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title={t('totalSections')}
+              title={t("totalSections")}
               value={stats?.totalSections || 0}
               prefix={<TagsOutlined className="text-green-500" />}
             />
@@ -264,7 +284,7 @@ export const Dashboard = () => {
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title={t('totalContents')}
+              title={t("totalContents")}
               value={stats?.totalContents || 0}
               prefix={<ReadOutlined className="text-orange-500" />}
             />
@@ -273,7 +293,7 @@ export const Dashboard = () => {
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title={t('totalCopies')}
+              title={t("totalCopies")}
               value={stats?.totalCopies || 0}
               prefix={<CopyOutlined className="text-purple-500" />}
             />
@@ -282,7 +302,7 @@ export const Dashboard = () => {
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title={t('totalAdmins')}
+              title={t("totalAdmins")}
               value={stats?.totalAdmins || 0}
               prefix={<UserOutlined className="text-gray-500" />}
             />
@@ -291,7 +311,7 @@ export const Dashboard = () => {
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title={t('totalBorrowers')}
+              title={t("totalBorrowers")}
               value={stats?.totalBorrowers || 0}
               prefix={<TeamOutlined className="text-cyan-500" />}
             />
@@ -300,7 +320,7 @@ export const Dashboard = () => {
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title={t('activeLoans')}
+              title={t("activeLoans")}
               value={stats?.activeLoans || 0}
               prefix={<SwapOutlined className="text-indigo-500" />}
             />
@@ -309,7 +329,7 @@ export const Dashboard = () => {
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title={t('totalIncidents')}
+              title={t("totalIncidents")}
               value={stats?.totalIncidents || 0}
               prefix={<AlertOutlined className="text-red-500" />}
             />
@@ -317,22 +337,26 @@ export const Dashboard = () => {
         </Col>
       </Row>
 
-      <Card className="mt-6" title={t('analyticsRangeTitle')}>
+      <Card className="mt-6" title={t("analyticsRangeTitle")}>
         <div className="flex flex-wrap gap-3 items-center">
           <RangePicker
             picker="month"
             value={range}
             onChange={(value) => {
               if (!value || !value[0] || !value[1]) return;
-              setRange([value[0].startOf('month'), value[1].endOf('month')]);
+              setRange([value[0].startOf("month"), value[1].endOf("month")]);
             }}
             allowClear={false}
           />
           <Button type="primary" onClick={handleApplyRange}>
-            {t('applyFilters')}
+            {t("applyFilters")}
           </Button>
-          <Button icon={<DownloadOutlined />} loading={exporting} onClick={handleExport}>
-            {t('exportAnalytics')}
+          <Button
+            icon={<DownloadOutlined />}
+            loading={exporting}
+            onClick={handleExport}
+          >
+            {t("exportAnalytics")}
           </Button>
           <Typography.Text type="secondary">
             {analytics?.range.from} → {analytics?.range.to}
@@ -342,25 +366,40 @@ export const Dashboard = () => {
 
       <Row gutter={[16, 16]} className="mt-1">
         <Col xs={24} xl={14}>
-          <Card title={t('loanTrendTitle')}>
+          <Card title={t("loanTrendTitle")}>
             {trendRows.length === 0 ? (
-              <Typography.Text type="secondary">{t('noData')}</Typography.Text>
+              <Typography.Text type="secondary">{t("noData")}</Typography.Text>
             ) : (
               <div className="space-y-3">
                 {trendRows.map((row) => {
-                  const loansPercent = Math.round((row.loans / maxTrendValue) * 100);
-                  const returnsPercent = Math.round((row.returns / maxTrendValue) * 100);
+                  const loansPercent = Math.round(
+                    (row.loans / maxTrendValue) * 100,
+                  );
+                  const returnsPercent = Math.round(
+                    (row.returns / maxTrendValue) * 100,
+                  );
 
                   return (
                     <div key={row.period}>
                       <div className="flex justify-between text-sm mb-1">
                         <span>{row.period}</span>
                         <span>
-                          {t('issued')}: {row.loans} | {t('returned')}: {row.returns}
+                          {t("issued")}: {row.loans} | {t("returned")}:{" "}
+                          {row.returns}
                         </span>
                       </div>
-                      <Progress percent={loansPercent} showInfo={false} strokeColor="#1677ff" size="small" />
-                      <Progress percent={returnsPercent} showInfo={false} strokeColor="#52c41a" size="small" />
+                      <Progress
+                        percent={loansPercent}
+                        showInfo={false}
+                        strokeColor="#1677ff"
+                        size="small"
+                      />
+                      <Progress
+                        percent={returnsPercent}
+                        showInfo={false}
+                        strokeColor="#52c41a"
+                        size="small"
+                      />
                     </div>
                   );
                 })}
@@ -370,7 +409,7 @@ export const Dashboard = () => {
         </Col>
 
         <Col xs={24} xl={10}>
-          <Card title={t('topBorrowersTitle')}>
+          <Card title={t("topBorrowersTitle")}>
             {analytics?.top_borrowers?.length ? (
               analytics.top_borrowers.map((row) => (
                 <div key={row.borrower_id} className="mb-3">
@@ -379,7 +418,13 @@ export const Dashboard = () => {
                     <span>{row.loans}</span>
                   </div>
                   <Progress
-                    percent={Math.round((row.loans / Math.max(...analytics.top_borrowers.map((item) => item.loans))) * 100)}
+                    percent={Math.round(
+                      (row.loans /
+                        Math.max(
+                          ...analytics.top_borrowers.map((item) => item.loans),
+                        )) *
+                        100,
+                    )}
                     showInfo={false}
                     strokeColor="#13c2c2"
                     size="small"
@@ -387,11 +432,11 @@ export const Dashboard = () => {
                 </div>
               ))
             ) : (
-              <Typography.Text type="secondary">{t('noData')}</Typography.Text>
+              <Typography.Text type="secondary">{t("noData")}</Typography.Text>
             )}
           </Card>
 
-          <Card className="mt-4" title={t('incidentDistributionTitle')}>
+          <Card className="mt-4" title={t("incidentDistributionTitle")}>
             {analytics?.incidents_by_type?.length ? (
               analytics.incidents_by_type.map((row) => (
                 <div key={row.incident_type} className="mb-2">
@@ -400,7 +445,15 @@ export const Dashboard = () => {
                     <span>{row.count}</span>
                   </div>
                   <Progress
-                    percent={Math.round((row.count / Math.max(...analytics.incidents_by_type.map((item) => item.count))) * 100)}
+                    percent={Math.round(
+                      (row.count /
+                        Math.max(
+                          ...analytics.incidents_by_type.map(
+                            (item) => item.count,
+                          ),
+                        )) *
+                        100,
+                    )}
                     showInfo={false}
                     strokeColor="#fa541c"
                     size="small"
@@ -408,73 +461,76 @@ export const Dashboard = () => {
                 </div>
               ))
             ) : (
-              <Typography.Text type="secondary">{t('noData')}</Typography.Text>
+              <Typography.Text type="secondary">{t("noData")}</Typography.Text>
             )}
           </Card>
         </Col>
       </Row>
 
-      <Card className="mt-6" title={t('librarianPerformanceTitle')}>
+      <Card className="mt-6" title={t("librarianPerformanceTitle")}>
         <Table
           rowKey="user_id"
           dataSource={analytics?.librarian_performance || []}
           pagination={{ pageSize: 8 }}
           columns={[
             {
-              title: t('fullName'),
-              dataIndex: 'full_name',
-              key: 'full_name',
+              title: t("fullName"),
+              dataIndex: "full_name",
+              key: "full_name",
             },
             {
-              title: t('issued'),
-              dataIndex: 'loans_issued',
-              key: 'loans_issued',
+              title: t("issued"),
+              dataIndex: "loans_issued",
+              key: "loans_issued",
             },
             {
-              title: t('returned'),
-              dataIndex: 'returns_processed',
-              key: 'returns_processed',
+              title: t("returned"),
+              dataIndex: "returns_processed",
+              key: "returns_processed",
             },
             {
-              title: t('attendanceLogsTitle'),
-              dataIndex: 'attendance_logs',
-              key: 'attendance_logs',
+              title: t("attendanceLogsTitle"),
+              dataIndex: "attendance_logs",
+              key: "attendance_logs",
             },
+            // {
+            //   title: t('lateArrivalsTitle'),
+            //   dataIndex: 'late_arrivals',
+            //   key: 'late_arrivals',
+            // },
             {
-              title: t('lateArrivalsTitle'),
-              dataIndex: 'late_arrivals',
-              key: 'late_arrivals',
-            },
-            {
-              title: t('punctualityTitle'),
-              dataIndex: 'punctuality_rate',
-              key: 'punctuality_rate',
+              title: t("punctualityTitle"),
+              dataIndex: "punctuality_rate",
+              key: "punctuality_rate",
               render: (value: number) => `${value}%`,
             },
           ]}
         />
       </Card>
 
-      <Card className="mt-6" title={t('journalTrafficTitle')}>
+      <Card className="mt-6" title={t("journalTrafficTitle")}>
         {!journalAnalytics ? (
-          <Typography.Text type="secondary">{t('noData')}</Typography.Text>
+          <Typography.Text type="secondary">{t("noData")}</Typography.Text>
         ) : (
           <>
             <Row gutter={[16, 16]}>
               <Col xs={24} md={8}>
-                <Card size="small" title={t('journalTotalEntriesTitle')}>
+                <Card size="small" title={t("journalTotalEntriesTitle")}>
                   <Statistic value={journalAnalytics.summary.total_entries} />
                 </Card>
               </Col>
               <Col xs={24} md={8}>
-                <Card size="small" title={t('journalEstimatedUsersTitle')}>
-                  <Statistic value={journalAnalytics.summary.total_estimated_users} />
+                <Card size="small" title={t("journalEstimatedUsersTitle")}>
+                  <Statistic
+                    value={journalAnalytics.summary.total_estimated_users}
+                  />
                 </Card>
               </Col>
               <Col xs={24} md={8}>
-                <Card size="small" title={t('journalPeakWindowTitle')}>
+                <Card size="small" title={t("journalPeakWindowTitle")}>
                   <Typography.Text>
-                    {journalAnalytics.summary.peak_day || '-'} / {journalAnalytics.summary.peak_hour || '-'}
+                    {journalAnalytics.summary.peak_day || "-"} /{" "}
+                    {journalAnalytics.summary.peak_hour || "-"}
                   </Typography.Text>
                 </Card>
               </Col>
@@ -482,12 +538,12 @@ export const Dashboard = () => {
 
             <Row gutter={[16, 16]} className="mt-2">
               <Col xs={24} xl={12}>
-                <Card size="small" title={t('journalByDayTitle')}>
+                <Card size="small" title={t("journalByDayTitle")}>
                   <EChart option={dayBarOption} height={300} />
                 </Card>
               </Col>
               <Col xs={24} xl={12}>
-                <Card size="small" title={t('journalByHourTitle')}>
+                <Card size="small" title={t("journalByHourTitle")}>
                   <EChart option={hourLineOption} height={300} />
                 </Card>
               </Col>
@@ -495,12 +551,12 @@ export const Dashboard = () => {
 
             <Row gutter={[16, 16]} className="mt-2">
               <Col xs={24} xl={14}>
-                <Card size="small" title={t('journalDayTimeBarTitle')}>
+                <Card size="small" title={t("journalDayTimeBarTitle")}>
                   <EChart option={dayTimeBarOption} height={340} />
                 </Card>
               </Col>
               <Col xs={24} xl={10}>
-                <Card size="small" title={t('journalDailyTrendTitle')}>
+                <Card size="small" title={t("journalDailyTrendTitle")}>
                   <EChart option={dailyLineOption} height={340} />
                 </Card>
               </Col>
@@ -508,33 +564,43 @@ export const Dashboard = () => {
 
             <Row gutter={[16, 16]} className="mt-2">
               <Col xs={24} xl={16}>
-                <Card size="small" title={t('journalByLibrarianTitle')}>
+                <Card size="small" title={t("journalByLibrarianTitle")}>
                   <EChart option={librarianBarOption} height={320} />
                 </Card>
               </Col>
               <Col xs={24} xl={8}>
-                <Card size="small" title={t('journalInferenceTitle')}>
+                <Card size="small" title={t("journalInferenceTitle")}>
                   <div className="text-sm space-y-1">
-                    <div className="flex justify-between">
-                      <span>{t('journalKeywordMatchedTitle')}</span>
-                      <span>{journalAnalytics.summary.keyword_matched_entries}</span>
+                    {/* <div className="flex justify-between">
+                      <span>{t("journalKeywordMatchedTitle")}</span>
+                      <span>
+                        {journalAnalytics.summary.keyword_matched_entries}
+                      </span>
                     </div>
                     <div className="flex justify-between">
-                      <span>{t('journalFallbackMatchedTitle')}</span>
-                      <span>{journalAnalytics.summary.numeric_fallback_entries}</span>
+                      <span>{t("journalFallbackMatchedTitle")}</span>
+                      <span>
+                        {journalAnalytics.summary.numeric_fallback_entries}
+                      </span>
                     </div>
                     <div className="flex justify-between">
-                      <span>{t('journalZeroMatchedTitle')}</span>
-                      <span>{journalAnalytics.summary.zero_metric_entries}</span>
-                    </div>
+                      <span>{t("journalZeroMatchedTitle")}</span>
+                      <span>
+                        {journalAnalytics.summary.zero_metric_entries}
+                      </span>
+                    </div> */}
                     <div className="mt-3">
-                      <div className="font-medium">{t('journalTopTimeSlotsTitle')}</div>
-                      {(journalAnalytics.top_time_slots || []).slice(0, 8).map((slot) => (
-                        <div key={slot.slot} className="flex justify-between">
-                          <span>{slot.slot}</span>
-                          <span>{slot.user_count}</span>
-                        </div>
-                      ))}
+                      <div className="font-medium">
+                        {t("journalTopTimeSlotsTitle")}
+                      </div>
+                      {(journalAnalytics.top_time_slots || [])
+                        .slice(0, 8)
+                        .map((slot) => (
+                          <div key={slot.slot} className="flex justify-between">
+                            <span>{slot.slot}</span>
+                            <span>{slot.user_count}</span>
+                          </div>
+                        ))}
                     </div>
                   </div>
                 </Card>
@@ -542,7 +608,7 @@ export const Dashboard = () => {
             </Row>
 
             <Typography.Text type="secondary" className="mt-3 block">
-              {t('journalChartCdnNote')}
+              {t("journalChartCdnNote")}
             </Typography.Text>
           </>
         )}
