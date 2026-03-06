@@ -10,25 +10,25 @@ import { loadModels, setupAssociations } from "./modules";
 import sequelize from "./shared/sequelize";
 
 async function startServer() {
-	try {
-		await initializeDB();
-		logger.info("✅ Database connected successfully." + config.NODE_ENV);
+  try {
+    await initializeDB();
+    logger.info("✅ Database connected successfully." + config.NODE_ENV);
 
-		loadModels();
+    loadModels();
 
-		setupAssociations();
+    setupAssociations();
 
-		await sequelize.sync({ alter: true });
+    await sequelize.sync({ alter: true });
 
-		logger.info("✅ Database models synchronized successfully.");
+    logger.info("✅ Database models synchronized successfully.");
 
-		app.listen(config.PORT, () => {
-			logger.info(`🚀 Server running on http://localhost:${config.PORT}`);
-		});
-	} catch (error) {
-		logger.error("❌ Failed to start server: ", error);
-		process.exit(1);
-	}
+    app.listen(config.PORT, "0.0.0.0", () => {
+      logger.info(`🚀 Server running on http://0.0.0.0:${config.PORT}`);
+    });
+  } catch (error) {
+    logger.error("❌ Failed to start server: ", error);
+    process.exit(1);
+  }
 }
 
 startServer();
