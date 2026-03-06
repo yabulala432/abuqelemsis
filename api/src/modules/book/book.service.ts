@@ -581,7 +581,6 @@ export class BookService extends BaseService<Book> {
             required: true,
           },
         ],
-        distinct: true,
       });
 
       const contentIds = contentMatches.map((book: any) => book.id);

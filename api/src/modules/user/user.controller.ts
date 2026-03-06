@@ -14,6 +14,11 @@ export class UserController extends BaseController<User> {
     super(new UserService(), CreateUserSchema, UpdateUserSchema);
   }
 
+  private getParamId(req: CustomRequest): string | undefined {
+    const rawId = req.params.id;
+    return Array.isArray(rawId) ? rawId[0] : rawId;
+  }
+
   create = async (req: CustomRequest, res: Response, next: NextFunction) => {
     try {
       if (this.createSchema) {
@@ -58,9 +63,9 @@ export class UserController extends BaseController<User> {
     }
   };
 
-  update = async (req: CustomRequest, res: Response, next: NextFunction) => {
+  update = async (req: CustomRequest, res: Response, next?: NextFunction) => {
     try {
-      const id = req.params.id;
+      const id = this.getParamId(req);
       if (!id) {
         return res.status(400).json({ message: "Invalid ID" });
       }
@@ -114,9 +119,9 @@ export class UserController extends BaseController<User> {
     }
   };
 
-  delete = async (req: CustomRequest, res: Response, next: NextFunction) => {
+  delete = async (req: CustomRequest, res: Response, next?: NextFunction) => {
     try {
-      const id = req.params.id;
+      const id = this.getParamId(req);
       if (!id) {
         return res.status(400).json({ message: "Invalid ID" });
       }
@@ -150,7 +155,7 @@ export class UserController extends BaseController<User> {
 
   resetPassword = async (req: CustomRequest, res: Response, next: NextFunction) => {
     try {
-      const id = req.params.id;
+      const id = this.getParamId(req);
       if (!id) {
         return res.status(400).json({ message: "Invalid ID" });
       }
@@ -191,7 +196,8 @@ export class UserController extends BaseController<User> {
 
   changePassword = async (req: CustomRequest, res: Response, next: NextFunction) => {
     try {
-      if (!req.user || !("id" in req.user)) {
+      const userId = typeof req.user?.id === "string" ? req.user.id : undefined;
+      if (!userId) {
         return res.status(401).json({ message: "User not authenticated" });
       }
       const parsed = ChangePasswordSchema.safeParse(req.body);
@@ -200,7 +206,7 @@ export class UserController extends BaseController<User> {
       }
 
       const data = await (this.service as UserService).changePassword(
-        req.user.id,
+        userId,
         parsed.data.current_password,
         parsed.data.new_password,
       );
