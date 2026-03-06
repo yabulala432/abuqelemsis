@@ -586,7 +586,7 @@ export const translations = {
     inputYourEmail: "እባክዎ ኢሜይልዎን ያስገቡ",
     inputYourPassword: "እባክዎ የይለፍ ቃልዎን ያስገቡ",
 
-    inventoryTitle: "የእቃ ቆጠራ",
+    inventoryTitle: "የመጻሕፍት ቆጠራ",
     startNewCount: "አዲስ ቆጠራ ጀምር",
     countItems: "እቃዎችን ቆጥር",
     exportReport: "ሪፖርት ኤክሴል",
