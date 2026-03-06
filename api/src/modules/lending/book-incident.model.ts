@@ -16,18 +16,17 @@ interface BookIncidentAttributes {
   resolved_notes?: string | null;
 }
 
-interface BookIncidentCreationAttributes
-  extends Optional<
-    BookIncidentAttributes,
-    | "id"
-    | "reported_by_user_id"
-    | "reported_by_user_ids"
-    | "description"
-    | "action_taken"
-    | "resolved"
-    | "resolved_at"
-    | "resolved_notes"
-  > {}
+interface BookIncidentCreationAttributes extends Optional<
+  BookIncidentAttributes,
+  | "id"
+  | "reported_by_user_id"
+  | "reported_by_user_ids"
+  | "description"
+  | "action_taken"
+  | "resolved"
+  | "resolved_at"
+  | "resolved_notes"
+> {}
 
 export class BookIncident
   extends Model<BookIncidentAttributes, BookIncidentCreationAttributes>
@@ -90,7 +89,7 @@ export default (sequelize: Sequelize): typeof BookIncident => {
         onDelete: "SET NULL",
       },
       reported_by_user_ids: {
-        type: DataTypes.JSONB,
+        type: DataTypes.JSON,
         allowNull: true,
       },
       incident_type: {

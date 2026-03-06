@@ -4,8 +4,8 @@ import { DBLogger } from "../utils/loggers/winston";
 
 const sequelize = new Sequelize(config.DB, config.USER, config.PASSWORD, {
   host: config.HOST,
-  dialect: "postgres",
-  port: 5432,
+  dialect: "mysql",
+  port: 3306,
   ...config.pool,
   password: "root",
 

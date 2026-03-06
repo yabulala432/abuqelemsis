@@ -13,11 +13,10 @@ interface JournalFieldAttributes {
   sort_order: number;
 }
 
-interface JournalFieldCreationAttributes
-  extends Optional<
-    JournalFieldAttributes,
-    "id" | "required" | "sort_order" | "options"
-  > {}
+interface JournalFieldCreationAttributes extends Optional<
+  JournalFieldAttributes,
+  "id" | "required" | "sort_order" | "options"
+> {}
 
 export class LibrarianJournalField
   extends Model<JournalFieldAttributes, JournalFieldCreationAttributes>
@@ -74,7 +73,7 @@ export default (sequelize: Sequelize): typeof LibrarianJournalField => {
         allowNull: false,
       },
       options: {
-        type: DataTypes.JSONB,
+        type: DataTypes.JSON,
         allowNull: true,
       },
       required: {

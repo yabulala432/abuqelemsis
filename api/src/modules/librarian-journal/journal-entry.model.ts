@@ -11,11 +11,10 @@ interface JournalEntryAttributes {
   field_values: Record<string, unknown>;
 }
 
-interface JournalEntryCreationAttributes
-  extends Optional<
-    JournalEntryAttributes,
-    "id" | "shift_start" | "shift_end" | "notes" | "field_values"
-  > {}
+interface JournalEntryCreationAttributes extends Optional<
+  JournalEntryAttributes,
+  "id" | "shift_start" | "shift_end" | "notes" | "field_values"
+> {}
 
 export class LibrarianJournalEntry
   extends Model<JournalEntryAttributes, JournalEntryCreationAttributes>
@@ -91,7 +90,7 @@ export default (sequelize: Sequelize): typeof LibrarianJournalEntry => {
         allowNull: true,
       },
       field_values: {
-        type: DataTypes.JSONB,
+        type: DataTypes.JSON,
         allowNull: false,
         defaultValue: {},
       },

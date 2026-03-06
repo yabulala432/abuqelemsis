@@ -12,11 +12,10 @@ interface AttendanceSlotAttributes {
   sort_order: number;
 }
 
-interface AttendanceSlotCreationAttributes
-  extends Optional<
-    AttendanceSlotAttributes,
-    "id" | "label" | "assigned_user_id" | "assigned_user_ids" | "sort_order"
-  > {}
+interface AttendanceSlotCreationAttributes extends Optional<
+  AttendanceSlotAttributes,
+  "id" | "label" | "assigned_user_id" | "assigned_user_ids" | "sort_order"
+> {}
 
 export class LibrarianAttendanceSlot
   extends Model<AttendanceSlotAttributes, AttendanceSlotCreationAttributes>
@@ -98,7 +97,7 @@ export default (sequelize: Sequelize): typeof LibrarianAttendanceSlot => {
         onDelete: "SET NULL",
       },
       assigned_user_ids: {
-        type: DataTypes.JSONB,
+        type: DataTypes.JSON,
         allowNull: true,
       },
       sort_order: {

@@ -285,18 +285,28 @@ const parseMainDataImportWorkbook = (fileBuffer: Buffer) => {
           code,
           title,
           author: authorIdx === -1 ? null : sanitizeText(row[authorIdx], 255),
-          publisher: publisherIdx === -1 ? null : sanitizeText(row[publisherIdx], 255),
+          publisher:
+            publisherIdx === -1 ? null : sanitizeText(row[publisherIdx], 255),
           published_year:
-            publishedYearIdx === -1 ? null : sanitizeText(row[publishedYearIdx], 50),
-          translator: translatorIdx === -1 ? null : sanitizeText(row[translatorIdx], 255),
+            publishedYearIdx === -1
+              ? null
+              : sanitizeText(row[publishedYearIdx], 50),
+          translator:
+            translatorIdx === -1 ? null : sanitizeText(row[translatorIdx], 255),
           donor_name: donorIdx === -1 ? null : sanitizeText(row[donorIdx], 255),
           price: priceIdx === -1 ? null : sanitizePrice(row[priceIdx]),
-          received_by: receivedByIdx === -1 ? null : sanitizeText(row[receivedByIdx], 255),
+          received_by:
+            receivedByIdx === -1 ? null : sanitizeText(row[receivedByIdx], 255),
           received_month:
-            receivedMonthIdx === -1 ? null : sanitizeText(row[receivedMonthIdx], 50),
+            receivedMonthIdx === -1
+              ? null
+              : sanitizeText(row[receivedMonthIdx], 50),
           received_year:
-            receivedYearIdx === -1 ? null : sanitizeText(row[receivedYearIdx], 50),
-          design_illustration: designIdx === -1 ? null : sanitizeText(row[designIdx], 255),
+            receivedYearIdx === -1
+              ? null
+              : sanitizeText(row[receivedYearIdx], 50),
+          design_illustration:
+            designIdx === -1 ? null : sanitizeText(row[designIdx], 255),
           age_range: ageIdx === -1 ? null : sanitizeText(row[ageIdx], 50),
           copy_labels: [],
           content_names: new Set<string>(),
@@ -335,11 +345,16 @@ const parseMainDataImportWorkbook = (fileBuffer: Buffer) => {
       const acquisitionEntry: ImportAcquisitionEntry = {
         donor_name: donorIdx === -1 ? null : sanitizeText(row[donorIdx], 255),
         price: priceIdx === -1 ? null : sanitizePrice(row[priceIdx]),
-        received_by: receivedByIdx === -1 ? null : sanitizeText(row[receivedByIdx], 255),
+        received_by:
+          receivedByIdx === -1 ? null : sanitizeText(row[receivedByIdx], 255),
         received_month:
-          receivedMonthIdx === -1 ? null : sanitizeText(row[receivedMonthIdx], 50),
+          receivedMonthIdx === -1
+            ? null
+            : sanitizeText(row[receivedMonthIdx], 50),
         received_year:
-          receivedYearIdx === -1 ? null : sanitizeText(row[receivedYearIdx], 50),
+          receivedYearIdx === -1
+            ? null
+            : sanitizeText(row[receivedYearIdx], 50),
       };
 
       if (!isEmptyAcquisitionEntry(acquisitionEntry)) {
@@ -389,18 +404,42 @@ const hasLegacyAcquisitionFields = (data: Record<string, unknown>) =>
 
 type SortDirection = "ASC" | "DESC";
 
-const normalizeSortDirection = (value?: string | null): SortDirection =>
-  String(value || "").toUpperCase() === "DESC" ? "DESC" : "ASC";
+// MySQL version of codeSortSegments
+const codeSortSegments = (modelName: string) => {
+  // MySQL equivalent of PostgreSQL's split_part and regexp_replace
+  return [
+    // First numeric segment (handles patterns like "P.1.2" or "SEC.01.02")
+    sequelize.literal(`
+      CAST(
+        COALESCE(
+          NULLIF(
+            SUBSTRING_INDEX(
+              SUBSTRING_INDEX(${modelName}.code, '.', -2), 
+              '.', 
+              1
+            ), 
+            ''
+          ), 
+          '0'
+        ) AS UNSIGNED
+      )
+    `),
+    // Second numeric segment
+    sequelize.literal(`
+      CAST(
+        COALESCE(
+          NULLIF(
+            SUBSTRING_INDEX(${modelName}.code, '.', -1), 
+            ''
+          ), 
+          '0'
+        ) AS UNSIGNED
+      )
+    `),
+  ];
+};
 
-const codeSortSegments = (tableAlias: string) => [
-  literal(
-    `COALESCE(NULLIF(split_part(regexp_replace("${tableAlias}"."code", '^[^.]+\\.', ''), '.', 1), ''), '0')::int`,
-  ),
-  literal(
-    `COALESCE(NULLIF(split_part(regexp_replace("${tableAlias}"."code", '^[^.]+\\.', ''), '.', 2), ''), '0')::int`,
-  ),
-];
-
+// Updated buildBookOrder with MySQL compatibility
 const buildBookOrder = (sortBy?: string | null, sortOrder?: string | null) => {
   const direction = normalizeSortDirection(sortOrder);
 
@@ -408,8 +447,9 @@ const buildBookOrder = (sortBy?: string | null, sortOrder?: string | null) => {
     return [
       [col("section.name"), "ASC"],
       [col("Book.title"), direction],
-      [codeSortSegments("Book")[0], "ASC"],
-      [codeSortSegments("Book")[1], "ASC"],
+      ...codeSortSegments("Book").map(
+        (segment) => [segment, "ASC"] as [any, string],
+      ),
     ] as any;
   }
 
@@ -417,8 +457,9 @@ const buildBookOrder = (sortBy?: string | null, sortOrder?: string | null) => {
     return [
       [col("section.name"), "ASC"],
       [col("Book.author"), direction],
-      [codeSortSegments("Book")[0], "ASC"],
-      [codeSortSegments("Book")[1], "ASC"],
+      ...codeSortSegments("Book").map(
+        (segment) => [segment, "ASC"] as [any, string],
+      ),
       [col("Book.title"), "ASC"],
     ] as any;
   }
@@ -426,8 +467,9 @@ const buildBookOrder = (sortBy?: string | null, sortOrder?: string | null) => {
   if (sortBy === "section") {
     return [
       [col("section.name"), direction],
-      [codeSortSegments("Book")[0], "ASC"],
-      [codeSortSegments("Book")[1], "ASC"],
+      ...codeSortSegments("Book").map(
+        (segment) => [segment, "ASC"] as [any, string],
+      ),
       [col("Book.title"), "ASC"],
     ] as any;
   }
@@ -436,19 +478,28 @@ const buildBookOrder = (sortBy?: string | null, sortOrder?: string | null) => {
     return [
       [col("section.name"), "ASC"],
       [col("Book.total_copies"), direction],
-      [codeSortSegments("Book")[0], "ASC"],
-      [codeSortSegments("Book")[1], "ASC"],
+      ...codeSortSegments("Book").map(
+        (segment) => [segment, "ASC"] as [any, string],
+      ),
       [col("Book.title"), "ASC"],
     ] as any;
   }
 
+  // Default sorting (by code)
   return [
     [col("section.name"), "ASC"],
-    [codeSortSegments("Book")[0], direction],
-    [codeSortSegments("Book")[1], direction],
+    ...codeSortSegments("Book").map(
+      (segment) => [segment, direction] as [any, string],
+    ),
     [col("Book.code"), direction],
     [col("Book.title"), "ASC"],
   ] as any;
+};
+
+// Helper function for case-insensitive search (if needed)
+const normalizeSortDirection = (sortOrder?: string | null): string => {
+  if (!sortOrder) return "ASC";
+  return sortOrder.toUpperCase() === "DESC" ? "DESC" : "ASC";
 };
 
 export class BookService extends BaseService<Book> {
@@ -499,7 +550,8 @@ export class BookService extends BaseService<Book> {
       if (!book) return null;
 
       const shouldRefreshAcquisitions =
-        "acquisition_entries" in bookData || hasLegacyAcquisitionFields(bookData);
+        "acquisition_entries" in bookData ||
+        hasLegacyAcquisitionFields(bookData);
 
       if (shouldRefreshAcquisitions) {
         const acquisitionEntries = Array.isArray(bookData.acquisition_entries)
@@ -633,7 +685,9 @@ export class BookService extends BaseService<Book> {
     return Book.findByPk(id, { include: baseBookInclude });
   }
 
-  async importMainDataWorkbook(fileBuffer: Buffer): Promise<MainDataImportSummary> {
+  async importMainDataWorkbook(
+    fileBuffer: Buffer,
+  ): Promise<MainDataImportSummary> {
     if (!Buffer.isBuffer(fileBuffer) || fileBuffer.length === 0) {
       throw new BadRequestError("Please upload a non-empty Excel file.");
     }
@@ -665,10 +719,16 @@ export class BookService extends BaseService<Book> {
       const contentRows = await Content.findAll({ transaction });
 
       const sectionMap = new Map(
-        sectionRows.map((section) => [section.name.trim().toLowerCase(), section]),
+        sectionRows.map((section) => [
+          section.name.trim().toLowerCase(),
+          section,
+        ]),
       );
       const contentMap = new Map(
-        contentRows.map((content) => [content.name.trim().toLowerCase(), content]),
+        contentRows.map((content) => [
+          content.name.trim().toLowerCase(),
+          content,
+        ]),
       );
 
       for (const draft of parsed.drafts) {
@@ -716,7 +776,9 @@ export class BookService extends BaseService<Book> {
         });
 
         const normalizedIncomingEntries = compactAcquisitionEntries(
-          normalizeAcquisitionEntries(draft.acquisition_entries) as ImportAcquisitionEntry[],
+          normalizeAcquisitionEntries(
+            draft.acquisition_entries,
+          ) as ImportAcquisitionEntry[],
         );
 
         if (!book) {
@@ -757,7 +819,9 @@ export class BookService extends BaseService<Book> {
         } else {
           const mergedEntries = mergeAcquisitionEntries(
             compactAcquisitionEntries(
-              normalizeAcquisitionEntries((book as any).acquisition_entries) as ImportAcquisitionEntry[],
+              normalizeAcquisitionEntries(
+                (book as any).acquisition_entries,
+              ) as ImportAcquisitionEntry[],
             ),
             normalizedIncomingEntries,
           );
@@ -767,13 +831,17 @@ export class BookService extends BaseService<Book> {
             {
               author: draft.author ?? book.author ?? null,
               publisher: draft.publisher ?? book.publisher ?? null,
-              published_year: draft.published_year ?? book.published_year ?? null,
+              published_year:
+                draft.published_year ?? book.published_year ?? null,
               translator: draft.translator ?? book.translator ?? null,
               donor_name: fallbackEntry?.donor_name ?? book.donor_name ?? null,
               price: fallbackEntry?.price ?? book.price ?? null,
-              received_by: fallbackEntry?.received_by ?? book.received_by ?? null,
-              received_month: fallbackEntry?.received_month ?? book.received_month ?? null,
-              received_year: fallbackEntry?.received_year ?? book.received_year ?? null,
+              received_by:
+                fallbackEntry?.received_by ?? book.received_by ?? null,
+              received_month:
+                fallbackEntry?.received_month ?? book.received_month ?? null,
+              received_year:
+                fallbackEntry?.received_year ?? book.received_year ?? null,
               acquisition_entries: mergedEntries,
               design_illustration:
                 draft.design_illustration ?? book.design_illustration ?? null,
@@ -832,7 +900,8 @@ export class BookService extends BaseService<Book> {
             .filter((label): label is string => Boolean(label)),
         );
         let maxCopyNumber = existingCopies.reduce((max, copy) => {
-          const value = copy.copy_number ?? parseCopyNumber(copy.copy_label || null) ?? 0;
+          const value =
+            copy.copy_number ?? parseCopyNumber(copy.copy_label || null) ?? 0;
           return value > max ? value : max;
         }, 0);
 
@@ -867,7 +936,8 @@ export class BookService extends BaseService<Book> {
           normalizedIncomingEntries.length,
           1,
         );
-        let copyCountAfterImport = existingCopies.length + copiesToCreate.length;
+        let copyCountAfterImport =
+          existingCopies.length + copiesToCreate.length;
 
         while (copyCountAfterImport < targetCopyCount) {
           maxCopyNumber += 1;
@@ -889,7 +959,8 @@ export class BookService extends BaseService<Book> {
           summary.copies_created += copiesToCreate.length;
         }
 
-        const effectiveCopyCount = existingCopies.length + copiesToCreate.length;
+        const effectiveCopyCount =
+          existingCopies.length + copiesToCreate.length;
         const expectedTotalCopies = Math.max(
           Number(currentBook.total_copies || 0),
           targetCopyCount,
@@ -965,7 +1036,9 @@ export class BookService extends BaseService<Book> {
           .join("፣ ");
 
         const copies =
-          Array.isArray(book.copies) && book.copies.length ? [...book.copies] : [];
+          Array.isArray(book.copies) && book.copies.length
+            ? [...book.copies]
+            : [];
         const acquisitionEntries = Array.isArray(book.acquisition_entries)
           ? book.acquisition_entries
           : [];

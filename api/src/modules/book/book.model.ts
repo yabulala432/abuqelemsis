@@ -28,24 +28,23 @@ interface BookAttributes {
   section_id: string;
 }
 
-interface BookCreationAttributes
-  extends Optional<
-    BookAttributes,
-    | "id"
-    | "author"
-    | "publisher"
-    | "published_year"
-    | "translator"
-    | "donor_name"
-    | "price"
-    | "received_by"
-    | "received_month"
-    | "received_year"
-    | "acquisition_entries"
-    | "design_illustration"
-    | "age_range"
-    | "total_copies"
-  > {}
+interface BookCreationAttributes extends Optional<
+  BookAttributes,
+  | "id"
+  | "author"
+  | "publisher"
+  | "published_year"
+  | "translator"
+  | "donor_name"
+  | "price"
+  | "received_by"
+  | "received_month"
+  | "received_year"
+  | "acquisition_entries"
+  | "design_illustration"
+  | "age_range"
+  | "total_copies"
+> {}
 
 export class Book
   extends Model<BookAttributes, BookCreationAttributes>
@@ -142,7 +141,7 @@ export default (sequelize: Sequelize): typeof Book => {
         allowNull: true,
       },
       acquisition_entries: {
-        type: DataTypes.JSONB,
+        type: DataTypes.JSON,
         allowNull: true,
         defaultValue: [],
       },
@@ -183,7 +182,7 @@ export default (sequelize: Sequelize): typeof Book => {
           fields: ["code", "title", "section_id"],
         },
       ],
-    }
+    },
   );
 
   return Book;
