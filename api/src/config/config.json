@@ -3,21 +3,21 @@
     "username": "postgres",
     "password": "postgres",
     "database": "abuqelemsis",
-    "host": "localhost",
+    "host": "localhost:5133",
     "dialect": "postgres"
   },
   "test": {
     "username": "root",
     "password": null,
-    "database": "database_test",
-    "host": "127.0.0.1",
+    "database": "abuqelemsis",
+    "host": "127.0.0.1:5133",
     "dialect": "postgres"
   },
   "production": {
     "username": "postgres",
     "password": "postgres",
-    "database": "database_production",
-    "host": "127.0.0.1",
+    "database": "abuqelemsis",
+    "host": "127.0.0.1:5133",
     "dialect": "postgres"
   }
 }

@@ -26,6 +26,7 @@ const allowedOrigins: string[] = [
   "http://localhost:5174",
   "http://localhost:5176",
   "http://10.98.35.175",
+  "http://10.222.68.254",
 ];
 
 /**
@@ -33,14 +34,31 @@ const allowedOrigins: string[] = [
  */
 const corsOptions: cors.CorsOptions = {
   origin: (origin, callback) => {
+    // allow everything in non-production
     if (NODE_ENV !== "production") {
       return callback(null, true);
     }
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error("Not allowed by CORS"));
+
+    // allow requests with no origin (curl, server-to-server)
+    if (!origin) return callback(null, true);
+
+    try {
+      const parsed = new URL(origin);
+      const host = parsed.hostname;
+
+      // allow explicit origins listed or any origin that matches the host IP
+      if (
+        allowedOrigins.includes(origin) ||
+        host === "10.222.68.254" ||
+        host.startsWith("10.")
+      ) {
+        return callback(null, true);
+      }
+    } catch (err) {
+      // fallthrough to deny
     }
+
+    return callback(new Error("Not allowed by CORS"));
   },
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   credentials: true,
