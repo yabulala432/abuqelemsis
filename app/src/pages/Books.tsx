@@ -163,8 +163,10 @@ const buildPrintableHtml = (
             grid-template-rows: repeat(3, 1fr);
           }
           .pocket-grid {
-            grid-template-columns: 1fr;
-            grid-template-rows: repeat(3, 1fr);
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: auto;
+            align-content: start;
+            height: auto;
           }
           .slot {
             border: 1px solid #111827;
@@ -274,7 +276,9 @@ export const Books = () => {
     useState<PrintTemplateType>("CARD");
   const [printScope, setPrintScope] = useState<PrintScope>("ALL_FILTERED");
   const [printMode, setPrintMode] = useState<PrintMode>("COPIES");
-  const [printCodeSearch, setPrintCodeSearch] = useState("");
+  const [printSectionId, setPrintSectionId] = useState<string | undefined>(
+    undefined,
+  );
   const [selectablePrintBooks, setSelectablePrintBooks] = useState<
     BookWithRelations[]
   >([]);
@@ -349,50 +353,25 @@ export const Books = () => {
     }
   };
 
-  const handleSearchSelectablePrintBooks = async () => {
-    const codeQuery = printCodeSearch.trim();
-    if (!codeQuery) {
+  const handleLoadSelectablePrintBooks = async (sectionId?: string) => {
+    if (!sectionId) {
       setSelectablePrintBooks([]);
       return;
     }
 
     setLoadingSelectablePrintBooks(true);
     try {
-      const result = await apiService.getBooksPaged(1, 60, {
-        search: codeQuery,
-        section_id: sectionFilter || undefined,
-        content_id: contentFilter || undefined,
+      const result = await apiService.getBooks({
+        section_id: sectionId,
         sort_by: "code",
         sort_order: "asc",
       });
 
-      const normalizedQuery = codeQuery.toLowerCase();
-      const rankedBooks = result.data
-        .filter((book) => {
-          const codeValue = String(book.code || "").toLowerCase();
-          return codeValue.includes(normalizedQuery);
-        })
-        .sort((left, right) => {
-          const leftCode = String(left.code || "").toLowerCase();
-          const rightCode = String(right.code || "").toLowerCase();
-          const leftStarts = leftCode.startsWith(normalizedQuery) ? 0 : 1;
-          const rightStarts = rightCode.startsWith(normalizedQuery) ? 0 : 1;
-          if (leftStarts !== rightStarts) return leftStarts - rightStarts;
-          return leftCode.localeCompare(rightCode);
-        });
-
-      setSelectablePrintBooks((previous) => {
-        const bookMap = new Map(previous.map((book) => [book.id, book]));
-        rankedBooks.forEach((book) => bookMap.set(book.id, book));
-        return Array.from(bookMap.values());
-      });
-
+      setSelectablePrintBooks(result);
       setSelectedPrintBooksById((previous) => {
         const next = { ...previous };
-        rankedBooks.forEach((book) => {
-          if (selectedPrintBookIds.includes(book.id)) {
-            next[book.id] = book;
-          }
+        result.forEach((book) => {
+          next[book.id] = book;
         });
         return next;
       });
@@ -402,6 +381,22 @@ export const Books = () => {
       setLoadingSelectablePrintBooks(false);
     }
   };
+
+  const selectablePrintBookOptions = useMemo(() => {
+    const optionMap = new Map<string, BookWithRelations>();
+    selectablePrintBooks.forEach((book) => optionMap.set(book.id, book));
+    selectedPrintBookIds.forEach((id) => {
+      const selectedBook = selectedPrintBooksById[id];
+      if (selectedBook) {
+        optionMap.set(id, selectedBook);
+      }
+    });
+
+    return Array.from(optionMap.values()).map((book) => ({
+      value: book.id,
+      label: `${book.code} - ${book.title}${book.author ? ` (${book.author})` : ""}`,
+    }));
+  }, [selectablePrintBooks, selectedPrintBookIds, selectedPrintBooksById]);
 
   const handleAdd = () => {
     setEditingBook(null);
@@ -1091,24 +1086,23 @@ export const Books = () => {
               <div className="mb-1 font-medium">
                 {t("printCodeSearchLabel")}
               </div>
-              <div className="flex gap-2 mb-2">
-                <Input
-                  value={printCodeSearch}
-                  onChange={(event) => setPrintCodeSearch(event.target.value)}
-                  onPressEnter={() => {
-                    void handleSearchSelectablePrintBooks();
-                  }}
-                  placeholder={t("printCodeSearchPlaceholder")}
-                />
-                <Button
-                  onClick={() => {
-                    void handleSearchSelectablePrintBooks();
-                  }}
-                  loading={loadingSelectablePrintBooks}
-                >
-                  {t("printCodeSearchButton")}
-                </Button>
-              </div>
+              <Select
+                showSearch
+                allowClear
+                optionFilterProp="label"
+                value={printSectionId}
+                onChange={(value) => {
+                  setPrintSectionId(value);
+                  void handleLoadSelectablePrintBooks(value);
+                }}
+                placeholder={t("printCodeSearchPlaceholder")}
+                options={sections.map((section) => ({
+                  value: section.id,
+                  label: section.name,
+                }))}
+                style={{ width: "100%" }}
+                className="mb-2"
+              />
               <div className="mb-1 font-medium">{t("printSelectBooks")}</div>
               <Select
                 mode="multiple"
@@ -1134,10 +1128,8 @@ export const Books = () => {
                   });
                 }}
                 loading={loadingSelectablePrintBooks}
-                options={selectablePrintBooks.map((book) => ({
-                  value: book.id,
-                  label: `${book.code} - ${book.title}${book.author ? ` (${book.author})` : ""}`,
-                }))}
+                disabled={!printSectionId}
+                options={selectablePrintBookOptions}
                 notFoundContent={t("printCodeSearchHint")}
                 style={{ width: "100%" }}
               />

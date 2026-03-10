@@ -34,34 +34,18 @@ const allowedOrigins: string[] = [
  */
 const corsOptions: cors.CorsOptions = {
   origin: (origin, callback) => {
-    // allow everything in non-production
-    if (NODE_ENV !== "production") {
-      return callback(null, true);
-    }
-
-    // allow requests with no origin (curl, server-to-server)
-    if (!origin) return callback(null, true);
-
-    try {
-      const parsed = new URL(origin);
-      const host = parsed.hostname;
-
-      // allow explicit origins listed or any origin that matches the host IP
-      if (
-        allowedOrigins.includes(origin) ||
-        host === "10.222.68.254" ||
-        host.startsWith("10.")
-      ) {
-        return callback(null, true);
-      }
-    } catch (err) {
-      // fallthrough to deny
-    }
-
-    return callback(new Error("Not allowed by CORS"));
+    // Allow all origins. When `credentials: true` is used,
+    // the `cors` package will echo the request `Origin` header.
+    return callback(null, true);
   },
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+    "Accept",
+    "X-Requested-With",
+  ],
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  credentials: true,
+  // credentials: true,
   optionsSuccessStatus: 204,
 };
 
@@ -84,6 +68,8 @@ app.use("/public", express.static("public"));
 /**
  * Passport and Session
  */
+// trust proxy when in production (needed for secure cookies behind proxies)
+if (NODE_ENV === "production") app.set("trust proxy", 1);
 app.use(
   session({
     secret: JWT_SECRET!,
@@ -92,6 +78,8 @@ app.use(
     cookie: {
       secure: NODE_ENV === "production",
       httpOnly: true,
+      // allow cross-site cookies in production (requires HTTPS)
+      sameSite: NODE_ENV === "production" ? "none" : "lax",
       maxAge: 24 * 60 * 60 * 1000, // 1 day
     },
   }),
