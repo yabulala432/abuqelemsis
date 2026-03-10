@@ -45,7 +45,7 @@ const corsOptions: cors.CorsOptions = {
     "X-Requested-With",
   ],
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  // credentials: true,
+  credentials: true,
   optionsSuccessStatus: 204,
 };
 
