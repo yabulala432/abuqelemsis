@@ -1,6 +1,55 @@
 import { createLogger, transports, format } from "winston";
 import DailyRotateFile from "winston-daily-rotate-file";
 import config from "../../config/logger.config";
+
+const isVercel =
+	!!process.env.VERCEL ||
+	!!process.env.VERCEL_ENV ||
+	typeof process.env.NOW_REGION === "string";
+const isServerless = isVercel || typeof process.env.AWS_LAMBDA_FUNCTION_NAME === "string";
+const enableFileTransports = !isServerless && process.env.LOG_TO_FILES !== "0";
+
+const loggerTransports: any[] = [
+	new transports.Console({
+		level: "debug",
+		format: !isServerless
+			? format.combine(
+					format.colorize(),
+					format.printf(({ level, message, timestamp, ...meta }) => {
+						return `${timestamp} [${level}]: ${message} ${
+							Object.keys(meta).length ? JSON.stringify(meta, null, 2) : ""
+						}`;
+					})
+				)
+			: undefined,
+	}),
+];
+
+if (enableFileTransports) {
+	try {
+		loggerTransports.push(
+			new DailyRotateFile({
+				filename: "./logs/error-%DATE%.log",
+				datePattern: "YYYY-MM-DD",
+				level: "error",
+				zippedArchive: true,
+				maxSize: "20m",
+				maxFiles: "30d",
+			}),
+			new DailyRotateFile({
+				filename: "./logs/info-%DATE%.log",
+				datePattern: "YYYY-MM-DD",
+				level: "info",
+				zippedArchive: true,
+				maxSize: "20m",
+				maxFiles: "30d",
+			})
+		);
+	} catch {
+		// If the filesystem is read-only (common in serverless), fall back to console-only logging.
+	}
+}
+
 const logger = createLogger({
 	level: "info",
 	silent: config.winston.silent,
@@ -10,37 +59,7 @@ const logger = createLogger({
 		format.splat(),
 		format.json()
 	),
-	transports: [
-		new transports.Console({
-			level: "debug",
-			format: format.combine(
-				format.colorize(),
-				format.printf(({ level, message, timestamp, ...meta }) => {
-					return `${timestamp} [${level}]: ${message} ${
-						Object.keys(meta).length ? JSON.stringify(meta, null, 2) : ""
-					}`;
-				})
-			),
-		}),
-
-		new DailyRotateFile({
-			filename: "./logs/error-%DATE%.log",
-			datePattern: "YYYY-MM-DD",
-			level: "error",
-			zippedArchive: true,
-			maxSize: "20m",
-			maxFiles: "30d",
-		}),
-
-		new DailyRotateFile({
-			filename: "./logs/info-%DATE%.log",
-			datePattern: "YYYY-MM-DD",
-			level: "info",
-			zippedArchive: true,
-			maxSize: "20m",
-			maxFiles: "30d",
-		}),
-	],
+	transports: loggerTransports,
 });
 
 export const DBLogger = (msg: string, options?: any) => {
