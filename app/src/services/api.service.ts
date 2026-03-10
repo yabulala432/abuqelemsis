@@ -22,8 +22,9 @@ import type {
 } from '../types/entities';
 import type { Database } from '../types/database';
 import { authService } from './auth.service';
+import { getApiBaseUrl } from './apiBaseUrl';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+const API_URL = getApiBaseUrl();
 
 type Pagination = {
   total: number;
@@ -53,8 +54,10 @@ const request = async <T>(path: string, options: RequestInit = {}): Promise<T> =
 
   if (!('Authorization' in headers)) {
     const token = authService.getToken();
-    if (token) {
+    if (token && authService.isTokenValid(token)) {
       (headers as Record<string, string>).Authorization = `Bearer ${token}`;
+    } else if (token) {
+      authService.removeToken();
     }
   }
 
@@ -81,13 +84,43 @@ const request = async <T>(path: string, options: RequestInit = {}): Promise<T> =
   return response.json() as Promise<T>;
 };
 
+const requestPublic = async <T>(path: string, options: RequestInit = {}): Promise<T> => {
+  const headers: HeadersInit = {
+    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(options.headers || {}),
+  };
+
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers,
+  });
+
+  if (!response.ok) {
+    let message = 'Request failed';
+    try {
+      const data = await response.json();
+      message = data?.message || data?.error || message;
+    } catch {
+      // ignore
+    }
+    throw new Error(message);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  return response.json() as Promise<T>;
+};
+
 const downloadFile = async (path: string, fallbackName: string) => {
   const token = authService.getToken();
+  const validToken = token && authService.isTokenValid(token) ? token : null;
   const response = await fetch(`${API_URL}${path}`, {
     method: 'GET',
-    headers: token
+    headers: validToken
       ? {
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${validToken}`,
         }
       : {},
   });
@@ -98,7 +131,7 @@ const downloadFile = async (path: string, fallbackName: string) => {
 
   const blob = await response.blob();
   const disposition = response.headers.get('content-disposition') || '';
-  const fileNameMatch = disposition.match(/filename=\"?([^"]+)\"?/i);
+  const fileNameMatch = disposition.match(/filename="?([^"]+)"?/i);
   const fileName = fileNameMatch?.[1] || fallbackName;
 
   const url = window.URL.createObjectURL(blob);
@@ -165,6 +198,31 @@ export const apiService = {
     });
   },
 
+  async getPublicBooksPaged(
+    page = 1,
+    limit = 10,
+    params: {
+      search?: string;
+      section_id?: string;
+      content_id?: string;
+      sort_by?: string;
+      sort_order?: 'asc' | 'desc';
+    } = {},
+  ): Promise<PaginatedResponse<BookWithRelations>> {
+    const query = buildQuery({
+      page,
+      limit,
+      search: params.search,
+      section_id: params.section_id,
+      content_id: params.content_id,
+      sort_by: params.sort_by,
+      sort_order: params.sort_order,
+    });
+    return requestPublic<PaginatedResponse<BookWithRelations>>(`/books/paged${query}`, {
+      method: 'GET',
+    });
+  },
+
   async getBooks(params: {
     search?: string;
     section_id?: string;
@@ -217,6 +275,12 @@ export const apiService = {
     });
   },
 
+  async getPublicSections(): Promise<Section[]> {
+    return requestPublic<Section[]>('/sections', {
+      method: 'GET',
+    });
+  },
+
   async createSection(section: Database['public']['Tables']['sections']['Insert']): Promise<Section> {
     return request<Section>('/sections', {
       method: 'POST',
@@ -246,6 +310,12 @@ export const apiService = {
 
   async getContents(): Promise<Content[]> {
     return request<Content[]>('/contents', {
+      method: 'GET',
+    });
+  },
+
+  async getPublicContents(): Promise<Content[]> {
+    return requestPublic<Content[]>('/contents', {
       method: 'GET',
     });
   },
@@ -390,10 +460,11 @@ export const apiService = {
     };
   }> {
     const token = authService.getToken();
+    const validToken = token && authService.isTokenValid(token) ? token : null;
     const response = await fetch(`${API_URL}/books/import/main-data`, {
       method: 'POST',
       headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(validToken ? { Authorization: `Bearer ${validToken}` } : {}),
         'Content-Type':
           file.type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       },

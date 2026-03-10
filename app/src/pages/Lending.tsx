@@ -34,6 +34,8 @@ const incidentColors: Record<string, string> = {
   OTHER: 'blue',
 };
 
+type LendingBookCopy = Awaited<ReturnType<typeof apiService.getLendingBookCopies>>[number];
+
 export const Lending = () => {
   const { t } = useAppSettings();
 
@@ -41,13 +43,14 @@ export const Lending = () => {
   const [loans, setLoans] = useState<BookLoanWithRelations[]>([]);
   const [incidents, setIncidents] = useState<BookIncidentWithRelations[]>([]);
 
-  const [availableCopies, setAvailableCopies] = useState<Array<any>>([]);
-  const [incidentCopies, setIncidentCopies] = useState<Array<any>>([]);
+  const [loanCopies, setLoanCopies] = useState<LendingBookCopy[]>([]);
+  const [incidentCopies, setIncidentCopies] = useState<LendingBookCopy[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
 
   const [borrowerLoading, setBorrowerLoading] = useState(false);
   const [loanLoading, setLoanLoading] = useState(false);
   const [incidentLoading, setIncidentLoading] = useState(false);
+  const [loanCopyLoading, setLoanCopyLoading] = useState(false);
   const [incidentCopyLoading, setIncidentCopyLoading] = useState(false);
 
   const [borrowerSearch, setBorrowerSearch] = useState('');
@@ -59,6 +62,7 @@ export const Lending = () => {
   const [borrowerForm] = Form.useForm();
   const [loanForm] = Form.useForm();
   const [incidentForm] = Form.useForm();
+  const watchedLoanSectionId = Form.useWatch('section_id', loanForm);
   const watchedIncidentSectionId = Form.useWatch('section_id', incidentForm);
 
   const [resolveModalOpen, setResolveModalOpen] = useState(false);
@@ -74,7 +78,6 @@ export const Lending = () => {
       loadBorrowers(),
       loadLoans(),
       loadIncidents(),
-      loadAvailableCopies(),
       loadSections(),
     ]);
   };
@@ -110,7 +113,12 @@ export const Lending = () => {
     setIncidentLoading(true);
     try {
       const data = await apiService.getBookIncidents({
-        incident_type: (params?.incident_type ?? incidentTypeFilter) as any,
+        incident_type: (params?.incident_type ?? incidentTypeFilter) as
+          | 'DAMAGED'
+          | 'RIPPED'
+          | 'MISSING'
+          | 'OTHER'
+          | undefined,
         resolved:
           params?.resolved === undefined
             ? incidentResolvedFilter === undefined
@@ -126,12 +134,23 @@ export const Lending = () => {
     }
   };
 
-  const loadAvailableCopies = async () => {
+  const loadLoanCopies = async (sectionId?: string) => {
+    if (!sectionId) {
+      setLoanCopies([]);
+      return;
+    }
+
+    setLoanCopyLoading(true);
     try {
-      const data = await apiService.getAvailableBookCopies();
-      setAvailableCopies(data);
+      const data = await apiService.getLendingBookCopies({
+        section_id: sectionId,
+        status: 'AVAILABLE',
+      });
+      setLoanCopies(data);
     } catch {
-      setAvailableCopies([]);
+      setLoanCopies([]);
+    } finally {
+      setLoanCopyLoading(false);
     }
   };
 
@@ -172,13 +191,13 @@ export const Lending = () => {
     [borrowers],
   );
 
-  const availableCopyOptions = useMemo(
+  const loanCopyOptions = useMemo(
     () =>
-      availableCopies.map((copy) => ({
+      loanCopies.map((copy) => ({
         value: copy.id,
         label: `${copy.book?.code || '-'} - ${copy.book?.title || '-'}${copy.copy_label ? ` (${copy.copy_label})` : ''}`,
       })),
-    [availableCopies],
+    [loanCopies],
   );
 
   const sectionOptions = useMemo(
@@ -276,8 +295,8 @@ export const Lending = () => {
       });
       message.success(t('loanCreated'));
       loanForm.resetFields();
+      setLoanCopies([]);
       loadLoans();
-      loadAvailableCopies();
     } catch {
       message.error(t('failedSaveLoan'));
     }
@@ -290,7 +309,7 @@ export const Lending = () => {
       });
       message.success(t('loanReturned'));
       loadLoans();
-      loadAvailableCopies();
+      void loadLoanCopies(loanForm.getFieldValue('section_id'));
     } catch {
       message.error(t('failedSaveLoan'));
     }
@@ -311,7 +330,7 @@ export const Lending = () => {
       incidentForm.setFieldValue('incident_date', dayjs());
       setIncidentCopies([]);
       loadIncidents();
-      loadAvailableCopies();
+      void loadLoanCopies(loanForm.getFieldValue('section_id'));
     } catch {
       message.error(t('failedSaveIncident'));
     }
@@ -586,11 +605,33 @@ export const Lending = () => {
                         <Select showSearch optionFilterProp="label" options={borrowerOptions} />
                       </Form.Item>
                       <Form.Item
+                        name="section_id"
+                        label={t('section')}
+                        rules={[{ required: true, message: t('selectSection') }]}
+                      >
+                        <Select
+                          showSearch
+                          optionFilterProp="label"
+                          options={sectionOptions}
+                          onChange={(value) => {
+                            loanForm.setFieldValue('book_copy_id', undefined);
+                            void loadLoanCopies(value || undefined);
+                          }}
+                        />
+                      </Form.Item>
+                      <Form.Item
                         name="book_copy_id"
                         label={t('bookCopyTitle')}
                         rules={[{ required: true, message: t('selectBookCopyTitle') }]}
                       >
-                        <Select showSearch optionFilterProp="label" options={availableCopyOptions} />
+                        <Select
+                          showSearch
+                          optionFilterProp="label"
+                          options={loanCopyOptions}
+                          loading={loanCopyLoading}
+                          disabled={!watchedLoanSectionId}
+                          notFoundContent={t('printCodeSearchHint')}
+                        />
                       </Form.Item>
                       <Form.Item name="issue_date" label={t('issueDateTitle')}>
                         <DatePicker

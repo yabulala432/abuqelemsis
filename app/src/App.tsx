@@ -10,6 +10,7 @@ import { Users } from './pages/Users';
 import { LibrarianJournal } from './pages/LibrarianJournal';
 import { LibrarianServingAssignments } from './pages/LibrarianServingAssignments';
 import { Lending } from './pages/Lending';
+import { PublicCatalog } from './pages/PublicCatalog';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { authService } from './services/auth.service';
@@ -47,6 +48,7 @@ function App() {
     >
       <BrowserRouter>
         <Routes>
+          <Route path="/catalog" element={<PublicCatalog />} />
           <Route path="/login" element={<Login />} />
           <Route
             path="/"

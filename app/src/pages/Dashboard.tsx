@@ -5,6 +5,7 @@ import {
   Col,
   DatePicker,
   Progress,
+  QRCode,
   Row,
   Spin,
   Statistic,
@@ -47,6 +48,8 @@ export const Dashboard = () => {
     dayjs().startOf("month"),
     dayjs().endOf("month"),
   ]);
+
+  const catalogUrl = useMemo(() => `${window.location.origin}/catalog`, []);
 
   const buildApiRange = (selectedRange: [Dayjs, Dayjs]) => ({
     from: selectedRange[0].startOf("month").format("YYYY-MM-DD"),
@@ -336,6 +339,42 @@ export const Dashboard = () => {
           </Card>
         </Col>
       </Row>
+
+      <Card className="mt-6" title={t("dashboardPublicCatalogTitle")}>
+        <Row gutter={[16, 16]} align="middle">
+          <Col xs={24} md={8}>
+            <div className="flex justify-center md:justify-start">
+              <QRCode value={catalogUrl} size={170} />
+            </div>
+          </Col>
+          <Col xs={24} md={16}>
+            <Typography.Text type="secondary">
+              {t("dashboardPublicCatalogHint")}
+            </Typography.Text>
+            <div className="mt-3 flex gap-2 flex-wrap">
+              <Button type="primary" onClick={() => window.open(catalogUrl, "_blank")}>
+                {t("openPublicCatalog")}
+              </Button>
+              <Button
+                icon={<CopyOutlined />}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(catalogUrl);
+                    message.success(t("copiedToClipboard"));
+                  } catch {
+                    message.error(t("loadFailed"));
+                  }
+                }}
+              >
+                {t("copyPublicCatalogLink")}
+              </Button>
+            </div>
+            <Typography.Text className="mt-2 block" code>
+              {catalogUrl}
+            </Typography.Text>
+          </Col>
+        </Row>
+      </Card>
 
       <Card className="mt-6" title={t("analyticsRangeTitle")}>
         <div className="flex flex-wrap gap-3 items-center">
