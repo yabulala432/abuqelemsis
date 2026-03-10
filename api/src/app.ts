@@ -12,31 +12,50 @@ import authRoutes from "./modules/auth/auth.routes";
 import { errorHandler } from "./middlewares/error.middleware";
 import passportConfig from "./utils/passport/passport";
 import config from "./config/api.config";
-const { JWT_SECRET, NODE_ENV } = config;
+const { JWT_SECRET, NODE_ENV, CORS_ALLOW_ALL, CORS_ORIGINS } = config;
 
 const app: Application = express();
 
 /**
  * Allowed CORS origins
  */
-const allowedOrigins: string[] = [
+const defaultAllowedOrigins: string[] = [
   "http://localhost:3000",
   "http://localhost:5173",
-  "http://127.0.0.1:5173/",
+  "http://127.0.0.1:5173",
   "http://localhost:5174",
   "http://localhost:5176",
   "http://10.98.35.175",
   "http://10.222.68.254",
+  "https://abuqelemsis-app.vercel.app",
 ];
+
+const normalizeOrigin = (value: string) => value.trim().replace(/\/$/, "");
+
+const allowedOrigins = Array.from(
+  new Set(
+    [...defaultAllowedOrigins, ...CORS_ORIGINS.split(",")]
+      .map(normalizeOrigin)
+      .filter(Boolean),
+  ),
+);
 
 /**
  * CORS options
  */
 const corsOptions: cors.CorsOptions = {
   origin: (origin, callback) => {
-    // Allow all origins. When `credentials: true` is used,
-    // the `cors` package will echo the request `Origin` header.
-    return callback(null, true);
+    // When `credentials: true` is used, the `cors` package will echo the request
+    // `Origin` header when `origin` is `true`.
+    if (CORS_ALLOW_ALL) return callback(null, true);
+
+    // Allow non-browser clients (curl/Postman) that don't send an Origin header.
+    if (!origin) return callback(null, true);
+
+    const normalized = normalizeOrigin(origin);
+    if (allowedOrigins.includes(normalized)) return callback(null, true);
+
+    return callback(new Error(`CORS blocked for origin: ${origin}`));
   },
   allowedHeaders: [
     "Content-Type",
@@ -45,7 +64,7 @@ const corsOptions: cors.CorsOptions = {
     "X-Requested-With",
   ],
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  // credentials: true,
+  credentials: true,
   optionsSuccessStatus: 204,
 };
 
