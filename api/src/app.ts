@@ -33,11 +33,7 @@ const allowedOrigins: string[] = [
  * CORS options
  */
 const corsOptions: cors.CorsOptions = {
-  origin: (origin, callback) => {
-    // Allow all origins. When `credentials: true` is used,
-    // the `cors` package will echo the request `Origin` header.
-    return callback(null, true);
-  },
+  origin: "*",
   allowedHeaders: [
     "Content-Type",
     "Authorization",
@@ -45,7 +41,6 @@ const corsOptions: cors.CorsOptions = {
     "X-Requested-With",
   ],
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  // credentials: true,
   optionsSuccessStatus: 204,
 };
 

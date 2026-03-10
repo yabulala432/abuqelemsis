@@ -71,10 +71,12 @@ export const translations = {
     journalChartCdnNote: "Charts are loaded using ECharts CDN.",
 
     publicCatalogTitle: "Library Catalog",
-    publicCatalogSubtitle: "Browse sections and search books (read-only).",
-    publicCatalogPickSectionHint: "Select a section",
-    publicCatalogSearchPlaceholder: "Search within the selected section",
-    publicCatalogSelectSectionToView: "Select a section to view its books.",
+    publicCatalogSubtitle:
+      "Search the catalog and optionally filter by section or content (read-only).",
+    publicCatalogPickSectionHint: "Select a section (optional)",
+    publicCatalogSearchPlaceholder: "Search by title, author, or code",
+    publicCatalogSelectSectionToView:
+      "Select a section, content, or search to view books.",
     dashboardPublicCatalogTitle: "Public Catalog QR",
     dashboardPublicCatalogHint: "Users can scan this to open the catalog.",
     openPublicCatalog: "Open Catalog",
@@ -361,12 +363,14 @@ export const translations = {
     confirmNewPassword: "Please confirm your new password",
   },
   am: {
-    publicCatalog: "Public Catalog",
-    publicCatalogTitle: "Library Catalog",
-    publicCatalogSubtitle: "Browse sections and search books (read-only).",
-    publicCatalogPickSectionHint: "Select a section",
-    publicCatalogSearchPlaceholder: "Search within the selected section",
-    publicCatalogSelectSectionToView: "Select a section to view its books.",
+    publicCatalog: "የህዝብ ካታሎግ",
+    publicCatalogTitle: "የቤተ መጻሕፍት ካታሎግ",
+    publicCatalogSubtitle:
+      "ካታሎጉን ይፈልጉ እና በክፍል ወይም በይዘት ማጣሪያ ያድርጉ (ለንባብ ብቻ)።",
+    publicCatalogPickSectionHint: "ክፍል ይምረጡ (አማራጭ)",
+    publicCatalogSearchPlaceholder: "በርዕስ፣ በደራሲ ወይም በኮድ ይፈልጉ",
+    publicCatalogSelectSectionToView:
+      "መጽሐፍትን ለማየት ክፍል ወይም ይዘት ይምረጡ ወይም ይፈልጉ።",
     dashboardPublicCatalogTitle: "Public Catalog QR",
     dashboardPublicCatalogHint: "Users can scan this to open the catalog.",
     openPublicCatalog: "Open Catalog",
