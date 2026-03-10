@@ -1,4 +1,4 @@
-import { Model } from "sequelize";
+import { Model, ModelStatic } from "sequelize";
 import sequelize from "../shared/sequelize";
 import logger from "../utils/loggers/winston";
 
@@ -22,7 +22,7 @@ import SectionFactory from "./section/section.model";
 import UserFactory from "./user/user.model";
 
 interface Models {
-	[key: string]: typeof Model;
+	[key: string]: ModelStatic<Model>;
 }
 
 const models: Models = {};
@@ -54,7 +54,7 @@ export function loadModels() {
 	];
 
 	for (const init of initializers) {
-		const initializedModel = init(sequelize);
+		const initializedModel = init(sequelize) as unknown as ModelStatic<Model>;
 		models[initializedModel.name] = initializedModel;
 		logger.info(`✅ Loaded model: ${initializedModel.name}`);
 	}
@@ -82,4 +82,3 @@ export function setupAssociations() {
 }
 
 export { models };
-
