@@ -82,13 +82,12 @@ export const Dashboard = () => {
         analyticsData,
         journalAnalyticsData,
         attendanceLogsData,
-      ] =
-        await Promise.all([
-          apiService.getDashboardStats(),
-          apiService.getDashboardAnalytics(apiRange),
-          apiService.getJournalTrafficAnalytics(apiRange),
-          apiService.getAttendanceLogs(apiRange),
-        ]);
+      ] = await Promise.all([
+        apiService.getDashboardStats(),
+        apiService.getDashboardAnalytics(apiRange),
+        apiService.getJournalTrafficAnalytics(apiRange),
+        apiService.getAttendanceLogs(apiRange),
+      ]);
 
       setStats(statsData);
       setAnalytics(analyticsData);
@@ -161,7 +160,9 @@ export const Dashboard = () => {
       });
   }, [attendanceLogs]);
 
-  const openAttendanceLogDetails = (log: LibrarianAttendanceLogWithRelations) => {
+  const openAttendanceLogDetails = (
+    log: LibrarianAttendanceLogWithRelations,
+  ) => {
     setViewingAttendanceLog(log);
     setAttendanceLogDetailsOpen(true);
   };
@@ -375,11 +376,20 @@ export const Dashboard = () => {
         </Col>
       </Row>
 
-      <Card className="mt-6" title={t("dashboardPublicCatalogTitle")}>
+      <Card
+        className="mt-6"
+        color="white"
+        title={t("dashboardPublicCatalogTitle")}
+      >
         <Row gutter={[16, 16]} align="middle">
-          <Col xs={24} md={8}>
-            <div className="flex justify-center md:justify-start">
-              <QRCode value={catalogUrl} size={170} />
+          <Col xs={24} md={8} style={{ backgroundColor: "#fff", padding: 8 }}>
+            <div className="flex justify-center md:justify-center">
+              <QRCode
+                value={catalogUrl}
+                size={170}
+                bordered={false}
+                color="#000000"
+              />
             </div>
           </Col>
           <Col xs={24} md={16}>
@@ -606,7 +616,9 @@ export const Dashboard = () => {
               title: t("servingTime"),
               key: "slot",
               render: (_, record) =>
-                record.slot ? `${record.slot.start_time} - ${record.slot.end_time}` : "-",
+                record.slot
+                  ? `${record.slot.start_time} - ${record.slot.end_time}`
+                  : "-",
             },
             {
               title: t("serviceEvents"),
@@ -626,7 +638,10 @@ export const Dashboard = () => {
               title: t("actions"),
               key: "actions",
               render: (_, record) => (
-                <Button size="small" onClick={() => openAttendanceLogDetails(record)}>
+                <Button
+                  size="small"
+                  onClick={() => openAttendanceLogDetails(record)}
+                >
                   {t("view")}
                 </Button>
               ),
@@ -765,12 +780,16 @@ export const Dashboard = () => {
                   : "-"}
               </Descriptions.Item>
               <Descriptions.Item label={t("serviceEvents")}>
-                <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}>
+                <Typography.Paragraph
+                  style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}
+                >
                   {viewingAttendanceLog.service_events || "-"}
                 </Typography.Paragraph>
               </Descriptions.Item>
               <Descriptions.Item label={t("notes")}>
-                <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}>
+                <Typography.Paragraph
+                  style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}
+                >
                   {viewingAttendanceLog.notes || "-"}
                 </Typography.Paragraph>
               </Descriptions.Item>
