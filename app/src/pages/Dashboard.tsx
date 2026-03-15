@@ -4,9 +4,12 @@ import {
   Card,
   Col,
   DatePicker,
+  Descriptions,
+  Modal,
   Progress,
   QRCode,
   Row,
+  Space,
   Spin,
   Statistic,
   Table,
@@ -30,6 +33,7 @@ import type {
   DashboardAnalytics,
   DashboardStats,
   JournalTrafficAnalytics,
+  LibrarianAttendanceLogWithRelations,
 } from "../types/entities";
 import { useAppSettings } from "../contexts/AppSettingsContext";
 import { EChart } from "../components/charts/EChart";
@@ -42,6 +46,13 @@ export const Dashboard = () => {
   const [analytics, setAnalytics] = useState<DashboardAnalytics | null>(null);
   const [journalAnalytics, setJournalAnalytics] =
     useState<JournalTrafficAnalytics | null>(null);
+  const [attendanceLogs, setAttendanceLogs] = useState<
+    LibrarianAttendanceLogWithRelations[]
+  >([]);
+  const [attendanceLogDetailsOpen, setAttendanceLogDetailsOpen] =
+    useState(false);
+  const [viewingAttendanceLog, setViewingAttendanceLog] =
+    useState<LibrarianAttendanceLogWithRelations | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [range, setRange] = useState<[Dayjs, Dayjs]>([
@@ -66,16 +77,23 @@ export const Dashboard = () => {
 
     try {
       const apiRange = buildApiRange(selectedRange);
-      const [statsData, analyticsData, journalAnalyticsData] =
+      const [
+        statsData,
+        analyticsData,
+        journalAnalyticsData,
+        attendanceLogsData,
+      ] =
         await Promise.all([
           apiService.getDashboardStats(),
           apiService.getDashboardAnalytics(apiRange),
           apiService.getJournalTrafficAnalytics(apiRange),
+          apiService.getAttendanceLogs(apiRange),
         ]);
 
       setStats(statsData);
       setAnalytics(analyticsData);
       setJournalAnalytics(journalAnalyticsData);
+      setAttendanceLogs(attendanceLogsData || []);
     } catch (error) {
       console.error("Failed to load dashboard:", error);
       message.error(t("loadFailed"));
@@ -130,6 +148,23 @@ export const Dashboard = () => {
 
     return rows.sort((a, b) => b.user_count - a.user_count).slice(0, 18);
   }, [journalAnalytics]);
+
+  const dashboardServiceEventsRows = useMemo(() => {
+    const rows = Array.isArray(attendanceLogs) ? attendanceLogs : [];
+    return rows
+      .filter((log) => Boolean(log.service_events) || Boolean(log.notes))
+      .slice()
+      .sort((a, b) => {
+        const aKey = `${a.service_date || ""} ${a.arrival_time || ""}`;
+        const bKey = `${b.service_date || ""} ${b.arrival_time || ""}`;
+        return bKey.localeCompare(aKey);
+      });
+  }, [attendanceLogs]);
+
+  const openAttendanceLogDetails = (log: LibrarianAttendanceLogWithRelations) => {
+    setViewingAttendanceLog(log);
+    setAttendanceLogDetailsOpen(true);
+  };
 
   const getIncidentTypeLabel = (type?: string) => {
     if (type === "DAMAGED") return t("incidentTypeDamaged");
@@ -540,11 +575,61 @@ export const Dashboard = () => {
             //   dataIndex: 'late_arrivals',
             //   key: 'late_arrivals',
             // },
+            // {
+            //   title: t("punctualityTitle"),
+            //   dataIndex: "punctuality_rate",
+            //   key: "punctuality_rate",
+            //   render: (value: number) => `${value}%`,
+            // },
+          ]}
+        />
+      </Card>
+
+      <Card className="mt-6" title={t("serviceEvents")}>
+        <Table
+          rowKey="id"
+          dataSource={dashboardServiceEventsRows}
+          pagination={{ pageSize: 8 }}
+          scroll={{ x: "max-content" }}
+          columns={[
             {
-              title: t("punctualityTitle"),
-              dataIndex: "punctuality_rate",
-              key: "punctuality_rate",
-              render: (value: number) => `${value}%`,
+              title: t("countDate"),
+              dataIndex: "service_date",
+              key: "service_date",
+            },
+            {
+              title: t("fullName"),
+              key: "user",
+              render: (_, record) => record.user?.full_name || "-",
+            },
+            {
+              title: t("servingTime"),
+              key: "slot",
+              render: (_, record) =>
+                record.slot ? `${record.slot.start_time} - ${record.slot.end_time}` : "-",
+            },
+            {
+              title: t("serviceEvents"),
+              dataIndex: "service_events",
+              key: "service_events",
+              ellipsis: true,
+              render: (value) => value || "-",
+            },
+            {
+              title: t("notes"),
+              dataIndex: "notes",
+              key: "notes",
+              ellipsis: true,
+              render: (value) => value || "-",
+            },
+            {
+              title: t("actions"),
+              key: "actions",
+              render: (_, record) => (
+                <Button size="small" onClick={() => openAttendanceLogDetails(record)}>
+                  {t("view")}
+                </Button>
+              ),
             },
           ]}
         />
@@ -655,6 +740,44 @@ export const Dashboard = () => {
           </>
         )}
       </Card>
+
+      <Modal
+        title={t("attendanceLogDetailsTitle")}
+        open={attendanceLogDetailsOpen}
+        footer={null}
+        onCancel={() => {
+          setAttendanceLogDetailsOpen(false);
+          setViewingAttendanceLog(null);
+        }}
+      >
+        {viewingAttendanceLog ? (
+          <Space direction="vertical" style={{ width: "100%" }} size="middle">
+            <Descriptions column={1} size="small" bordered>
+              <Descriptions.Item label={t("countDate")}>
+                {viewingAttendanceLog.service_date || "-"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("fullName")}>
+                {viewingAttendanceLog.user?.full_name || "-"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("servingTime")}>
+                {viewingAttendanceLog.slot
+                  ? `${viewingAttendanceLog.slot.start_time} - ${viewingAttendanceLog.slot.end_time}`
+                  : "-"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("serviceEvents")}>
+                <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}>
+                  {viewingAttendanceLog.service_events || "-"}
+                </Typography.Paragraph>
+              </Descriptions.Item>
+              <Descriptions.Item label={t("notes")}>
+                <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}>
+                  {viewingAttendanceLog.notes || "-"}
+                </Typography.Paragraph>
+              </Descriptions.Item>
+            </Descriptions>
+          </Space>
+        ) : null}
+      </Modal>
     </div>
   );
 };

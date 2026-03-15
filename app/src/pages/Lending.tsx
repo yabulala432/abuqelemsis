@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   DatePicker,
+  Descriptions,
   Form,
   Input,
   Modal,
@@ -14,6 +15,7 @@ import {
   Table,
   Tabs,
   Tag,
+  Typography,
   message,
 } from "antd";
 import dayjs from "dayjs";
@@ -50,6 +52,11 @@ export const Lending = () => {
   const [loans, setLoans] = useState<BookLoanWithRelations[]>([]);
   const [incidents, setIncidents] = useState<BookIncidentWithRelations[]>([]);
 
+  const [loanDetailsModalOpen, setLoanDetailsModalOpen] = useState(false);
+  const [viewingLoan, setViewingLoan] = useState<BookLoanWithRelations | null>(
+    null,
+  );
+
   const [loanCopies, setLoanCopies] = useState<LendingBookCopy[]>([]);
   const [incidentCopies, setIncidentCopies] = useState<LendingBookCopy[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
@@ -80,6 +87,10 @@ export const Lending = () => {
   const [resolvingIncident, setResolvingIncident] =
     useState<BookIncidentWithRelations | null>(null);
   const [resolveForm] = Form.useForm();
+
+  const [incidentDetailsModalOpen, setIncidentDetailsModalOpen] = useState(false);
+  const [viewingIncident, setViewingIncident] =
+    useState<BookIncidentWithRelations | null>(null);
 
   useEffect(() => {
     loadInitial();
@@ -342,6 +353,11 @@ export const Lending = () => {
     }
   };
 
+  const openLoanDetailsModal = (loan: BookLoanWithRelations) => {
+    setViewingLoan(loan);
+    setLoanDetailsModalOpen(true);
+  };
+
   const submitIncident = async () => {
     try {
       const values = await incidentForm.validateFields();
@@ -374,6 +390,11 @@ export const Lending = () => {
       resolved_at: dayjs(),
     });
     setResolveModalOpen(true);
+  };
+
+  const openIncidentDetailsModal = (incident: BookIncidentWithRelations) => {
+    setViewingIncident(incident);
+    setIncidentDetailsModalOpen(true);
   };
 
   const submitResolveIncident = async () => {
@@ -468,6 +489,13 @@ export const Lending = () => {
       render: (value) => value || "-",
     },
     {
+      title: t("notes"),
+      dataIndex: "notes",
+      key: "notes",
+      ellipsis: true,
+      render: (value) => value || "-",
+    },
+    {
       title: t("status"),
       dataIndex: "status",
       key: "status",
@@ -501,14 +529,21 @@ export const Lending = () => {
       key: "actions",
       render: (_, record) =>
         record.status === "BORROWED" ? (
-          <Popconfirm
-            title={t("returnBookConfirm")}
-            onConfirm={() => submitReturnLoan(record)}
-          >
-            <Button size="small">{t("markReturnedTitle")}</Button>
-          </Popconfirm>
+          <Space>
+            <Popconfirm
+              title={t("returnBookConfirm")}
+              onConfirm={() => submitReturnLoan(record)}
+            >
+              <Button size="small">{t("markReturnedTitle")}</Button>
+            </Popconfirm>
+            <Button size="small" onClick={() => openLoanDetailsModal(record)}>
+              {t("view")}
+            </Button>
+          </Space>
         ) : (
-          "-"
+          <Button size="small" onClick={() => openLoanDetailsModal(record)}>
+            {t("view")}
+          </Button>
         ),
     },
   ];
@@ -559,11 +594,18 @@ export const Lending = () => {
       key: "actions",
       render: (_, record) =>
         record.resolved ? (
-          "-"
-        ) : (
-          <Button size="small" onClick={() => openResolveModal(record)}>
-            {t("resolveTitle")}
+          <Button size="small" onClick={() => openIncidentDetailsModal(record)}>
+            {t("view")}
           </Button>
+        ) : (
+          <Space>
+            <Button size="small" onClick={() => openResolveModal(record)}>
+              {t("resolveTitle")}
+            </Button>
+            <Button size="small" onClick={() => openIncidentDetailsModal(record)}>
+              {t("view")}
+            </Button>
+          </Space>
         ),
     },
   ];
@@ -949,6 +991,120 @@ export const Lending = () => {
             <Input.TextArea rows={3} />
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        title={t("incidentDetailsTitle")}
+        open={incidentDetailsModalOpen}
+        footer={null}
+        onCancel={() => {
+          setIncidentDetailsModalOpen(false);
+          setViewingIncident(null);
+        }}
+      >
+        {viewingIncident ? (
+          <Descriptions column={1} size="small" bordered>
+            <Descriptions.Item label={t("bookCopyTitle")}>
+              {(() => {
+                const book = viewingIncident.book_copy?.book;
+                const copy = viewingIncident.book_copy;
+                const suffix = copy?.copy_label ? ` (${copy.copy_label})` : "";
+                return book ? `${book.code} - ${book.title}${suffix}` : "-";
+              })()}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("incidentTypeTitle")}>
+              <Tag color={incidentColors[viewingIncident.incident_type] || "default"}>
+                {getIncidentTypeLabel(viewingIncident.incident_type)}
+              </Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label={t("incidentDateTitle")}>
+              {viewingIncident.incident_date || "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("reportedByTitle")}>
+              {viewingIncident.reported_by_user?.full_name || "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("status")}>
+              {viewingIncident.resolved ? (
+                <Tag color="success">{t("resolvedTitle")}</Tag>
+              ) : (
+                <Tag color="warning">{t("openTitle")}</Tag>
+              )}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("description")}>
+              <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}>
+                {viewingIncident.description || "-"}
+              </Typography.Paragraph>
+            </Descriptions.Item>
+            <Descriptions.Item label={t("actionTakenTitle")}>
+              <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}>
+                {viewingIncident.action_taken || "-"}
+              </Typography.Paragraph>
+            </Descriptions.Item>
+            <Descriptions.Item label={t("resolvedAtTitle")}>
+              {viewingIncident.resolved_at
+                ? dayjs(viewingIncident.resolved_at).format("YYYY-MM-DD HH:mm")
+                : "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("resolutionNotesTitle")}>
+              <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}>
+                {viewingIncident.resolved_notes || "-"}
+              </Typography.Paragraph>
+            </Descriptions.Item>
+          </Descriptions>
+        ) : null}
+      </Modal>
+
+      <Modal
+        title={t("loanDetailsTitle")}
+        open={loanDetailsModalOpen}
+        footer={null}
+        onCancel={() => {
+          setLoanDetailsModalOpen(false);
+          setViewingLoan(null);
+        }}
+      >
+        {viewingLoan ? (
+          <Descriptions column={1} size="small" bordered>
+            <Descriptions.Item label={t("borrowerTitle")}>
+              {viewingLoan.borrower?.full_name || "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("bookCopyTitle")}>
+              {(() => {
+                const book = viewingLoan.book_copy?.book;
+                const copy = viewingLoan.book_copy;
+                const suffix = copy?.copy_label ? ` (${copy.copy_label})` : "";
+                return book ? `${book.code} - ${book.title}${suffix}` : "-";
+              })()}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("issueDateTitle")}>
+              {viewingLoan.issue_date || "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("dueDateTitle")}>
+              {viewingLoan.due_date || "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("status")}>
+              {getLoanStatusLabel(viewingLoan.status)}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("issuedByTitle")}>
+              {viewingLoan.issued_by_user?.full_name || "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("returnedAtTitle")}>
+              {viewingLoan.returned_at
+                ? dayjs(viewingLoan.returned_at).format("YYYY-MM-DD HH:mm")
+                : "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("returnedByTitle")}>
+              {viewingLoan.returned_by_user?.full_name || "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("notes")}>
+              <Typography.Paragraph
+                style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}
+              >
+                {viewingLoan.notes || "-"}
+              </Typography.Paragraph>
+            </Descriptions.Item>
+          </Descriptions>
+        ) : null}
       </Modal>
     </div>
   );
