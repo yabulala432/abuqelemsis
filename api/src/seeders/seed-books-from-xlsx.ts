@@ -11,6 +11,10 @@ import BookCopyFactory, {
 import BookContentFactory, {
   BookContent,
 } from "../modules/book-content/book-content.model";
+import {
+  normalizeEthiopicEquivalents,
+  normalizeEthiopicEquivalentsNullable,
+} from "../utils/ethiopic-normalize";
 
 const EXCEL_PATH = path.resolve(
   "/home/yeabsira/Documents/Side-Project/abuqelemsis/main_data.xlsx",
@@ -346,7 +350,9 @@ async function seedFromExcel() {
     const booksToCreate = bookDrafts.map((draft) => ({
       code: draft.code,
       title: draft.title,
+      title_norm: normalizeEthiopicEquivalents(draft.title),
       author: draft.author,
+      author_norm: normalizeEthiopicEquivalentsNullable(draft.author),
       publisher: draft.publisher,
       published_year: draft.published_year,
       translator: draft.translator,

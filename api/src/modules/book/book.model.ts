@@ -12,7 +12,9 @@ interface BookAttributes {
   id: string;
   code: string;
   title: string;
+  title_norm?: string | null;
   author?: string | null;
+  author_norm?: string | null;
   publisher?: string | null;
   published_year?: string | null;
   translator?: string | null;
@@ -54,7 +56,9 @@ export class Book
   public id!: string;
   public code!: string;
   public title!: string;
+  public title_norm?: string | null;
   public author?: string | null;
+  public author_norm?: string | null;
   public publisher?: string | null;
   public published_year?: string | null;
   public translator?: string | null;
@@ -105,7 +109,15 @@ export default (sequelize: Sequelize): typeof Book => {
         type: DataTypes.STRING(255),
         allowNull: false,
       },
+      title_norm: {
+        type: DataTypes.STRING(255),
+        allowNull: true,
+      },
       author: {
+        type: DataTypes.STRING(255),
+        allowNull: true,
+      },
+      author_norm: {
         type: DataTypes.STRING(255),
         allowNull: true,
       },

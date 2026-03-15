@@ -4,6 +4,10 @@ import * as XLSX from "xlsx";
 import { BadRequestError } from "../../errors/errors";
 import { BaseService } from "../../shared/base.service";
 import sequelize from "../../shared/sequelize";
+import {
+  normalizeEthiopicEquivalents,
+  normalizeEthiopicEquivalentsNullable,
+} from "../../utils/ethiopic-normalize";
 import { Book } from "./book.model";
 import { Content } from "../content/content.model";
 import { Section } from "../section/section.model";
@@ -461,6 +465,16 @@ export class BookService extends BaseService<Book> {
     if ("total_copies" in bookData) {
       delete bookData.total_copies;
     }
+
+    if (typeof bookData.title === "string") {
+      bookData.title_norm = normalizeEthiopicEquivalents(bookData.title);
+    }
+    if (bookData.author !== undefined) {
+      bookData.author_norm = normalizeEthiopicEquivalentsNullable(
+        bookData.author,
+      );
+    }
+
     const acquisitionEntries = Array.isArray(bookData.acquisition_entries)
       ? normalizeAcquisitionEntries(bookData.acquisition_entries)
       : hasLegacyAcquisitionFields(bookData)
@@ -494,6 +508,16 @@ export class BookService extends BaseService<Book> {
     if ("total_copies" in bookData) {
       delete bookData.total_copies;
     }
+
+    if (typeof bookData.title === "string") {
+      bookData.title_norm = normalizeEthiopicEquivalents(bookData.title);
+    }
+    if (bookData.author !== undefined) {
+      bookData.author_norm = normalizeEthiopicEquivalentsNullable(
+        bookData.author,
+      );
+    }
+
     return sequelize.transaction(async (transaction) => {
       const book = await Book.findByPk(id, { transaction });
       if (!book) return null;
@@ -532,11 +556,15 @@ export class BookService extends BaseService<Book> {
   async findAll(filters: any = {}) {
     const { search, content_id, sort_by, sort_order, ...rest } = filters;
     const where: any = { ...rest };
-    if (search) {
+    const rawSearch = search == null ? null : String(search).trim();
+    if (rawSearch) {
+      const normalizedSearch = normalizeEthiopicEquivalents(rawSearch);
       where[Op.or] = [
-        { title: { [Op.iLike]: `%${search}%` } },
-        { author: { [Op.iLike]: `%${search}%` } },
-        { code: { [Op.iLike]: `%${search}%` } },
+        { title_norm: { [Op.iLike]: `%${normalizedSearch}%` } },
+        { author_norm: { [Op.iLike]: `%${normalizedSearch}%` } },
+        { title: { [Op.iLike]: `%${rawSearch}%` } },
+        { author: { [Op.iLike]: `%${rawSearch}%` } },
+        { code: { [Op.iLike]: `%${rawSearch}%` } },
       ];
     }
 
@@ -560,11 +588,15 @@ export class BookService extends BaseService<Book> {
     const offset = (page - 1) * limit;
     const { search, content_id, sort_by, sort_order, ...rest } = filters;
     const where: any = { ...rest };
-    if (search) {
+    const rawSearch = search == null ? null : String(search).trim();
+    if (rawSearch) {
+      const normalizedSearch = normalizeEthiopicEquivalents(rawSearch);
       where[Op.or] = [
-        { title: { [Op.iLike]: `%${search}%` } },
-        { author: { [Op.iLike]: `%${search}%` } },
-        { code: { [Op.iLike]: `%${search}%` } },
+        { title_norm: { [Op.iLike]: `%${normalizedSearch}%` } },
+        { author_norm: { [Op.iLike]: `%${normalizedSearch}%` } },
+        { title: { [Op.iLike]: `%${rawSearch}%` } },
+        { author: { [Op.iLike]: `%${rawSearch}%` } },
+        { code: { [Op.iLike]: `%${rawSearch}%` } },
       ];
     }
 
@@ -731,7 +763,9 @@ export class BookService extends BaseService<Book> {
             {
               code: draft.code,
               title: draft.title,
+              title_norm: normalizeEthiopicEquivalents(draft.title),
               author: draft.author,
+              author_norm: normalizeEthiopicEquivalentsNullable(draft.author),
               publisher: draft.publisher,
               published_year: draft.published_year,
               translator: draft.translator,
@@ -765,6 +799,10 @@ export class BookService extends BaseService<Book> {
           await book.update(
             {
               author: draft.author ?? book.author ?? null,
+              author_norm:
+                draft.author !== null && draft.author !== undefined
+                  ? normalizeEthiopicEquivalentsNullable(draft.author)
+                  : book.author_norm ?? normalizeEthiopicEquivalentsNullable(book.author),
               publisher: draft.publisher ?? book.publisher ?? null,
               published_year: draft.published_year ?? book.published_year ?? null,
               translator: draft.translator ?? book.translator ?? null,
@@ -783,6 +821,8 @@ export class BookService extends BaseService<Book> {
                 mergedEntries.length,
                 1,
               ),
+              title_norm:
+                book.title_norm ?? normalizeEthiopicEquivalents(book.title),
             },
             { transaction },
           );
