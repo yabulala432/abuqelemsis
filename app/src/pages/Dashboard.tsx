@@ -352,10 +352,13 @@ export const Dashboard = () => {
               {t("dashboardPublicCatalogHint")}
             </Typography.Text>
             <div className="mt-3 flex gap-2 flex-wrap">
-              <Button type="primary" onClick={() => window.open(catalogUrl, "_blank")}>
+              <Button
+                type="primary"
+                onClick={() => window.open(catalogUrl, "_blank")}
+              >
                 {t("openPublicCatalog")}
               </Button>
-              <Button
+              {/* <Button
                 icon={<CopyOutlined />}
                 onClick={async () => {
                   try {
@@ -367,7 +370,7 @@ export const Dashboard = () => {
                 }}
               >
                 {t("copyPublicCatalogLink")}
-              </Button>
+              </Button> */}
             </div>
             <Typography.Text className="mt-2 block" code>
               {catalogUrl}

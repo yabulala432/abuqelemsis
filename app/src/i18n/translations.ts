@@ -77,6 +77,7 @@ export const translations = {
     publicCatalogSearchPlaceholder: "Search by title, author, or code",
     publicCatalogSelectSectionToView:
       "Select a section, content, or search to view books.",
+    publicCatalogNoResults: "No books found.",
     dashboardPublicCatalogTitle: "Public Catalog QR",
     dashboardPublicCatalogHint: "Users can scan this to open the catalog.",
     openPublicCatalog: "Open Catalog",
@@ -371,6 +372,7 @@ export const translations = {
     publicCatalogSearchPlaceholder: "በርዕስ፣ በደራሲ ወይም በኮድ ይፈልጉ",
     publicCatalogSelectSectionToView:
       "መጽሐፍትን ለማየት ክፍል ወይም ይዘት ይምረጡ ወይም ይፈልጉ።",
+    publicCatalogNoResults: "ምንም መጽሐፍ አልተገኘም።",
     dashboardPublicCatalogTitle: "Public Catalog QR",
     dashboardPublicCatalogHint: "Users can scan this to open the catalog.",
     openPublicCatalog: "Open Catalog",

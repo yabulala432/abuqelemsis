@@ -1,5 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
-import { Card, Input, Select, Space, Switch, Table, Typography, message } from "antd";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Card,
+  Grid,
+  Input,
+  Pagination,
+  Select,
+  Switch,
+  Table,
+  Tag,
+  Typography,
+  message,
+} from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type {
   SorterResult,
@@ -15,6 +26,9 @@ type Row = BookWithRelations;
 export const PublicCatalog = () => {
   const { language, setLanguage, themeMode, setThemeMode, t } =
     useAppSettings();
+
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
 
   const [sections, setSections] = useState<Section[]>([]);
   const [loadingSections, setLoadingSections] = useState(false);
@@ -35,6 +49,8 @@ export const PublicCatalog = () => {
     limit: number;
     total: number;
   }>({ page: 1, limit: 20, total: 0 });
+
+  const mobileScrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     void loadSections();
@@ -129,42 +145,40 @@ export const PublicCatalog = () => {
     [contents],
   );
 
-  const columns = useMemo<ColumnsType<Row>>(
-    () => {
-      const orderFor = (columnKey: string) => {
-        if (sortBy !== columnKey) return null;
-        return sortOrder === "desc" ? "descend" : "ascend";
-      };
+  const columns = useMemo<ColumnsType<Row>>(() => {
+    const orderFor = (columnKey: string) => {
+      if (sortBy !== columnKey) return null;
+      return sortOrder === "desc" ? "descend" : "ascend";
+    };
 
-      return [
-        {
-          title: t("code"),
-          dataIndex: "code",
-          key: "code",
-          width: 140,
-          sorter: true,
-          sortOrder: orderFor("code"),
-        },
-        {
-          title: t("title"),
-          dataIndex: "title",
-          key: "title",
-          sorter: true,
-          sortOrder: orderFor("title"),
-        },
-        {
-          title: t("author"),
-          dataIndex: "author",
-          key: "author",
-          width: 220,
-          sorter: true,
-          sortOrder: orderFor("author"),
-          render: (value: string | null) => value || "-",
-        },
-      ];
-    },
-    [t, sortBy, sortOrder],
-  );
+    return [
+      {
+        title: t("code"),
+        dataIndex: "code",
+        key: "code",
+        width: isMobile ? 110 : 140,
+        sorter: true,
+        sortOrder: orderFor("code"),
+      },
+      {
+        title: t("title"),
+        dataIndex: "title",
+        key: "title",
+        sorter: true,
+        sortOrder: orderFor("title"),
+      },
+      {
+        title: t("author"),
+        dataIndex: "author",
+        key: "author",
+        width: 220,
+        sorter: true,
+        sortOrder: orderFor("author"),
+        responsive: ["md"],
+        render: (value: string | null) => value || "-",
+      },
+    ];
+  }, [t, sortBy, sortOrder, isMobile]);
 
   const handleTableChange = (
     nextPagination: TablePaginationConfig,
@@ -200,115 +214,211 @@ export const PublicCatalog = () => {
   return (
     <div className="max-w-5xl mx-auto p-4 md:p-8">
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div>
-          <Typography.Title level={2} style={{ marginBottom: 0 }}>
+        {/* <div>
+          <Typography.Title level={4} style={{ marginBottom: 0 }}>
             {t("publicCatalogTitle")}
           </Typography.Title>
-          <Typography.Text type="secondary">
-            {t("publicCatalogSubtitle")}
-          </Typography.Text>
-        </div>
+          </div> */}
+        <Typography.Text type="secondary">
+          {t("publicCatalogSubtitle")}
+        </Typography.Text>
 
-        <Space size="middle" wrap>
-          <span className="font-medium">{t("language")}:</span>
-          <Select
-            value={language}
-            onChange={(value) => setLanguage(value as "en" | "am")}
-            style={{ width: 130 }}
-            options={[
-              { value: "en", label: t("english") },
-              { value: "am", label: t("amharic") },
-            ]}
-          />
-          <span className="font-medium">{t("theme")}:</span>
-          <Switch
-            checked={themeMode === "dark"}
-            checkedChildren={t("dark")}
-            unCheckedChildren={t("light")}
-            onChange={(checked) => setThemeMode(checked ? "dark" : "light")}
-          />
-        </Space>
-      </div>
-
-      <div className="app-main-content p-4 md:p-6 rounded-lg shadow-sm">
-        <Card>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div>
-              <div className="mb-1 font-medium">{t("filterBySection")}</div>
+        <div className={isMobile ? "w-full" : undefined}>
+          <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-end md:gap-4">
+            <div className="flex items-center gap-2 w-full md:w-auto">
+              <span className="font-medium">{t("language")}:</span>
               <Select
-                showSearch
-                allowClear
-                optionFilterProp="label"
-                placeholder={t("publicCatalogPickSectionHint")}
-                value={sectionId}
-                loading={loadingSections}
-                options={sectionOptions}
-                onChange={(value) => {
-                  setSectionId(value || undefined);
-                  setPagination((prev) => ({ ...prev, page: 1 }));
-                  void loadBooks({ page: 1, sectionId: value || undefined });
-                }}
-                style={{ width: "100%" }}
+                value={language}
+                onChange={(value) => setLanguage(value as "en" | "am")}
+                style={isMobile ? { flex: 1, minWidth: 0 } : { width: 130 }}
+                options={[
+                  { value: "en", label: t("english") },
+                  { value: "am", label: t("amharic") },
+                ]}
               />
-            </div>
+              {/* </div>
 
-            <div>
-              <div className="mb-1 font-medium">{t("filterByContent")}</div>
-              <Select
-                showSearch
-                allowClear
-                optionFilterProp="label"
-                placeholder={t("filterByContent")}
-                value={contentId}
-                loading={loadingContents}
-                options={contentOptions}
-                onChange={(value) => {
-                  setContentId(value || undefined);
-                  setPagination((prev) => ({ ...prev, page: 1 }));
-                  void loadBooks({ page: 1, contentId: value || undefined });
-                }}
-                style={{ width: "100%" }}
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <div className="mb-1 font-medium">{t("searchBooks")}</div>
-              <Input.Search
-                allowClear
-                placeholder={t("publicCatalogSearchPlaceholder")}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                onSearch={(value) => {
-                  setSearch(value);
-                  setPagination((prev) => ({ ...prev, page: 1 }));
-                  void loadBooks({ page: 1, search: value });
-                }}
+            <div className="flex items-center gap-2 w-full md:w-auto"> */}
+              <span className="font-medium">{t("theme")}:</span>
+              <Switch
+                checked={themeMode === "dark"}
+                checkedChildren={t("dark")}
+                unCheckedChildren={t("light")}
+                onChange={(checked) => setThemeMode(checked ? "dark" : "light")}
               />
             </div>
           </div>
-        </Card>
+        </div>
+      </div>
 
-        <Card className="mt-4">
-          {!shouldShowTable ? (
-            <Typography.Text type="secondary">
-              {t("publicCatalogSelectSectionToView")}
-            </Typography.Text>
-          ) : (
-            <Table
-              rowKey="id"
-              loading={loadingBooks}
-              columns={columns}
-              dataSource={rows}
-              onChange={handleTableChange}
-              pagination={{
-                current: pagination.page,
-                pageSize: pagination.limit,
-                total: pagination.total,
-                showSizeChanger: true,
-              }}
-            />
-          )}
-        </Card>
+      <div className="app-main-content p-4 md:p-6 rounded-lg shadow-sm">
+        <div
+          ref={isMobile ? mobileScrollContainerRef : undefined}
+          className={
+            isMobile
+              ? "max-h-[calc(100vh-220px)] overflow-y-auto pr-1"
+              : undefined
+          }
+        >
+          <div
+            className={
+              isMobile ? "sticky top-0 z-10 bg-inherit pb-3" : undefined
+            }
+          >
+            <Card size={isMobile ? "small" : undefined}>
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div>
+                  <div className="mb-1 font-medium">{t("filterBySection")}</div>
+                  <Select
+                    showSearch
+                    allowClear
+                    optionFilterProp="label"
+                    placeholder={t("publicCatalogPickSectionHint")}
+                    value={sectionId}
+                    loading={loadingSections}
+                    options={sectionOptions}
+                    onChange={(value) => {
+                      setSectionId(value || undefined);
+                      setRows([]);
+                      setPagination((prev) => ({ ...prev, page: 1 }));
+                      void loadBooks({
+                        page: 1,
+                        sectionId: value || undefined,
+                      });
+                    }}
+                    style={{ width: "100%" }}
+                  />
+                </div>
+
+                <div>
+                  <div className="mb-1 font-medium">{t("filterByContent")}</div>
+                  <Select
+                    showSearch
+                    allowClear
+                    optionFilterProp="label"
+                    placeholder={t("filterByContent")}
+                    value={contentId}
+                    loading={loadingContents}
+                    options={contentOptions}
+                    onChange={(value) => {
+                      setContentId(value || undefined);
+                      setRows([]);
+                      setPagination((prev) => ({ ...prev, page: 1 }));
+                      void loadBooks({
+                        page: 1,
+                        contentId: value || undefined,
+                      });
+                    }}
+                    style={{ width: "100%" }}
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <div className="mb-1 font-medium">{t("searchBooks")}</div>
+                  <Input.Search
+                    allowClear
+                    placeholder={t("publicCatalogSearchPlaceholder")}
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    onSearch={(value) => {
+                      setSearch(value);
+                      setRows([]);
+                      setPagination((prev) => ({ ...prev, page: 1 }));
+                      void loadBooks({ page: 1, search: value });
+                    }}
+                  />
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          <Card
+            className={isMobile ? "mt-0" : "mt-4"}
+            size={isMobile ? "small" : undefined}
+            loading={
+              shouldShowTable && isMobile && loadingBooks && rows.length === 0
+            }
+          >
+            {!shouldShowTable ? (
+              <Typography.Text type="secondary">
+                {t("publicCatalogSelectSectionToView")}
+              </Typography.Text>
+            ) : isMobile ? (
+              <div className="flex flex-col gap-3">
+                {rows.length === 0 && !loadingBooks ? (
+                  <Typography.Text type="secondary">
+                    {t("publicCatalogNoResults")}
+                  </Typography.Text>
+                ) : (
+                  <>
+                    {rows.map((row) => (
+                      <Card key={row.id} size="small">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <Typography.Text
+                              strong
+                              className="block"
+                              ellipsis={{ tooltip: row.title }}
+                            >
+                              {row.title}
+                            </Typography.Text>
+                            <Typography.Text
+                              type="secondary"
+                              className="block"
+                              ellipsis={{ tooltip: row.author || "-" }}
+                            >
+                              {t("author")}: {row.author || "-"}
+                            </Typography.Text>
+                          </div>
+                          <Tag className="shrink-0">{row.code}</Tag>
+                        </div>
+                      </Card>
+                    ))}
+
+                    {pagination.total > 0 && (
+                      <div className="flex justify-center pt-1">
+                        <Pagination
+                          size="small"
+                          current={pagination.page}
+                          pageSize={pagination.limit}
+                          total={pagination.total}
+                          showSizeChanger={false}
+                          responsive
+                          disabled={loadingBooks}
+                          onChange={(page, pageSize) => {
+                            mobileScrollContainerRef.current?.scrollTo({
+                              top: 0,
+                              behavior: "smooth",
+                            });
+                            void loadBooks({ page, limit: pageSize });
+                          }}
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table
+                  rowKey="id"
+                  loading={loadingBooks}
+                  columns={columns}
+                  dataSource={rows}
+                  onChange={handleTableChange}
+                  size={isMobile ? "small" : "middle"}
+                  scroll={{ x: "max-content" }}
+                  pagination={{
+                    current: pagination.page,
+                    pageSize: pagination.limit,
+                    total: pagination.total,
+                    showSizeChanger: true,
+                  }}
+                />
+              </div>
+            )}
+          </Card>
+        </div>
       </div>
     </div>
   );

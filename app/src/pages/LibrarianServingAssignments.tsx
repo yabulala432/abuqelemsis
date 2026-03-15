@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Select, Space, Table, message } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
-import { apiService } from '../services/api.service';
-import type { LibrarianAttendanceSlotWithUser, User } from '../types/entities';
-import { useAppSettings } from '../contexts/AppSettingsContext';
+import { useEffect, useMemo, useState } from "react";
+import { Alert, Button, Card, Select, Space, Table, message } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import { apiService } from "../services/api.service";
+import type { LibrarianAttendanceSlotWithUser, User } from "../types/entities";
+import { useAppSettings } from "../contexts/AppSettingsContext";
 
-type AssignableUser = Pick<User, 'id' | 'full_name' | 'email' | 'role'>;
+type AssignableUser = Pick<User, "id" | "full_name" | "email" | "role">;
 type StaticServingSlot = {
   id: string;
   day_of_week: number;
@@ -19,41 +19,46 @@ type ServingSlotRow = StaticServingSlot & {
 };
 
 const dayLabels = (t: (key: any) => string) => [
-  { value: 0, label: t('sunday') },
-  { value: 1, label: t('monday') },
-  { value: 2, label: t('tuesday') },
-  { value: 3, label: t('wednesday') },
-  { value: 4, label: t('thursday') },
-  { value: 5, label: t('friday') },
-  { value: 6, label: t('saturday') },
+  { value: 0, label: t("sunday") },
+  { value: 1, label: t("monday") },
+  { value: 2, label: t("tuesday") },
+  { value: 3, label: t("wednesday") },
+  { value: 4, label: t("thursday") },
+  { value: 5, label: t("friday") },
+  { value: 6, label: t("saturday") },
 ];
 
 const WEEKDAY_SLOTS = [
-  { start_time: '10:00', end_time: '12:00' },
-  { start_time: '12:00', end_time: '14:00' },
+  { start_time: "10:00", end_time: "12:00" },
+  { start_time: "12:00", end_time: "14:00" },
 ];
 
 const WEEKEND_SLOTS = [
-  { start_time: '04:00', end_time: '06:00' },
-  { start_time: '06:00', end_time: '08:00' },
-  { start_time: '08:00', end_time: '10:00' },
-  { start_time: '10:00', end_time: '12:00' },
-  { start_time: '12:00', end_time: '14:00' },
+  { start_time: "04:00", end_time: "06:00" },
+  { start_time: "06:00", end_time: "08:00" },
+  { start_time: "08:00", end_time: "10:00" },
+  { start_time: "10:00", end_time: "12:00" },
+  { start_time: "12:00", end_time: "14:00" },
 ];
 
-const STATIC_SERVING_SLOTS: StaticServingSlot[] = [0, 1, 2, 3, 4, 5, 6].flatMap((day) => {
-  const source = day === 0 || day === 6 ? WEEKEND_SLOTS : WEEKDAY_SLOTS;
-  return source.map((slot, index) => ({
-    id: `${day}-${slot.start_time}-${slot.end_time}`,
-    day_of_week: day,
-    start_time: slot.start_time,
-    end_time: slot.end_time,
-    sort_order: index,
-  }));
-});
+const STATIC_SERVING_SLOTS: StaticServingSlot[] = [0, 1, 2, 3, 4, 5, 6].flatMap(
+  (day) => {
+    const source = day === 0 || day === 6 ? WEEKEND_SLOTS : WEEKDAY_SLOTS;
+    return source.map((slot, index) => ({
+      id: `${day}-${slot.start_time}-${slot.end_time}`,
+      day_of_week: day,
+      start_time: slot.start_time,
+      end_time: slot.end_time,
+      sort_order: index,
+    }));
+  },
+);
 
-const getSlotKey = (slot: { day_of_week: number; start_time: string; end_time: string }) =>
-  `${slot.day_of_week}-${slot.start_time}-${slot.end_time}`;
+const getSlotKey = (slot: {
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+}) => `${slot.day_of_week}-${slot.start_time}-${slot.end_time}`;
 
 const normalizeAssignedIds = (slot: LibrarianAttendanceSlotWithUser) => {
   const ids = Array.isArray(slot.assigned_user_ids)
@@ -88,7 +93,9 @@ export const LibrarianServingAssignments = () => {
 
       const fixedTemplate = templatesData[0];
       const templateSlots = fixedTemplate?.slots || [];
-      const slotByKey = new Map(templateSlots.map((slot) => [getSlotKey(slot), slot]));
+      const slotByKey = new Map(
+        templateSlots.map((slot) => [getSlotKey(slot), slot]),
+      );
 
       const mergedSlots: ServingSlotRow[] = STATIC_SERVING_SLOTS.map((slot) => {
         const dbSlot = slotByKey.get(getSlotKey(slot));
@@ -100,7 +107,7 @@ export const LibrarianServingAssignments = () => {
       });
       setSlots(mergedSlots);
     } catch {
-      message.error(t('loadFailed'));
+      message.error(t("loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -129,19 +136,20 @@ export const LibrarianServingAssignments = () => {
 
   const columns: ColumnsType<ServingSlotRow> = [
     {
-      title: t('day'),
-      dataIndex: 'day_of_week',
-      key: 'day_of_week',
-      render: (value: number) => dayLabels(t).find((item) => item.value === value)?.label || value,
+      title: t("day"),
+      dataIndex: "day_of_week",
+      key: "day_of_week",
+      render: (value: number) =>
+        dayLabels(t).find((item) => item.value === value)?.label || value,
     },
     {
-      title: t('servingTime'),
-      key: 'time',
+      title: t("servingTime"),
+      key: "time",
       render: (_, record) => `${record.start_time} - ${record.end_time}`,
     },
     {
-      title: t('assignedTo'),
-      key: 'assigned',
+      title: t("assignedTo"),
+      key: "assigned",
       render: (_, record) => (
         <Select
           mode="multiple"
@@ -161,7 +169,7 @@ export const LibrarianServingAssignments = () => {
   const handleSave = async () => {
     const missingSlot = sortedSlots.find((slot) => !slot.db_slot_id);
     if (missingSlot) {
-      message.error(t('loadFailed'));
+      message.error(t("loadFailed"));
       return;
     }
 
@@ -170,13 +178,15 @@ export const LibrarianServingAssignments = () => {
       await apiService.updateAttendanceAssignments({
         assignments: sortedSlots.map((slot) => ({
           slot_id: String(slot.db_slot_id),
-          assigned_user_ids: slot.assigned_user_ids.length ? slot.assigned_user_ids : null,
+          assigned_user_ids: slot.assigned_user_ids.length
+            ? slot.assigned_user_ids
+            : null,
         })),
       });
-      message.success(t('save'));
+      message.success(t("save"));
       await loadData();
     } catch {
-      message.error(t('failedSaveContent'));
+      message.error(t("failedSaveContent"));
     } finally {
       setSaving(false);
     }
@@ -185,20 +195,25 @@ export const LibrarianServingAssignments = () => {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{t('servingAssignments')}</h1>
+        <h1 className="text-2xl font-bold">{t("servingAssignments")}</h1>
         <Space>
-          <Button type="primary" onClick={handleSave} loading={saving} disabled={loading}>
-            {t('saveAssignments')}
+          <Button
+            type="primary"
+            onClick={handleSave}
+            loading={saving}
+            disabled={loading}
+          >
+            {t("saveAssignments")}
           </Button>
         </Space>
       </div>
 
-      <Alert
+      {/* <Alert
         className="mb-4"
         type="info"
         showIcon
         message={t('servingAssignmentsStaticHint')}
-      />
+      /> */}
 
       <Card className="mb-4">
         <Table
@@ -207,7 +222,7 @@ export const LibrarianServingAssignments = () => {
           dataSource={sortedSlots}
           loading={loading}
           pagination={false}
-          scroll={{ x: 'max-content' }}
+          scroll={{ x: "max-content" }}
         />
       </Card>
     </div>
