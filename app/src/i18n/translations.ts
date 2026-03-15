@@ -91,7 +91,8 @@ export const translations = {
     bookLoansTabTitle: "Book Loans",
     bookIncidentsTabTitle: "Book Incidents",
     registerBorrowerTitle: "Register Borrower",
-    borrowerRegistrationAdminsOnly: "Only admins and super admins can register a borrower.",
+    borrowerRegistrationAdminsOnly:
+      "Only admins and super admins can register a borrower.",
     borrowerTitle: "Borrower",
     phoneTitle: "Phone",
     addressTitle: "Address",
@@ -249,8 +250,8 @@ export const translations = {
     passwordMin6: "Password must be at least 6 characters",
     selectRole: "Please select role",
 
-    loginTitle: "Library Management System",
-    adminPortal: "Admin Portal",
+    loginTitle: "Abuqlemsis Library Management System",
+    adminPortal: "Portal",
     signIn: "Sign In",
     loginSuccess: "Login successful",
     loginFailed: "Login failed",
@@ -371,12 +372,10 @@ export const translations = {
   am: {
     publicCatalog: "የህዝብ ካታሎግ",
     publicCatalogTitle: "የቤተ መጻሕፍት ካታሎግ",
-    publicCatalogSubtitle:
-      "ካታሎጉን ይፈልጉ እና በክፍል ወይም በይዘት ማጣሪያ ያድርጉ (ለንባብ ብቻ)።",
+    publicCatalogSubtitle: "ካታሎጉን ይፈልጉ እና በክፍል ወይም በይዘት ማጣሪያ ያድርጉ (ለንባብ ብቻ)።",
     publicCatalogPickSectionHint: "ክፍል ይምረጡ (አማራጭ)",
     publicCatalogSearchPlaceholder: "በርዕስ፣ በደራሲ ወይም በኮድ ይፈልጉ",
-    publicCatalogSelectSectionToView:
-      "መጽሐፍትን ለማየት ክፍል ወይም ይዘት ይምረጡ ወይም ይፈልጉ።",
+    publicCatalogSelectSectionToView: "መጽሐፍትን ለማየት ክፍል ወይም ይዘት ይምረጡ ወይም ይፈልጉ።",
     publicCatalogNoResults: "ምንም መጽሐፍ አልተገኘም።",
     dashboardPublicCatalogTitle: "Public Catalog QR",
     dashboardPublicCatalogHint: "Users can scan this to open the catalog.",
@@ -615,8 +614,8 @@ export const translations = {
     passwordMin6: "የይለፍ ቃሉ ቢያንስ 6 ቁምፊ ይኑረው",
     selectRole: "እባክዎ ሚና ይምረጡ",
 
-    loginTitle: "የቤተ-መጻሕፍት አስተዳደር ሲስተም",
-    adminPortal: "የአስተዳዳሪ መግቢያ",
+    loginTitle: "የአቡቀለምሲስ ቤተ-መጻሕፍት አስተዳደር ሲስተም",
+    adminPortal: "መግቢያ",
     signIn: "ግባ",
     loginSuccess: "በተሳካ ሁኔታ ገብተዋል",
     loginFailed: "መግባት አልተሳካም",
