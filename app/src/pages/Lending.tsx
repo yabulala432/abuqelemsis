@@ -573,7 +573,7 @@ export const Lending = () => {
       <h1 className="text-2xl font-bold mb-6">{t("lendingTitle")}</h1>
 
       <Tabs
-        defaultActiveKey="borrowers"
+        defaultActiveKey="loans"
         items={[
           {
             key: "loans",
