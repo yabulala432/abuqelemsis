@@ -17,7 +17,7 @@ import {
   message,
 } from 'antd';
 import { PlusOutlined, EditOutlined } from '@ant-design/icons';
-import dayjs from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 import type { ColumnsType } from 'antd/es/table';
 import { apiService } from '../services/api.service';
 import type {
@@ -50,7 +50,8 @@ export const LibrarianJournal = () => {
   const [schedule, setSchedule] = useState<LibrarianAttendanceSlotWithUser[]>([]);
   const [journalSchedule, setJournalSchedule] = useState<LibrarianAttendanceSlotWithUser[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
-  const [bookCopies, setBookCopies] = useState<Array<any>>([]);
+  type IncidentBookCopy = Awaited<ReturnType<typeof apiService.getLendingBookCopies>>[number];
+  const [bookCopies, setBookCopies] = useState<IncidentBookCopy[]>([]);
 
   const [loading, setLoading] = useState(false);
   const [incidentCopyLoading, setIncidentCopyLoading] = useState(false);
@@ -76,6 +77,7 @@ export const LibrarianJournal = () => {
   const watchedAttendanceDate = Form.useWatch('service_date', attendanceLogForm);
   const watchedAttendanceSlotId = Form.useWatch('slot_id', attendanceLogForm);
   const watchedIncidentSectionId = Form.useWatch('section_id', bookIncidentForm);
+  const watchedJournalServingSlotId = Form.useWatch('serving_slot_id', journalEntryForm);
 
   useEffect(() => {
     loadEverything();
@@ -90,15 +92,6 @@ export const LibrarianJournal = () => {
   const loadEverything = async () => {
     setLoading(true);
     try {
-      const requests: Array<Promise<any>> = [
-        apiService.getJournalDefinition(),
-        apiService.getAttendanceLogs(),
-        apiService.getJournalEntries(),
-        apiService.getBookIncidents(),
-        apiService.getSections(),
-        apiService.getLibrarianAssignableUsers(),
-      ];
-
       const [
         journalDefinitionData,
         attendanceLogsData,
@@ -106,8 +99,14 @@ export const LibrarianJournal = () => {
         incidentsData,
         sectionsData,
         usersData,
-      ] =
-        await Promise.all(requests);
+      ] = await Promise.all([
+        apiService.getJournalDefinition(),
+        apiService.getAttendanceLogs(),
+        apiService.getJournalEntries(),
+        apiService.getBookIncidents(),
+        apiService.getSections(),
+        apiService.getLibrarianAssignableUsers(),
+      ] as const);
 
       setJournalDefinition(journalDefinitionData);
       setAttendanceLogs(attendanceLogsData);
@@ -382,7 +381,19 @@ export const LibrarianJournal = () => {
   );
 
   const openJournalEntryModal = async (entry?: LibrarianJournalEntryWithRelations) => {
-    if (!journalFields.length) {
+    let resolvedJournalFields = journalFields;
+    if (!resolvedJournalFields.length) {
+      try {
+        const definition = await apiService.getJournalDefinition();
+        setJournalDefinition(definition);
+        resolvedJournalFields = (definition.fields || []).slice().sort((a, b) => a.sort_order - b.sort_order);
+      } catch (error) {
+        message.error(error instanceof Error ? error.message : t('loadFailed'));
+        return;
+      }
+    }
+
+    if (!resolvedJournalFields.length) {
       message.error(t('journalTemplateMissing'));
       return;
     }
@@ -397,15 +408,17 @@ export const LibrarianJournal = () => {
         user_ids: resolveJournalEntryUserIds(entry),
         notes: entry.notes || null,
         field_values: buildJournalFieldValues(
-          journalFields,
+          resolvedJournalFields,
           (entry.field_values || {}) as Record<string, unknown>,
         ),
       });
     } else {
       setEditingJournalEntry(null);
+      const currentUserId = currentUser?.id ? String(currentUser.id) : undefined;
       journalEntryForm.setFieldsValue({
         service_date: serviceDate,
-        field_values: buildJournalFieldValues(journalFields, {}),
+        ...(currentUserId ? { user_ids: [currentUserId] } : {}),
+        field_values: buildJournalFieldValues(resolvedJournalFields, {}),
       });
     }
 
@@ -458,19 +471,19 @@ export const LibrarianJournal = () => {
       journalEntryForm.resetFields();
       setEditingJournalEntry(null);
       loadJournalEntries();
-    } catch {
-      message.error(t('loadFailed'));
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : t('loadFailed'));
     }
   };
 
-  const handleJournalDateChange = async (value: any) => {
+  const handleJournalDateChange = async (value: Dayjs | null) => {
     if (!value) {
       setJournalSchedule([]);
       journalEntryForm.setFieldValue('serving_slot_id', undefined);
       return;
     }
 
-    const slots = await loadJournalSchedule(dayjs(value).format('YYYY-MM-DD'));
+    const slots = await loadJournalSchedule(value.format('YYYY-MM-DD'));
     if (slots.length === 1) {
       journalEntryForm.setFieldValue('serving_slot_id', slots[0].id);
       return;
@@ -595,6 +608,14 @@ export const LibrarianJournal = () => {
     [assignableUsers],
   );
 
+  const journalEntryRecorderOptions = useMemo(() => {
+    const users = isLibrarian ? assignableUsers.filter((user) => user.role === 'LIBRARIAN') : assignableUsers;
+    return users.map((user) => ({
+      value: user.id,
+      label: `${user.full_name} (${user.role})`,
+    }));
+  }, [assignableUsers, isLibrarian]);
+
   const resolveIncidentRecorderNames = (incident: BookIncidentWithRelations) => {
     const ids = Array.isArray(incident.reported_by_user_ids)
       ? incident.reported_by_user_ids.map((id) => String(id))
@@ -633,6 +654,45 @@ export const LibrarianJournal = () => {
     if (names.length) return names.join(', ');
     return entry.user?.full_name || '-';
   };
+
+  const selectedJournalSlot = useMemo(
+    () => journalSchedule.find((slot) => slot.id === watchedJournalServingSlotId),
+    [journalSchedule, watchedJournalServingSlotId],
+  );
+
+  useEffect(() => {
+    if (editingJournalEntry) return;
+    if (!journalEntryModalOpen) return;
+
+    const currentUserId = currentUser?.id ? String(currentUser.id) : undefined;
+    const currentSelected = journalEntryForm.getFieldValue('user_ids') as string[] | undefined;
+
+    if (currentSelected && currentSelected.length > 0) return;
+
+    if (selectedJournalSlot) {
+      const assigned = resolveAssignedUserIds(selectedJournalSlot);
+      const nextIds = isLibrarian
+        ? assigned.filter((id) => assignableUsers.some((user) => user.id === id && user.role === 'LIBRARIAN'))
+        : assigned;
+
+      if (nextIds.length) {
+        journalEntryForm.setFieldValue('user_ids', nextIds);
+        return;
+      }
+    }
+
+    if (currentUserId) {
+      journalEntryForm.setFieldValue('user_ids', [currentUserId]);
+    }
+  }, [
+    assignableUsers,
+    currentUser?.id,
+    editingJournalEntry,
+    isLibrarian,
+    journalEntryForm,
+    journalEntryModalOpen,
+    selectedJournalSlot,
+  ]);
 
   useEffect(() => {
     if (!journalFields.length) return;
@@ -1174,22 +1234,20 @@ export const LibrarianJournal = () => {
               onChange={handleJournalDateChange}
               format={(value) =>
                 formatEthiopianDateFromGregorian(value.year(), value.month() + 1, value.date())
-              }
+          }
             />
           </Form.Item>
-          {(!isLibrarian || !!editingJournalEntry) && (
-            <Form.Item name="user_ids" label={t('assignedTo')}>
-              <Select
-                mode="multiple"
-                allowClear
-                disabled={isLibrarian || !!editingJournalEntry}
-                options={assignableUsers.map((user) => ({
-                  value: user.id,
-                  label: `${user.full_name} (${user.role})`,
-                }))}
-              />
-            </Form.Item>
-          )}
+          <Form.Item name="user_ids" label={t('assignedTo')}>
+            <Select
+              mode="multiple"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              disabled={!!editingJournalEntry}
+              options={journalEntryRecorderOptions}
+              placeholder={t('assignedTo')}
+            />
+          </Form.Item>
           <Form.Item
             name="serving_slot_id"
             label={t('servingTime')}

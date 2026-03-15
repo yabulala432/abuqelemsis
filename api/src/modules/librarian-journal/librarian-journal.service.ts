@@ -933,10 +933,23 @@ export class LibrarianJournalService {
 
     if (filters.template_id) where.template_id = filters.template_id;
 
+    const sharedUserConstraint = (userId: string) => ({
+      [Op.or]: [
+        { user_id: userId },
+        {
+          field_values: {
+            [Op.contains]: {
+              _shared_user_ids: [userId],
+            },
+          },
+        },
+      ],
+    });
+
     if (!isAdminLike(currentUser.role)) {
-      where.user_id = currentUser.id;
+      Object.assign(where, sharedUserConstraint(currentUser.id));
     } else if (filters.user_id) {
-      where.user_id = filters.user_id;
+      Object.assign(where, sharedUserConstraint(filters.user_id));
     }
 
     return LibrarianJournalEntry.findAll({
@@ -977,10 +990,23 @@ export class LibrarianJournalService {
 
     if (filters.template_id) where.template_id = filters.template_id;
 
+    const sharedUserConstraint = (userId: string) => ({
+      [Op.or]: [
+        { user_id: userId },
+        {
+          field_values: {
+            [Op.contains]: {
+              _shared_user_ids: [userId],
+            },
+          },
+        },
+      ],
+    });
+
     if (!isAdminLike(currentUser.role)) {
-      where.user_id = currentUser.id;
+      Object.assign(where, sharedUserConstraint(currentUser.id));
     } else if (filters.user_id) {
-      where.user_id = filters.user_id;
+      Object.assign(where, sharedUserConstraint(filters.user_id));
     }
 
     const entries = await LibrarianJournalEntry.findAll({
@@ -1214,26 +1240,29 @@ export class LibrarianJournalService {
     const template = await this.ensureFixedJournalTemplate();
 
     let userIds: string[] = [];
-    if (isAdminLike(currentUser.role)) {
-      if (Array.isArray(payload.user_ids) && payload.user_ids.length) {
-        userIds = payload.user_ids;
-      } else if (payload.user_id) {
-        userIds = [payload.user_id];
-      } else {
-        userIds = [currentUser.id];
-      }
+    if (Array.isArray(payload.user_ids) && payload.user_ids.length) {
+      userIds = payload.user_ids;
+    } else if (payload.user_id) {
+      userIds = [payload.user_id];
     } else {
       userIds = [currentUser.id];
     }
 
     const uniqueUserIds = [...new Set(userIds.filter(Boolean))];
+    if (!isAdminLike(currentUser.role) && !uniqueUserIds.includes(currentUser.id)) {
+      uniqueUserIds.unshift(currentUser.id);
+    }
     if (!uniqueUserIds.length) {
       throw new Error("At least one user is required");
     }
 
     const validUsers = await User.findAll({
-      where: { id: { [Op.in]: uniqueUserIds } },
-      attributes: ["id"],
+      where: {
+        id: { [Op.in]: uniqueUserIds },
+        is_active: true,
+        ...(!isAdminLike(currentUser.role) ? { role: "LIBRARIAN" } : {}),
+      },
+      attributes: ["id", "role", "is_active"],
     });
     if (validUsers.length !== uniqueUserIds.length) {
       throw new Error("One or more selected users are invalid");
