@@ -1,5 +1,9 @@
 import { Router } from "express";
-import { authenticateHeader, authorize } from "../../middlewares/auth.middleware";
+import {
+  authenticateHeader,
+  authorize,
+  requireRoles,
+} from "../../middlewares/auth.middleware";
 import { LendingController } from "./lending.controller";
 
 const router = Router();
@@ -14,7 +18,7 @@ router.get(
 router.post(
   "/borrowers",
   authenticateHeader,
-  authorize("create", "lending"),
+  requireRoles("ADMIN", "SUPER_ADMIN"),
   controller.createBorrower,
 );
 router.put(
