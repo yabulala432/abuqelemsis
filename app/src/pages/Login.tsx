@@ -1,9 +1,9 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Form, Input, Button, Card, message } from 'antd';
-import { LockOutlined, MailOutlined } from '@ant-design/icons';
-import { authService } from '../services/auth.service';
-import { useAppSettings } from '../contexts/AppSettingsContext';
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Form, Input, Button, Card, message } from "antd";
+import { LockOutlined, MailOutlined } from "@ant-design/icons";
+import { authService } from "../services/auth.service";
+import { useAppSettings } from "../contexts/AppSettingsContext";
 
 export const Login = () => {
   const { t } = useAppSettings();
@@ -15,45 +15,45 @@ export const Login = () => {
     try {
       const response = await authService.login(values.email, values.password);
       authService.setToken(response.token);
-      message.success(t('loginSuccess'));
-      navigate('/dashboard');
+      message.success(t("loginSuccess"));
+      navigate("/dashboard");
     } catch (error) {
-      message.error(error instanceof Error ? error.message : t('loginFailed'));
+      message.error(error instanceof Error ? error.message : t("loginFailed"));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
+    <div className="min-h-screen flex items-center justify-center p-4">
       <Card className="w-full max-w-md shadow-lg">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-800 mb-2">{t('loginTitle')}</h1>
-          <p className="text-gray-600">{t('adminPortal')}</p>
+          <h1 className="text-3xl font-bold mb-2">{t("loginTitle")}</h1>
+          <p className="text-gray-600">{t("adminPortal")}</p>
         </div>
 
         <Form name="login" onFinish={onFinish} layout="vertical" size="large">
           <Form.Item
             name="email"
             rules={[
-              { required: true, message: t('inputYourEmail') },
-              { type: 'email', message: t('enterValidEmail') },
+              { required: true, message: t("inputYourEmail") },
+              { type: "email", message: t("enterValidEmail") },
             ]}
           >
             <Input
               prefix={<MailOutlined />}
-              placeholder={t('inputEmail')}
+              placeholder={t("inputEmail")}
               autoComplete="email"
             />
           </Form.Item>
 
           <Form.Item
             name="password"
-            rules={[{ required: true, message: t('inputYourPassword') }]}
+            rules={[{ required: true, message: t("inputYourPassword") }]}
           >
             <Input.Password
               prefix={<LockOutlined />}
-              placeholder={t('inputPassword')}
+              placeholder={t("inputPassword")}
               autoComplete="current-password"
             />
           </Form.Item>
@@ -66,7 +66,7 @@ export const Login = () => {
               block
               className="h-10"
             >
-              {t('signIn')}
+              {t("signIn")}
             </Button>
           </Form.Item>
         </Form>
