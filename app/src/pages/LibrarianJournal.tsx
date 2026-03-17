@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from "react";
 import {
   Button,
   Card,
@@ -15,11 +15,13 @@ import {
   Tabs,
   TimePicker,
   message,
-} from 'antd';
-import { PlusOutlined, EditOutlined } from '@ant-design/icons';
-import dayjs, { type Dayjs } from 'dayjs';
-import type { ColumnsType } from 'antd/es/table';
-import { apiService } from '../services/api.service';
+  Col,
+  QRCode,
+} from "antd";
+import { PlusOutlined, EditOutlined } from "@ant-design/icons";
+import dayjs, { type Dayjs } from "dayjs";
+import type { ColumnsType } from "antd/es/table";
+import { apiService } from "../services/api.service";
 import type {
   LibrarianAttendanceLogWithRelations,
   LibrarianJournalDefinition,
@@ -28,56 +30,97 @@ import type {
   BookIncidentWithRelations,
   Section,
   User,
-} from '../types/entities';
-import { useAppSettings } from '../contexts/AppSettingsContext';
-import { authService } from '../services/auth.service';
-import type { TranslationKey } from '../i18n/translations';
+} from "../types/entities";
+import { useAppSettings } from "../contexts/AppSettingsContext";
+import { authService } from "../services/auth.service";
+import type { TranslationKey } from "../i18n/translations";
 import {
   formatEthiopianDateFromGregorian,
   formatEthiopianDateFromIso,
-} from '../utils/ethiopianDate';
+} from "../utils/ethiopianDate";
 
 export const LibrarianJournal = () => {
   const { t } = useAppSettings();
   const currentUser = authService.getCurrentUser();
-  const isLibrarian = currentUser?.role === 'LIBRARIAN';
+  const isLibrarian = currentUser?.role === "LIBRARIAN";
 
-  const [journalDefinition, setJournalDefinition] = useState<LibrarianJournalDefinition | null>(null);
-  const [attendanceLogs, setAttendanceLogs] = useState<LibrarianAttendanceLogWithRelations[]>([]);
-  const [journalEntries, setJournalEntries] = useState<LibrarianJournalEntryWithRelations[]>([]);
-  const [bookIncidents, setBookIncidents] = useState<BookIncidentWithRelations[]>([]);
-  const [assignableUsers, setAssignableUsers] = useState<Array<Pick<User, 'id' | 'full_name' | 'email' | 'role'>>>([]);
-  const [schedule, setSchedule] = useState<LibrarianAttendanceSlotWithUser[]>([]);
-  const [journalSchedule, setJournalSchedule] = useState<LibrarianAttendanceSlotWithUser[]>([]);
+  const [journalDefinition, setJournalDefinition] =
+    useState<LibrarianJournalDefinition | null>(null);
+  const [attendanceLogs, setAttendanceLogs] = useState<
+    LibrarianAttendanceLogWithRelations[]
+  >([]);
+  const [journalEntries, setJournalEntries] = useState<
+    LibrarianJournalEntryWithRelations[]
+  >([]);
+  const [bookIncidents, setBookIncidents] = useState<
+    BookIncidentWithRelations[]
+  >([]);
+  const [assignableUsers, setAssignableUsers] = useState<
+    Array<Pick<User, "id" | "full_name" | "email" | "role">>
+  >([]);
+  const [schedule, setSchedule] = useState<LibrarianAttendanceSlotWithUser[]>(
+    [],
+  );
+  const [journalSchedule, setJournalSchedule] = useState<
+    LibrarianAttendanceSlotWithUser[]
+  >([]);
   const [sections, setSections] = useState<Section[]>([]);
-  type IncidentBookCopy = Awaited<ReturnType<typeof apiService.getLendingBookCopies>>[number];
+  type IncidentBookCopy = Awaited<
+    ReturnType<typeof apiService.getLendingBookCopies>
+  >[number];
   const [bookCopies, setBookCopies] = useState<IncidentBookCopy[]>([]);
 
+  const catalogUrl = useMemo(() => `${window.location.origin}/catalog`, []);
   const [loading, setLoading] = useState(false);
   const [incidentCopyLoading, setIncidentCopyLoading] = useState(false);
   const [attendanceLogModalOpen, setAttendanceLogModalOpen] = useState(false);
   const [journalEntryModalOpen, setJournalEntryModalOpen] = useState(false);
   const [bookIncidentModalOpen, setBookIncidentModalOpen] = useState(false);
 
-  const [editingAttendanceLog, setEditingAttendanceLog] = useState<LibrarianAttendanceLogWithRelations | null>(null);
-  const [editingJournalEntry, setEditingJournalEntry] = useState<LibrarianJournalEntryWithRelations | null>(null);
+  const [editingAttendanceLog, setEditingAttendanceLog] =
+    useState<LibrarianAttendanceLogWithRelations | null>(null);
+  const [editingJournalEntry, setEditingJournalEntry] =
+    useState<LibrarianJournalEntryWithRelations | null>(null);
 
-  const [attendanceFilterFrom, setAttendanceFilterFrom] = useState<string | undefined>(undefined);
-  const [attendanceFilterTo, setAttendanceFilterTo] = useState<string | undefined>(undefined);
-  const [journalFilterFrom, setJournalFilterFrom] = useState<string | undefined>(undefined);
-  const [journalFilterTo, setJournalFilterTo] = useState<string | undefined>(undefined);
-  const [incidentFilterFrom, setIncidentFilterFrom] = useState<string | undefined>(undefined);
-  const [incidentFilterTo, setIncidentFilterTo] = useState<string | undefined>(undefined);
-  const [incidentTypeFilter, setIncidentTypeFilter] = useState<string | undefined>(undefined);
+  const [attendanceFilterFrom, setAttendanceFilterFrom] = useState<
+    string | undefined
+  >(undefined);
+  const [attendanceFilterTo, setAttendanceFilterTo] = useState<
+    string | undefined
+  >(undefined);
+  const [journalFilterFrom, setJournalFilterFrom] = useState<
+    string | undefined
+  >(undefined);
+  const [journalFilterTo, setJournalFilterTo] = useState<string | undefined>(
+    undefined,
+  );
+  const [incidentFilterFrom, setIncidentFilterFrom] = useState<
+    string | undefined
+  >(undefined);
+  const [incidentFilterTo, setIncidentFilterTo] = useState<string | undefined>(
+    undefined,
+  );
+  const [incidentTypeFilter, setIncidentTypeFilter] = useState<
+    string | undefined
+  >(undefined);
 
   const [attendanceLogForm] = Form.useForm();
   const [journalEntryForm] = Form.useForm();
   const [bookIncidentForm] = Form.useForm();
 
-  const watchedAttendanceDate = Form.useWatch('service_date', attendanceLogForm);
-  const watchedAttendanceSlotId = Form.useWatch('slot_id', attendanceLogForm);
-  const watchedIncidentSectionId = Form.useWatch('section_id', bookIncidentForm);
-  const watchedJournalServingSlotId = Form.useWatch('serving_slot_id', journalEntryForm);
+  const watchedAttendanceDate = Form.useWatch(
+    "service_date",
+    attendanceLogForm,
+  );
+  const watchedAttendanceSlotId = Form.useWatch("slot_id", attendanceLogForm);
+  const watchedIncidentSectionId = Form.useWatch(
+    "section_id",
+    bookIncidentForm,
+  );
+  const watchedJournalServingSlotId = Form.useWatch(
+    "serving_slot_id",
+    journalEntryForm,
+  );
 
   useEffect(() => {
     loadEverything();
@@ -85,7 +128,7 @@ export const LibrarianJournal = () => {
 
   useEffect(() => {
     if (watchedAttendanceDate) {
-      loadSchedule(dayjs(watchedAttendanceDate).format('YYYY-MM-DD'));
+      loadSchedule(dayjs(watchedAttendanceDate).format("YYYY-MM-DD"));
     }
   }, [watchedAttendanceDate]);
 
@@ -115,7 +158,7 @@ export const LibrarianJournal = () => {
       setSections(sectionsData);
       setAssignableUsers(usersData || []);
     } catch {
-      message.error(t('loadFailed'));
+      message.error(t("loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -149,7 +192,7 @@ export const LibrarianJournal = () => {
       });
       setAttendanceLogs(data);
     } catch {
-      message.error(t('loadFailed'));
+      message.error(t("loadFailed"));
     }
   };
 
@@ -161,7 +204,7 @@ export const LibrarianJournal = () => {
       });
       setJournalEntries(data);
     } catch {
-      message.error(t('loadFailed'));
+      message.error(t("loadFailed"));
     }
   };
 
@@ -170,11 +213,16 @@ export const LibrarianJournal = () => {
       const data = await apiService.getBookIncidents({
         from: incidentFilterFrom,
         to: incidentFilterTo,
-        incident_type: incidentTypeFilter as 'DAMAGED' | 'RIPPED' | 'MISSING' | 'OTHER' | undefined,
+        incident_type: incidentTypeFilter as
+          | "DAMAGED"
+          | "RIPPED"
+          | "MISSING"
+          | "OTHER"
+          | undefined,
       });
       setBookIncidents(data);
     } catch {
-      message.error(t('failedLoadIncidents'));
+      message.error(t("failedLoadIncidents"));
     }
   };
 
@@ -191,13 +239,13 @@ export const LibrarianJournal = () => {
   const resolveAssignedUsersLabel = (slot: LibrarianAttendanceSlotWithUser) => {
     const ids = resolveAssignedUserIds(slot);
     if (!ids.length) {
-      return slot.assigned_user?.full_name || '-';
+      return slot.assigned_user?.full_name || "-";
     }
     const names = ids
       .map((id) => assignableUsers.find((user) => user.id === id)?.full_name)
       .filter(Boolean);
-    if (names.length) return names.join(', ');
-    return slot.assigned_user?.full_name || '-';
+    if (names.length) return names.join(", ");
+    return slot.assigned_user?.full_name || "-";
   };
 
   const selectedSlot = useMemo(
@@ -206,13 +254,17 @@ export const LibrarianJournal = () => {
   );
 
   const isOpeningTimeSlot =
-    selectedSlot?.start_time === '10:00' && selectedSlot?.end_time === '12:00';
+    selectedSlot?.start_time === "10:00" && selectedSlot?.end_time === "12:00";
 
   useEffect(() => {
     if (!selectedSlot) return;
-    const nextValues: Record<string, unknown> = { template_id: selectedSlot.template_id };
+    const nextValues: Record<string, unknown> = {
+      template_id: selectedSlot.template_id,
+    };
     if (!editingAttendanceLog) {
-      const current = attendanceLogForm.getFieldValue('user_ids') as string[] | undefined;
+      const current = attendanceLogForm.getFieldValue("user_ids") as
+        | string[]
+        | undefined;
       if (!current || current.length === 0) {
         const assigned = resolveAssignedUserIds(selectedSlot);
         if (assigned.length) {
@@ -231,11 +283,13 @@ export const LibrarianJournal = () => {
       service_date: today,
       arrival_time: dayjs(),
     });
-    loadSchedule(today.format('YYYY-MM-DD'));
+    loadSchedule(today.format("YYYY-MM-DD"));
     setAttendanceLogModalOpen(true);
   };
 
-  const openAttendanceLogEditModal = (log: LibrarianAttendanceLogWithRelations) => {
+  const openAttendanceLogEditModal = (
+    log: LibrarianAttendanceLogWithRelations,
+  ) => {
     setEditingAttendanceLog(log);
     attendanceLogForm.resetFields();
     const serviceDate = dayjs(log.service_date);
@@ -249,7 +303,7 @@ export const LibrarianJournal = () => {
       notes: log.notes || null,
       service_events: log.service_events || null,
     });
-    loadSchedule(serviceDate.format('YYYY-MM-DD'));
+    loadSchedule(serviceDate.format("YYYY-MM-DD"));
     setAttendanceLogModalOpen(true);
   };
 
@@ -289,7 +343,7 @@ export const LibrarianJournal = () => {
         await apiService.createAttendanceLog({
           template_id: values.template_id,
           slot_id: values.slot_id,
-          service_date: values.service_date.format('YYYY-MM-DD'),
+          service_date: values.service_date.format("YYYY-MM-DD"),
           user_ids: selectedUserIds,
           arrival_time: values.arrival_time
             ? dayjs(values.arrival_time)
@@ -316,25 +370,25 @@ export const LibrarianJournal = () => {
           service_events: values.service_events || null,
         });
       }
-      message.success(t('save'));
+      message.success(t("save"));
       setAttendanceLogModalOpen(false);
       attendanceLogForm.resetFields();
       setEditingAttendanceLog(null);
       loadAttendanceLogs();
     } catch {
-      message.error(t('loadFailed'));
+      message.error(t("loadFailed"));
     }
   };
 
   const buildJournalFieldValues = (
-    fields: LibrarianJournalDefinition['fields'],
+    fields: LibrarianJournalDefinition["fields"],
     existingValues: Record<string, unknown> | null | undefined,
   ) => {
     const values = { ...(existingValues || {}) } as Record<string, unknown>;
     if (!fields.length) return values;
 
     fields.forEach((field) => {
-      if (field.field_type === 'CHOICE') {
+      if (field.field_type === "CHOICE") {
         const current = (values[field.key] || {}) as Record<string, unknown>;
         const options = Array.isArray(field.options)
           ? field.options.map((option) => String(option))
@@ -343,7 +397,8 @@ export const LibrarianJournal = () => {
         options.forEach((option) => {
           const raw = current[option];
           const numeric = Number(raw ?? 0);
-          normalized[option] = Number.isFinite(numeric) && numeric >= 0 ? Math.floor(numeric) : 0;
+          normalized[option] =
+            Number.isFinite(numeric) && numeric >= 0 ? Math.floor(numeric) : 0;
         });
         values[field.key] = normalized;
       }
@@ -354,9 +409,9 @@ export const LibrarianJournal = () => {
 
   const translateJournalFieldLabel = (label: string) => {
     const fieldLabelMap: Partial<Record<string, TranslationKey>> = {
-      Newness: 'journalFieldNewness',
-      Age: 'journalFieldAge',
-      Purpose: 'journalFieldPurpose',
+      Newness: "journalFieldNewness",
+      Age: "journalFieldAge",
+      Purpose: "journalFieldPurpose",
     };
     const translationKey = fieldLabelMap[label];
     return translationKey ? t(translationKey) : label;
@@ -364,37 +419,44 @@ export const LibrarianJournal = () => {
 
   const translateJournalOption = (option: string) => {
     const optionMap: Partial<Record<string, TranslationKey>> = {
-      New: 'journalOptionNew',
-      'Not New': 'journalOptionNotNew',
-      Child: 'journalOptionChild',
-      Adult: 'journalOptionAdult',
-      'Own Book': 'journalOptionOwnBook',
-      'Library Book': 'journalOptionLibraryBook',
+      New: "journalOptionNew",
+      "Not New": "journalOptionNotNew",
+      Child: "journalOptionChild",
+      Adult: "journalOptionAdult",
+      "Own Book": "journalOptionOwnBook",
+      "Library Book": "journalOptionLibraryBook",
     };
     const translationKey = optionMap[option];
     return translationKey ? t(translationKey) : option;
   };
 
   const journalFields = useMemo(
-    () => (journalDefinition?.fields || []).slice().sort((a, b) => a.sort_order - b.sort_order),
+    () =>
+      (journalDefinition?.fields || [])
+        .slice()
+        .sort((a, b) => a.sort_order - b.sort_order),
     [journalDefinition],
   );
 
-  const openJournalEntryModal = async (entry?: LibrarianJournalEntryWithRelations) => {
+  const openJournalEntryModal = async (
+    entry?: LibrarianJournalEntryWithRelations,
+  ) => {
     let resolvedJournalFields = journalFields;
     if (!resolvedJournalFields.length) {
       try {
         const definition = await apiService.getJournalDefinition();
         setJournalDefinition(definition);
-        resolvedJournalFields = (definition.fields || []).slice().sort((a, b) => a.sort_order - b.sort_order);
+        resolvedJournalFields = (definition.fields || [])
+          .slice()
+          .sort((a, b) => a.sort_order - b.sort_order);
       } catch (error) {
-        message.error(error instanceof Error ? error.message : t('loadFailed'));
+        message.error(error instanceof Error ? error.message : t("loadFailed"));
         return;
       }
     }
 
     if (!resolvedJournalFields.length) {
-      message.error(t('journalTemplateMissing'));
+      message.error(t("journalTemplateMissing"));
       return;
     }
 
@@ -414,7 +476,9 @@ export const LibrarianJournal = () => {
       });
     } else {
       setEditingJournalEntry(null);
-      const currentUserId = currentUser?.id ? String(currentUser.id) : undefined;
+      const currentUserId = currentUser?.id
+        ? String(currentUser.id)
+        : undefined;
       journalEntryForm.setFieldsValue({
         service_date: serviceDate,
         ...(currentUserId ? { user_ids: [currentUserId] } : {}),
@@ -422,7 +486,7 @@ export const LibrarianJournal = () => {
       });
     }
 
-    const slots = await loadJournalSchedule(serviceDate.format('YYYY-MM-DD'));
+    const slots = await loadJournalSchedule(serviceDate.format("YYYY-MM-DD"));
 
     if (entry) {
       const matchedSlot = slots.find(
@@ -431,10 +495,10 @@ export const LibrarianJournal = () => {
           slot.end_time === (entry.shift_end || undefined),
       );
       if (matchedSlot) {
-        journalEntryForm.setFieldValue('serving_slot_id', matchedSlot.id);
+        journalEntryForm.setFieldValue("serving_slot_id", matchedSlot.id);
       }
     } else if (slots.length === 1) {
-      journalEntryForm.setFieldValue('serving_slot_id', slots[0].id);
+      journalEntryForm.setFieldValue("serving_slot_id", slots[0].id);
     }
 
     setJournalEntryModalOpen(true);
@@ -443,14 +507,18 @@ export const LibrarianJournal = () => {
   const submitJournalEntry = async () => {
     try {
       const values = await journalEntryForm.validateFields();
-      const servingSlot = journalSchedule.find((slot) => slot.id === values.serving_slot_id);
+      const servingSlot = journalSchedule.find(
+        (slot) => slot.id === values.serving_slot_id,
+      );
       if (!servingSlot) {
-        message.error(t('servingPeriodRequired'));
+        message.error(t("servingPeriodRequired"));
         return;
       }
       if (editingJournalEntry) {
         await apiService.updateJournalEntry(editingJournalEntry.id, {
-          service_date: values.service_date ? values.service_date.format('YYYY-MM-DD') : undefined,
+          service_date: values.service_date
+            ? values.service_date.format("YYYY-MM-DD")
+            : undefined,
           shift_start: servingSlot.start_time,
           shift_end: servingSlot.end_time,
           notes: values.notes || null,
@@ -458,38 +526,40 @@ export const LibrarianJournal = () => {
         });
       } else {
         await apiService.createJournalEntry({
-          service_date: values.service_date.format('YYYY-MM-DD'),
-          user_ids: Array.isArray(values.user_ids) ? values.user_ids : undefined,
+          service_date: values.service_date.format("YYYY-MM-DD"),
+          user_ids: Array.isArray(values.user_ids)
+            ? values.user_ids
+            : undefined,
           shift_start: servingSlot.start_time,
           shift_end: servingSlot.end_time,
           notes: values.notes || null,
           field_values: values.field_values || {},
         });
       }
-      message.success(t('save'));
+      message.success(t("save"));
       setJournalEntryModalOpen(false);
       journalEntryForm.resetFields();
       setEditingJournalEntry(null);
       loadJournalEntries();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : t('loadFailed'));
+      message.error(error instanceof Error ? error.message : t("loadFailed"));
     }
   };
 
   const handleJournalDateChange = async (value: Dayjs | null) => {
     if (!value) {
       setJournalSchedule([]);
-      journalEntryForm.setFieldValue('serving_slot_id', undefined);
+      journalEntryForm.setFieldValue("serving_slot_id", undefined);
       return;
     }
 
-    const slots = await loadJournalSchedule(value.format('YYYY-MM-DD'));
+    const slots = await loadJournalSchedule(value.format("YYYY-MM-DD"));
     if (slots.length === 1) {
-      journalEntryForm.setFieldValue('serving_slot_id', slots[0].id);
+      journalEntryForm.setFieldValue("serving_slot_id", slots[0].id);
       return;
     }
 
-    journalEntryForm.setFieldValue('serving_slot_id', undefined);
+    journalEntryForm.setFieldValue("serving_slot_id", undefined);
   };
 
   const openBookIncidentModal = () => {
@@ -511,7 +581,9 @@ export const LibrarianJournal = () => {
 
     setIncidentCopyLoading(true);
     try {
-      const data = await apiService.getLendingBookCopies({ section_id: sectionId });
+      const data = await apiService.getLendingBookCopies({
+        section_id: sectionId,
+      });
       setBookCopies(data);
     } catch {
       setBookCopies([]);
@@ -526,18 +598,22 @@ export const LibrarianJournal = () => {
       await apiService.createBookIncident({
         book_copy_id: values.book_copy_id,
         incident_type: values.incident_type,
-        incident_date: values.incident_date ? values.incident_date.format('YYYY-MM-DD') : undefined,
-        user_ids: Array.isArray(values.reported_by_user_ids) ? values.reported_by_user_ids : [],
+        incident_date: values.incident_date
+          ? values.incident_date.format("YYYY-MM-DD")
+          : undefined,
+        user_ids: Array.isArray(values.reported_by_user_ids)
+          ? values.reported_by_user_ids
+          : [],
         description: values.description || null,
         action_taken: values.action_taken || null,
       });
-      message.success(t('incidentCreated'));
+      message.success(t("incidentCreated"));
       setBookIncidentModalOpen(false);
       bookIncidentForm.resetFields();
       setBookCopies([]);
       await loadEverything();
     } catch {
-      message.error(t('failedSaveIncident'));
+      message.error(t("failedSaveIncident"));
     }
   };
 
@@ -548,7 +624,7 @@ export const LibrarianJournal = () => {
         value: slot.id,
         label: (() => {
           const label = resolveAssignedUsersLabel(slot);
-          return `${slot.start_time} - ${slot.end_time}${label !== '-' ? ` (${label})` : ''}`;
+          return `${slot.start_time} - ${slot.end_time}${label !== "-" ? ` (${label})` : ""}`;
         })(),
       })),
     [journalSchedule, assignableUsers],
@@ -558,27 +634,27 @@ export const LibrarianJournal = () => {
     () =>
       bookCopies.map((copy) => ({
         value: copy.id,
-        label: `${copy.book?.code || '-'} - ${copy.book?.title || '-'}${copy.copy_label ? ` (${copy.copy_label})` : ''}`,
+        label: `${copy.book?.code || "-"} - ${copy.book?.title || "-"}${copy.copy_label ? ` (${copy.copy_label})` : ""}`,
       })),
     [bookCopies],
   );
 
   const incidentTypeOptions = useMemo(
     () => [
-      { value: 'DAMAGED', label: t('incidentTypeDamaged') },
-      { value: 'RIPPED', label: t('incidentTypeRipped') },
-      { value: 'MISSING', label: t('incidentTypeMissing') },
-      { value: 'OTHER', label: t('incidentTypeOther') },
+      { value: "DAMAGED", label: t("incidentTypeDamaged") },
+      { value: "RIPPED", label: t("incidentTypeRipped") },
+      { value: "MISSING", label: t("incidentTypeMissing") },
+      { value: "OTHER", label: t("incidentTypeOther") },
     ],
     [t],
   );
 
   const getIncidentTypeLabel = (type?: string) => {
-    if (type === 'DAMAGED') return t('incidentTypeDamaged');
-    if (type === 'RIPPED') return t('incidentTypeRipped');
-    if (type === 'MISSING') return t('incidentTypeMissing');
-    if (type === 'OTHER') return t('incidentTypeOther');
-    return type || '-';
+    if (type === "DAMAGED") return t("incidentTypeDamaged");
+    if (type === "RIPPED") return t("incidentTypeRipped");
+    if (type === "MISSING") return t("incidentTypeMissing");
+    if (type === "OTHER") return t("incidentTypeOther");
+    return type || "-";
   };
 
   const sectionOptions = useMemo(
@@ -603,36 +679,44 @@ export const LibrarianJournal = () => {
     () =>
       assignableUsers.map((user) => ({
         value: user.id,
-        label: `${user.full_name} (${user.role})${user.email ? ` - ${user.email}` : ''}`,
+        label: `${user.full_name} (${user.role})${user.email ? ` - ${user.email}` : ""}`,
       })),
     [assignableUsers],
   );
 
   const journalEntryRecorderOptions = useMemo(() => {
-    const users = isLibrarian ? assignableUsers.filter((user) => user.role === 'LIBRARIAN') : assignableUsers;
+    const users = isLibrarian
+      ? assignableUsers.filter((user) => user.role === "LIBRARIAN")
+      : assignableUsers;
     return users.map((user) => ({
       value: user.id,
       label: `${user.full_name} (${user.role})`,
     }));
   }, [assignableUsers, isLibrarian]);
 
-  const resolveIncidentRecorderNames = (incident: BookIncidentWithRelations) => {
+  const resolveIncidentRecorderNames = (
+    incident: BookIncidentWithRelations,
+  ) => {
     const ids = Array.isArray(incident.reported_by_user_ids)
       ? incident.reported_by_user_ids.map((id) => String(id))
       : incident.reported_by_user_id
         ? [incident.reported_by_user_id]
         : [];
-    if (!ids.length) return '-';
+    if (!ids.length) return "-";
     const names = ids
       .map((id) => assignableUsers.find((user) => user.id === id)?.full_name)
       .filter(Boolean);
-    if (names.length) return names.join(', ');
-    return incident.reported_by_user?.full_name || '-';
+    if (names.length) return names.join(", ");
+    return incident.reported_by_user?.full_name || "-";
   };
 
-  const resolveJournalEntryUserIds = (entry: LibrarianJournalEntryWithRelations) => {
+  const resolveJournalEntryUserIds = (
+    entry: LibrarianJournalEntryWithRelations,
+  ) => {
     const values =
-      entry.field_values && typeof entry.field_values === 'object' && !Array.isArray(entry.field_values)
+      entry.field_values &&
+      typeof entry.field_values === "object" &&
+      !Array.isArray(entry.field_values)
         ? (entry.field_values as Record<string, unknown>)
         : {};
     const sharedIds = Array.isArray(values._shared_user_ids)
@@ -645,18 +729,21 @@ export const LibrarianJournal = () => {
     return ids;
   };
 
-  const resolveJournalEntryUserNames = (entry: LibrarianJournalEntryWithRelations) => {
+  const resolveJournalEntryUserNames = (
+    entry: LibrarianJournalEntryWithRelations,
+  ) => {
     const ids = resolveJournalEntryUserIds(entry);
-    if (!ids.length) return entry.user?.full_name || '-';
+    if (!ids.length) return entry.user?.full_name || "-";
     const names = ids
       .map((id) => assignableUsers.find((user) => user.id === id)?.full_name)
       .filter(Boolean);
-    if (names.length) return names.join(', ');
-    return entry.user?.full_name || '-';
+    if (names.length) return names.join(", ");
+    return entry.user?.full_name || "-";
   };
 
   const selectedJournalSlot = useMemo(
-    () => journalSchedule.find((slot) => slot.id === watchedJournalServingSlotId),
+    () =>
+      journalSchedule.find((slot) => slot.id === watchedJournalServingSlotId),
     [journalSchedule, watchedJournalServingSlotId],
   );
 
@@ -665,24 +752,30 @@ export const LibrarianJournal = () => {
     if (!journalEntryModalOpen) return;
 
     const currentUserId = currentUser?.id ? String(currentUser.id) : undefined;
-    const currentSelected = journalEntryForm.getFieldValue('user_ids') as string[] | undefined;
+    const currentSelected = journalEntryForm.getFieldValue("user_ids") as
+      | string[]
+      | undefined;
 
     if (currentSelected && currentSelected.length > 0) return;
 
     if (selectedJournalSlot) {
       const assigned = resolveAssignedUserIds(selectedJournalSlot);
       const nextIds = isLibrarian
-        ? assigned.filter((id) => assignableUsers.some((user) => user.id === id && user.role === 'LIBRARIAN'))
+        ? assigned.filter((id) =>
+            assignableUsers.some(
+              (user) => user.id === id && user.role === "LIBRARIAN",
+            ),
+          )
         : assigned;
 
       if (nextIds.length) {
-        journalEntryForm.setFieldValue('user_ids', nextIds);
+        journalEntryForm.setFieldValue("user_ids", nextIds);
         return;
       }
     }
 
     if (currentUserId) {
-      journalEntryForm.setFieldValue('user_ids', [currentUserId]);
+      journalEntryForm.setFieldValue("user_ids", [currentUserId]);
     }
   }, [
     assignableUsers,
@@ -696,103 +789,108 @@ export const LibrarianJournal = () => {
 
   useEffect(() => {
     if (!journalFields.length) return;
-    const currentValues = journalEntryForm.getFieldValue('field_values') as Record<string, unknown> | undefined;
+    const currentValues = journalEntryForm.getFieldValue("field_values") as
+      | Record<string, unknown>
+      | undefined;
     const nextValues = buildJournalFieldValues(journalFields, currentValues);
     journalEntryForm.setFieldsValue({ field_values: nextValues });
   }, [journalFields, journalEntryForm]);
 
-  const attendanceLogColumns: ColumnsType<LibrarianAttendanceLogWithRelations> = [
-    {
-      title: t('countDate'),
-      dataIndex: 'service_date',
-      key: 'service_date',
-      render: (value) => (value ? formatEthiopianDateFromIso(value) : '-'),
-    },
-    {
-      title: t('name'),
-      key: 'template',
-      render: (_, record) => record.template?.name || '-',
-    },
-    {
-      title: t('servingTime'),
-      key: 'slot',
-      render: (_, record) =>
-        record.slot ? `${record.slot.start_time} - ${record.slot.end_time}` : '-',
-    },
-    {
-      title: t('fullName'),
-      key: 'user',
-      render: (_, record) => record.user?.full_name || '-',
-    },
-    {
-      title: t('arrivalTime'),
-      dataIndex: 'arrival_time',
-      key: 'arrival_time',
-      render: (value) => (value ? dayjs(value).format('HH:mm') : '-'),
-    },
-    {
-      title: t('openingTime'),
-      dataIndex: 'opening_time',
-      key: 'opening_time',
-      render: (value) => (value ? dayjs(value).format('HH:mm') : '-'),
-    },
-    {
-      title: t('leaveTime'),
-      dataIndex: 'leave_time',
-      key: 'leave_time',
-      render: (value) => (value ? dayjs(value).format('HH:mm') : '-'),
-    },
-    {
-      title: t('notes'),
-      dataIndex: 'notes',
-      key: 'notes',
-      render: (value) => value || '-',
-    },
-    {
-      title: t('actions'),
-      key: 'actions',
-      width: 120,
-      render: (_, record) => (
-        <Space>
-          <Button
-            type="text"
-            icon={<EditOutlined />}
-            onClick={() => openAttendanceLogEditModal(record)}
-            disabled={isLibrarian && record.user_id !== currentUser?.id}
-          />
-        </Space>
-      ),
-    },
-  ];
+  const attendanceLogColumns: ColumnsType<LibrarianAttendanceLogWithRelations> =
+    [
+      {
+        title: t("countDate"),
+        dataIndex: "service_date",
+        key: "service_date",
+        render: (value) => (value ? formatEthiopianDateFromIso(value) : "-"),
+      },
+      {
+        title: t("name"),
+        key: "template",
+        render: (_, record) => record.template?.name || "-",
+      },
+      {
+        title: t("servingTime"),
+        key: "slot",
+        render: (_, record) =>
+          record.slot
+            ? `${record.slot.start_time} - ${record.slot.end_time}`
+            : "-",
+      },
+      {
+        title: t("fullName"),
+        key: "user",
+        render: (_, record) => record.user?.full_name || "-",
+      },
+      {
+        title: t("arrivalTime"),
+        dataIndex: "arrival_time",
+        key: "arrival_time",
+        render: (value) => (value ? dayjs(value).format("HH:mm") : "-"),
+      },
+      {
+        title: t("openingTime"),
+        dataIndex: "opening_time",
+        key: "opening_time",
+        render: (value) => (value ? dayjs(value).format("HH:mm") : "-"),
+      },
+      {
+        title: t("leaveTime"),
+        dataIndex: "leave_time",
+        key: "leave_time",
+        render: (value) => (value ? dayjs(value).format("HH:mm") : "-"),
+      },
+      {
+        title: t("notes"),
+        dataIndex: "notes",
+        key: "notes",
+        render: (value) => value || "-",
+      },
+      {
+        title: t("actions"),
+        key: "actions",
+        width: 120,
+        render: (_, record) => (
+          <Space>
+            <Button
+              type="text"
+              icon={<EditOutlined />}
+              onClick={() => openAttendanceLogEditModal(record)}
+              disabled={isLibrarian && record.user_id !== currentUser?.id}
+            />
+          </Space>
+        ),
+      },
+    ];
 
   const journalEntryColumns: ColumnsType<LibrarianJournalEntryWithRelations> = [
     {
-      title: t('countDate'),
-      dataIndex: 'service_date',
-      key: 'service_date',
-      render: (value) => (value ? formatEthiopianDateFromIso(value) : '-'),
+      title: t("countDate"),
+      dataIndex: "service_date",
+      key: "service_date",
+      render: (value) => (value ? formatEthiopianDateFromIso(value) : "-"),
     },
     {
-      title: t('name'),
-      key: 'template',
-      render: (_, record) => record.template?.name || '-',
+      title: t("name"),
+      key: "template",
+      render: (_, record) => record.template?.name || "-",
     },
     {
-      title: t('fullName'),
-      key: 'user',
+      title: t("fullName"),
+      key: "user",
       render: (_, record) => resolveJournalEntryUserNames(record),
     },
     {
-      title: t('notes'),
-      dataIndex: 'notes',
-      key: 'notes',
-      render: (value) => value || '-',
+      title: t("notes"),
+      dataIndex: "notes",
+      key: "notes",
+      render: (value) => value || "-",
     },
     {
-      title: t('fieldsData'),
-      key: 'field_values',
+      title: t("fieldsData"),
+      key: "field_values",
       render: (_, record) => {
-        if (!record.field_values) return '-';
+        if (!record.field_values) return "-";
         const fields = journalFields;
         const values = record.field_values as Record<string, unknown>;
 
@@ -804,21 +902,31 @@ export const LibrarianJournal = () => {
           <div className="flex flex-col gap-2 text-xs">
             {fields.map((field) => {
               const value = values[field.key];
-              if (field.field_type === 'CHOICE' && value && typeof value === 'object') {
+              if (
+                field.field_type === "CHOICE" &&
+                value &&
+                typeof value === "object"
+              ) {
                 const entries = Array.isArray(field.options)
                   ? field.options.map((rawOption) => {
                       const option = String(rawOption);
                       return {
                         label: option,
-                        count: Number((value as Record<string, unknown>)[option] ?? 0),
+                        count: Number(
+                          (value as Record<string, unknown>)[option] ?? 0,
+                        ),
                       };
                     })
                   : [];
-                const visible = entries.filter((entry) => Number.isFinite(entry.count));
+                const visible = entries.filter((entry) =>
+                  Number.isFinite(entry.count),
+                );
                 if (!visible.length) return null;
                 return (
                   <div key={field.id}>
-                    <div className="font-medium">{translateJournalFieldLabel(field.label)}</div>
+                    <div className="font-medium">
+                      {translateJournalFieldLabel(field.label)}
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       {visible.map((entry) => (
                         <span
@@ -833,10 +941,16 @@ export const LibrarianJournal = () => {
                 );
               }
 
-              if (value === undefined || value === null || value === '') return null;
+              if (value === undefined || value === null || value === "")
+                return null;
               return (
-                <div key={field.id} className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{translateJournalFieldLabel(field.label)}:</span>
+                <div
+                  key={field.id}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <span className="font-medium">
+                    {translateJournalFieldLabel(field.label)}:
+                  </span>
                   <span>{String(value)}</span>
                 </div>
               );
@@ -846,8 +960,8 @@ export const LibrarianJournal = () => {
       },
     },
     {
-      title: t('actions'),
-      key: 'actions',
+      title: t("actions"),
+      key: "actions",
       width: 120,
       render: (_, record) => (
         <Space>
@@ -863,203 +977,287 @@ export const LibrarianJournal = () => {
   ];
 
   const incidentTypeColor = (type?: string) => {
-    if (type === 'MISSING') return 'red';
-    if (type === 'DAMAGED') return 'orange';
-    if (type === 'RIPPED') return 'gold';
-    if (type === 'OTHER') return 'blue';
-    return 'default';
+    if (type === "MISSING") return "red";
+    if (type === "DAMAGED") return "orange";
+    if (type === "RIPPED") return "gold";
+    if (type === "OTHER") return "blue";
+    return "default";
   };
 
   const incidentColumns: ColumnsType<BookIncidentWithRelations> = [
     {
-      title: t('incidentDateTitle'),
-      dataIndex: 'incident_date',
-      key: 'incident_date',
-      render: (value) => (value ? formatEthiopianDateFromIso(value) : '-'),
+      title: t("incidentDateTitle"),
+      dataIndex: "incident_date",
+      key: "incident_date",
+      render: (value) => (value ? formatEthiopianDateFromIso(value) : "-"),
     },
     {
-      title: t('bookCopyTitle'),
-      key: 'book_copy',
+      title: t("bookCopyTitle"),
+      key: "book_copy",
       render: (_, record) => {
         const book = record.book_copy?.book;
         const copy = record.book_copy;
-        if (!book) return '-';
-        const suffix = copy?.copy_label ? ` (${copy.copy_label})` : '';
+        if (!book) return "-";
+        const suffix = copy?.copy_label ? ` (${copy.copy_label})` : "";
         return `${book.code} - ${book.title}${suffix}`;
       },
     },
     {
-      title: t('incidentTypeTitle'),
-      dataIndex: 'incident_type',
-      key: 'incident_type',
-      render: (value) => <Tag color={incidentTypeColor(value)}>{getIncidentTypeLabel(value)}</Tag>,
+      title: t("incidentTypeTitle"),
+      dataIndex: "incident_type",
+      key: "incident_type",
+      render: (value) => (
+        <Tag color={incidentTypeColor(value)}>
+          {getIncidentTypeLabel(value)}
+        </Tag>
+      ),
     },
     {
-      title: t('recordedByTitle'),
-      key: 'recorded_by_users',
+      title: t("recordedByTitle"),
+      key: "recorded_by_users",
       render: (_, record) => resolveIncidentRecorderNames(record),
     },
     {
-      title: t('description'),
-      dataIndex: 'description',
-      key: 'description',
-      render: (value) => value || '-',
+      title: t("description"),
+      dataIndex: "description",
+      key: "description",
+      render: (value) => value || "-",
     },
     {
-      title: t('status'),
-      key: 'resolved',
+      title: t("status"),
+      key: "resolved",
       render: (_, record) =>
-        record.resolved ? <Tag color="success">{t('resolvedTitle')}</Tag> : <Tag color="warning">{t('openTitle')}</Tag>,
+        record.resolved ? (
+          <Tag color="success">{t("resolvedTitle")}</Tag>
+        ) : (
+          <Tag color="warning">{t("openTitle")}</Tag>
+        ),
     },
   ];
 
   const operationalTabs = [
     {
-      key: 'attendance_logs',
-      label: t('attendanceLogs'),
+      key: "attendance_logs",
+      label: t("attendanceLogs"),
       children: (
         <Card
-          title={t('attendanceLogs')}
+          title={t("attendanceLogs")}
           extra={
-            <Button type="primary" icon={<PlusOutlined />} onClick={openAttendanceLogModal}>
-              {t('addAttendanceLog')}
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={openAttendanceLogModal}
+            >
+              {t("addAttendanceLog")}
             </Button>
           }
         >
           <div className="mb-3 flex gap-2 flex-wrap">
             <DatePicker
-              placeholder={t('fromDate')}
+              placeholder={t("fromDate")}
               value={attendanceFilterFrom ? dayjs(attendanceFilterFrom) : null}
-              onChange={(value) => setAttendanceFilterFrom(value ? value.format('YYYY-MM-DD') : undefined)}
+              onChange={(value) =>
+                setAttendanceFilterFrom(
+                  value ? value.format("YYYY-MM-DD") : undefined,
+                )
+              }
               inputReadOnly
               format={(value) =>
-                formatEthiopianDateFromGregorian(value.year(), value.month() + 1, value.date())
+                formatEthiopianDateFromGregorian(
+                  value.year(),
+                  value.month() + 1,
+                  value.date(),
+                )
               }
             />
             <DatePicker
-              placeholder={t('toDate')}
+              placeholder={t("toDate")}
               value={attendanceFilterTo ? dayjs(attendanceFilterTo) : null}
-              onChange={(value) => setAttendanceFilterTo(value ? value.format('YYYY-MM-DD') : undefined)}
+              onChange={(value) =>
+                setAttendanceFilterTo(
+                  value ? value.format("YYYY-MM-DD") : undefined,
+                )
+              }
               inputReadOnly
               format={(value) =>
-                formatEthiopianDateFromGregorian(value.year(), value.month() + 1, value.date())
+                formatEthiopianDateFromGregorian(
+                  value.year(),
+                  value.month() + 1,
+                  value.date(),
+                )
               }
             />
-            <Button onClick={loadAttendanceLogs}>{t('applyFilters')}</Button>
+            <Button onClick={loadAttendanceLogs}>{t("applyFilters")}</Button>
           </div>
           <Table
             rowKey="id"
             columns={attendanceLogColumns}
             dataSource={attendanceLogs}
             loading={loading}
-            scroll={{ x: 'max-content' }}
+            scroll={{ x: "max-content" }}
           />
         </Card>
       ),
     },
     {
-      key: 'journal_entries',
-      label: t('journalEntries'),
+      key: "journal_entries",
+      label: t("journalEntries"),
       children: (
         <Card
-          title={t('journalEntries')}
+          title={t("journalEntries")}
           extra={
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => openJournalEntryModal()}>
-              {t('addJournalEntry')}
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => openJournalEntryModal()}
+            >
+              {t("addJournalEntry")}
             </Button>
           }
         >
           <div className="mb-3 flex gap-2 flex-wrap">
             <DatePicker
-              placeholder={t('fromDate')}
+              placeholder={t("fromDate")}
               value={journalFilterFrom ? dayjs(journalFilterFrom) : null}
-              onChange={(value) => setJournalFilterFrom(value ? value.format('YYYY-MM-DD') : undefined)}
+              onChange={(value) =>
+                setJournalFilterFrom(
+                  value ? value.format("YYYY-MM-DD") : undefined,
+                )
+              }
               inputReadOnly
               format={(value) =>
-                formatEthiopianDateFromGregorian(value.year(), value.month() + 1, value.date())
+                formatEthiopianDateFromGregorian(
+                  value.year(),
+                  value.month() + 1,
+                  value.date(),
+                )
               }
             />
             <DatePicker
-              placeholder={t('toDate')}
+              placeholder={t("toDate")}
               value={journalFilterTo ? dayjs(journalFilterTo) : null}
-              onChange={(value) => setJournalFilterTo(value ? value.format('YYYY-MM-DD') : undefined)}
+              onChange={(value) =>
+                setJournalFilterTo(
+                  value ? value.format("YYYY-MM-DD") : undefined,
+                )
+              }
               inputReadOnly
               format={(value) =>
-                formatEthiopianDateFromGregorian(value.year(), value.month() + 1, value.date())
+                formatEthiopianDateFromGregorian(
+                  value.year(),
+                  value.month() + 1,
+                  value.date(),
+                )
               }
             />
-            <Button onClick={loadJournalEntries}>{t('applyFilters')}</Button>
+            <Button onClick={loadJournalEntries}>{t("applyFilters")}</Button>
           </div>
           <Table
             rowKey="id"
             columns={journalEntryColumns}
             dataSource={journalEntries}
             loading={loading}
-            scroll={{ x: 'max-content' }}
+            scroll={{ x: "max-content" }}
           />
         </Card>
       ),
     },
     {
-      key: 'book_incidents',
-      label: t('bookIncidentsTabTitle'),
+      key: "book_incidents",
+      label: t("bookIncidentsTabTitle"),
       children: (
         <Card
-          title={t('bookIncidentsTabTitle')}
+          title={t("bookIncidentsTabTitle")}
           extra={
-            <Button type="primary" icon={<PlusOutlined />} onClick={openBookIncidentModal}>
-              {t('recordIncidentTitle')}
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={openBookIncidentModal}
+            >
+              {t("recordIncidentTitle")}
             </Button>
           }
         >
           <div className="mb-3 flex gap-2 flex-wrap">
             <DatePicker
-              placeholder={t('fromDate')}
+              placeholder={t("fromDate")}
               value={incidentFilterFrom ? dayjs(incidentFilterFrom) : null}
-              onChange={(value) => setIncidentFilterFrom(value ? value.format('YYYY-MM-DD') : undefined)}
+              onChange={(value) =>
+                setIncidentFilterFrom(
+                  value ? value.format("YYYY-MM-DD") : undefined,
+                )
+              }
               inputReadOnly
               format={(value) =>
-                formatEthiopianDateFromGregorian(value.year(), value.month() + 1, value.date())
+                formatEthiopianDateFromGregorian(
+                  value.year(),
+                  value.month() + 1,
+                  value.date(),
+                )
               }
             />
             <DatePicker
-              placeholder={t('toDate')}
+              placeholder={t("toDate")}
               value={incidentFilterTo ? dayjs(incidentFilterTo) : null}
-              onChange={(value) => setIncidentFilterTo(value ? value.format('YYYY-MM-DD') : undefined)}
+              onChange={(value) =>
+                setIncidentFilterTo(
+                  value ? value.format("YYYY-MM-DD") : undefined,
+                )
+              }
               inputReadOnly
               format={(value) =>
-                formatEthiopianDateFromGregorian(value.year(), value.month() + 1, value.date())
+                formatEthiopianDateFromGregorian(
+                  value.year(),
+                  value.month() + 1,
+                  value.date(),
+                )
               }
             />
             <Select
               allowClear
-              placeholder={t('incidentTypeTitle')}
+              placeholder={t("incidentTypeTitle")}
               className="min-w-[180px]"
               value={incidentTypeFilter}
               onChange={(value) => setIncidentTypeFilter(value || undefined)}
               options={incidentTypeOptions}
             />
-            <Button onClick={loadBookIncidents}>{t('applyFilters')}</Button>
+            <Button onClick={loadBookIncidents}>{t("applyFilters")}</Button>
           </div>
           <Table
             rowKey="id"
             columns={incidentColumns}
             dataSource={bookIncidents}
             loading={loading}
-            scroll={{ x: 'max-content' }}
+            scroll={{ x: "max-content" }}
           />
         </Card>
+      ),
+    },
+    {
+      key: "qrcode",
+      label: "Qr Code",
+      children: (
+        <Col xs={24} md={8} style={{ backgroundColor: "#fff", padding: 8 }}>
+          <div className="flex justify-center md:justify-center">
+            <QRCode
+              value={catalogUrl}
+              size={170}
+              bordered={false}
+              color="#000000"
+            />
+          </div>
+        </Col>
       ),
     },
   ];
 
   return (
     <div>
-      <h1 className="text-2xl font-bold mb-4">{t('librarianJournal')}</h1>
+      <h1 className="text-2xl font-bold mb-4">{t("librarianJournal")}</h1>
       <Tabs items={operationalTabs} />
 
       <Modal
-        title={t('recordIncidentTitle')}
+        title={t("recordIncidentTitle")}
         open={bookIncidentModalOpen}
         onCancel={() => {
           setBookIncidentModalOpen(false);
@@ -1071,38 +1269,46 @@ export const LibrarianJournal = () => {
         <Form
           form={bookIncidentForm}
           layout="horizontal"
-          labelCol={{ flex: '140px' }}
-          wrapperCol={{ flex: 'auto' }}
+          labelCol={{ flex: "140px" }}
+          wrapperCol={{ flex: "auto" }}
           labelAlign="left"
         >
-          <Form.Item name="incident_date" label={t('incidentDateTitle')} rules={[{ required: true }]}>
+          <Form.Item
+            name="incident_date"
+            label={t("incidentDateTitle")}
+            rules={[{ required: true }]}
+          >
             <DatePicker
               className="w-full"
               inputReadOnly
               format={(value) =>
-                formatEthiopianDateFromGregorian(value.year(), value.month() + 1, value.date())
+                formatEthiopianDateFromGregorian(
+                  value.year(),
+                  value.month() + 1,
+                  value.date(),
+                )
               }
             />
           </Form.Item>
           <Form.Item
             name="section_id"
-            label={t('section')}
-            rules={[{ required: true, message: t('selectSection') }]}
+            label={t("section")}
+            rules={[{ required: true, message: t("selectSection") }]}
           >
             <Select
               showSearch
               optionFilterProp="label"
               options={sectionOptions}
               onChange={(value) => {
-                bookIncidentForm.setFieldValue('book_copy_id', undefined);
+                bookIncidentForm.setFieldValue("book_copy_id", undefined);
                 loadIncidentCopies(value || undefined);
               }}
             />
           </Form.Item>
           <Form.Item
             name="book_copy_id"
-            label={t('bookCopyTitle')}
-            rules={[{ required: true, message: t('selectBookCopyTitle') }]}
+            label={t("bookCopyTitle")}
+            rules={[{ required: true, message: t("selectBookCopyTitle") }]}
           >
             <Select
               showSearch
@@ -1114,30 +1320,32 @@ export const LibrarianJournal = () => {
           </Form.Item>
           <Form.Item
             name="incident_type"
-            label={t('incidentTypeTitle')}
-            rules={[{ required: true, message: t('selectIncidentTypeTitle') }]}
+            label={t("incidentTypeTitle")}
+            rules={[{ required: true, message: t("selectIncidentTypeTitle") }]}
           >
             <Select options={incidentTypeOptions} />
           </Form.Item>
-          <Form.Item name="reported_by_user_ids" label={t('recordedByTitle')}>
+          <Form.Item name="reported_by_user_ids" label={t("recordedByTitle")}>
             <Select
               mode="multiple"
               allowClear
               options={incidentRecorderOptions}
-              placeholder={t('recordedByTitle')}
+              placeholder={t("recordedByTitle")}
             />
           </Form.Item>
-          <Form.Item name="action_taken" label={t('actionTakenTitle')}>
+          <Form.Item name="action_taken" label={t("actionTakenTitle")}>
             <Input />
           </Form.Item>
-          <Form.Item name="description" label={t('description')}>
+          <Form.Item name="description" label={t("description")}>
             <Input.TextArea rows={3} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title={editingAttendanceLog ? t('editAttendanceLog') : t('addAttendanceLog')}
+        title={
+          editingAttendanceLog ? t("editAttendanceLog") : t("addAttendanceLog")
+        }
         open={attendanceLogModalOpen}
         onCancel={() => {
           setAttendanceLogModalOpen(false);
@@ -1148,16 +1356,24 @@ export const LibrarianJournal = () => {
         <Form
           form={attendanceLogForm}
           layout="horizontal"
-          labelCol={{ flex: '120px' }}
-          wrapperCol={{ flex: 'auto' }}
+          labelCol={{ flex: "120px" }}
+          wrapperCol={{ flex: "auto" }}
           labelAlign="left"
         >
-          <Form.Item name="service_date" label={t('countDate')} rules={[{ required: true }]}>
+          <Form.Item
+            name="service_date"
+            label={t("countDate")}
+            rules={[{ required: true }]}
+          >
             <DatePicker
               className="w-full"
               inputReadOnly
               format={(value) =>
-                formatEthiopianDateFromGregorian(value.year(), value.month() + 1, value.date())
+                formatEthiopianDateFromGregorian(
+                  value.year(),
+                  value.month() + 1,
+                  value.date(),
+                )
               }
               disabled={!!editingAttendanceLog}
             />
@@ -1165,54 +1381,60 @@ export const LibrarianJournal = () => {
           <Form.Item name="template_id" hidden rules={[{ required: true }]}>
             <Input />
           </Form.Item>
-          <Form.Item name="slot_id" label={t('servingTime')} rules={[{ required: true }]}>
+          <Form.Item
+            name="slot_id"
+            label={t("servingTime")}
+            rules={[{ required: true }]}
+          >
             <Select
               disabled={!!editingAttendanceLog}
               options={selectedScheduleSlots.map((slot) => ({
                 value: slot.id,
                 label: (() => {
                   const label = resolveAssignedUsersLabel(slot);
-                  return `${slot.start_time} - ${slot.end_time}${label !== '-' ? ` (${label})` : ''}`;
+                  return `${slot.start_time} - ${slot.end_time}${label !== "-" ? ` (${label})` : ""}`;
                 })(),
               }))}
             />
           </Form.Item>
           {!editingAttendanceLog && (
-            <Form.Item name="user_ids" label={t('assignedTo')}>
+            <Form.Item name="user_ids" label={t("assignedTo")}>
               <Select
                 mode="multiple"
                 allowClear
                 showSearch
                 optionFilterProp="label"
                 options={attendanceRecorderOptions}
-                placeholder={t('assignedTo')}
+                placeholder={t("assignedTo")}
               />
             </Form.Item>
           )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-3">
-            <Form.Item name="arrival_time" label={t('arrivalTime')}>
+            <Form.Item name="arrival_time" label={t("arrivalTime")}>
               <TimePicker format="HH:mm" className="w-full" />
             </Form.Item>
             {isOpeningTimeSlot && (
-              <Form.Item name="opening_time" label={t('openingTime')}>
+              <Form.Item name="opening_time" label={t("openingTime")}>
                 <TimePicker format="HH:mm" className="w-full" />
               </Form.Item>
             )}
-            <Form.Item name="leave_time" label={t('leaveTime')}>
+            <Form.Item name="leave_time" label={t("leaveTime")}>
               <TimePicker format="HH:mm" className="w-full" />
             </Form.Item>
           </div>
-          <Form.Item name="service_events" label={t('serviceEvents')}>
+          <Form.Item name="service_events" label={t("serviceEvents")}>
             <Input.TextArea rows={2} />
           </Form.Item>
-          <Form.Item name="notes" label={t('notes')}>
+          <Form.Item name="notes" label={t("notes")}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title={editingJournalEntry ? t('editJournalEntry') : t('addJournalEntry')}
+        title={
+          editingJournalEntry ? t("editJournalEntry") : t("addJournalEntry")
+        }
         open={journalEntryModalOpen}
         onCancel={() => {
           setJournalEntryModalOpen(false);
@@ -1223,21 +1445,29 @@ export const LibrarianJournal = () => {
         <Form
           form={journalEntryForm}
           layout="horizontal"
-          labelCol={{ flex: '120px' }}
-          wrapperCol={{ flex: 'auto' }}
+          labelCol={{ flex: "120px" }}
+          wrapperCol={{ flex: "auto" }}
           labelAlign="left"
         >
-          <Form.Item name="service_date" label={t('countDate')} rules={[{ required: true }]}>
+          <Form.Item
+            name="service_date"
+            label={t("countDate")}
+            rules={[{ required: true }]}
+          >
             <DatePicker
               className="w-full"
               inputReadOnly
               onChange={handleJournalDateChange}
               format={(value) =>
-                formatEthiopianDateFromGregorian(value.year(), value.month() + 1, value.date())
-          }
+                formatEthiopianDateFromGregorian(
+                  value.year(),
+                  value.month() + 1,
+                  value.date(),
+                )
+              }
             />
           </Form.Item>
-          <Form.Item name="user_ids" label={t('assignedTo')}>
+          <Form.Item name="user_ids" label={t("assignedTo")}>
             <Select
               mode="multiple"
               allowClear
@@ -1245,30 +1475,30 @@ export const LibrarianJournal = () => {
               optionFilterProp="label"
               disabled={!!editingJournalEntry}
               options={journalEntryRecorderOptions}
-              placeholder={t('assignedTo')}
+              placeholder={t("assignedTo")}
             />
           </Form.Item>
           <Form.Item
             name="serving_slot_id"
-            label={t('servingTime')}
-            rules={[{ required: true, message: t('servingPeriodRequired') }]}
+            label={t("servingTime")}
+            rules={[{ required: true, message: t("servingPeriodRequired") }]}
           >
             <Select
               showSearch
               optionFilterProp="label"
               options={journalServingPeriodOptions}
-              placeholder={t('servingTime')}
-              notFoundContent={t('servingPeriodUnavailable')}
+              placeholder={t("servingTime")}
+              notFoundContent={t("servingPeriodUnavailable")}
             />
           </Form.Item>
 
           <div className="flex flex-wrap gap-3 mb-3">
             {journalFields
-              .filter((field) => field.field_type === 'NUMBER')
+              .filter((field) => field.field_type === "NUMBER")
               .map((field) => (
                 <Form.Item
                   key={field.id}
-                  name={['field_values', field.key]}
+                  name={["field_values", field.key]}
                   label={translateJournalFieldLabel(field.label)}
                   rules={field.required ? [{ required: true }] : undefined}
                   className="mb-0 min-w-[180px] flex-1"
@@ -1279,23 +1509,35 @@ export const LibrarianJournal = () => {
           </div>
 
           {journalFields
-            .filter((field) => field.field_type !== 'NUMBER')
+            .filter((field) => field.field_type !== "NUMBER")
             .map((field) => {
-              if (field.field_type === 'CHOICE') {
+              if (field.field_type === "CHOICE") {
                 const options = Array.isArray(field.options)
                   ? field.options.map((option) => String(option))
                   : [];
                 return (
                   <div key={field.id} className="mb-3">
-                    <div className="font-medium mb-2">{translateJournalFieldLabel(field.label)}</div>
+                    <div className="font-medium mb-2">
+                      {translateJournalFieldLabel(field.label)}
+                    </div>
                     {options.map((option) => (
-                      <Form.Item key={`${field.id}-${option}`} label={translateJournalOption(option)}>
+                      <Form.Item
+                        key={`${field.id}-${option}`}
+                        label={translateJournalOption(option)}
+                      >
                         <Space>
                           <Button
                             onClick={() => {
                               const current =
-                                journalEntryForm.getFieldValue(['field_values', field.key, option]) || 0;
-                              const existing = journalEntryForm.getFieldValue('field_values') || {};
+                                journalEntryForm.getFieldValue([
+                                  "field_values",
+                                  field.key,
+                                  option,
+                                ]) || 0;
+                              const existing =
+                                journalEntryForm.getFieldValue(
+                                  "field_values",
+                                ) || {};
                               const fieldValues = {
                                 ...existing,
                                 [field.key]: {
@@ -1310,15 +1552,25 @@ export const LibrarianJournal = () => {
                           >
                             -
                           </Button>
-                          <Form.Item name={['field_values', field.key, option]} noStyle>
+                          <Form.Item
+                            name={["field_values", field.key, option]}
+                            noStyle
+                          >
                             <InputNumber min={0} />
                           </Form.Item>
                           <Button
                             type="primary"
                             onClick={() => {
                               const current =
-                                journalEntryForm.getFieldValue(['field_values', field.key, option]) || 0;
-                              const existing = journalEntryForm.getFieldValue('field_values') || {};
+                                journalEntryForm.getFieldValue([
+                                  "field_values",
+                                  field.key,
+                                  option,
+                                ]) || 0;
+                              const existing =
+                                journalEntryForm.getFieldValue(
+                                  "field_values",
+                                ) || {};
                               const fieldValues = {
                                 ...existing,
                                 [field.key]: {
@@ -1343,7 +1595,7 @@ export const LibrarianJournal = () => {
               return (
                 <Form.Item
                   key={field.id}
-                  name={['field_values', field.key]}
+                  name={["field_values", field.key]}
                   label={translateJournalFieldLabel(field.label)}
                   valuePropName="checked"
                   rules={field.required ? [{ required: true }] : undefined}
@@ -1353,7 +1605,7 @@ export const LibrarianJournal = () => {
               );
             })}
 
-          <Form.Item name="notes" label={t('notes')}>
+          <Form.Item name="notes" label={t("notes")}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
