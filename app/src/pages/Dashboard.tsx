@@ -160,6 +160,17 @@ export const Dashboard = () => {
       });
   }, [attendanceLogs]);
 
+  const formatMinutes = (minutes?: number | null) => {
+    const value = Number(minutes || 0);
+    if (!Number.isFinite(value) || value <= 0) return `0 ${t("minutesShort")}`;
+    const total = Math.round(value);
+    const hours = Math.floor(total / 60);
+    const mins = total % 60;
+    if (hours > 0 && mins > 0) return `${hours} ${t("hoursShort")} ${mins} ${t("minutesShort")}`;
+    if (hours > 0) return `${hours} ${t("hoursShort")}`;
+    return `${mins} ${t("minutesShort")}`;
+  };
+
   const openAttendanceLogDetails = (
     log: LibrarianAttendanceLogWithRelations,
   ) => {
@@ -288,6 +299,91 @@ export const Dashboard = () => {
       ],
     };
   }, [journalAnalytics]);
+
+  const timeManagementPieOption = useMemo(() => {
+    const tm = analytics?.time_management;
+    if (!tm) return null;
+    const scheduled = Math.max(0, Number(tm.summary.scheduled_minutes || 0));
+    const unserved = Math.max(
+      0,
+      Math.min(
+        scheduled,
+        Number(tm.summary.estimated_unserved_minutes_if_unlogged_closed || 0),
+      ),
+    );
+    const served = Math.max(0, scheduled - unserved);
+
+    return {
+      tooltip: { trigger: "item" },
+      legend: { bottom: 0 },
+      series: [
+        {
+          name: t("timeManagementTitle"),
+          type: "pie",
+          radius: ["45%", "70%"],
+          avoidLabelOverlap: true,
+          itemStyle: { borderRadius: 6, borderColor: "#fff", borderWidth: 2 },
+          label: { show: false },
+          emphasis: { label: { show: true, fontSize: 14, fontWeight: "bold" } },
+          labelLine: { show: false },
+          data: [
+            { value: served, name: t("servedTimeTitle") },
+            { value: unserved, name: t("unservedTimeTitle") },
+          ],
+        },
+      ],
+    };
+  }, [analytics, t]);
+
+  const timeManagementDailyStackOption = useMemo(() => {
+    const tm = analytics?.time_management;
+    if (!tm) return null;
+    const source = tm.by_day || [];
+    const labels = source.map((row) => row.date);
+    const unserved = source.map((row) => {
+      const scheduled = Math.max(0, Number(row.scheduled_minutes || 0));
+      const value = Math.max(
+        0,
+        Math.min(
+          scheduled,
+          Number(row.estimated_unserved_minutes_if_unlogged_closed || 0),
+        ),
+      );
+      return value;
+    });
+    const served = source.map((row, idx) => {
+      const scheduled = Math.max(0, Number(row.scheduled_minutes || 0));
+      return Math.max(0, scheduled - (unserved[idx] || 0));
+    });
+
+    return {
+      tooltip: { trigger: "axis" },
+      grid: { left: 50, right: 20, top: 20, bottom: 80 },
+      legend: { bottom: 0 },
+      xAxis: {
+        type: "category",
+        data: labels,
+        axisLabel: { rotate: 45 },
+      },
+      yAxis: { type: "value" },
+      series: [
+        {
+          name: t("servedTimeTitle"),
+          type: "bar",
+          stack: "time",
+          itemStyle: { color: "#52c41a" },
+          data: served,
+        },
+        {
+          name: t("unservedTimeTitle"),
+          type: "bar",
+          stack: "time",
+          itemStyle: { color: "#fa541c" },
+          data: unserved,
+        },
+      ],
+    };
+  }, [analytics, t]);
 
   if (loading) {
     return (
@@ -554,45 +650,141 @@ export const Dashboard = () => {
         </Col>
       </Row>
 
-      <Card className="mt-6" title={t("librarianPerformanceTitle")}>
-        <Table
-          rowKey="user_id"
-          dataSource={analytics?.librarian_performance || []}
-          pagination={{ pageSize: 8 }}
-          columns={[
-            {
-              title: t("fullName"),
-              dataIndex: "full_name",
-              key: "full_name",
-            },
-            {
-              title: t("issued"),
-              dataIndex: "loans_issued",
-              key: "loans_issued",
-            },
-            {
-              title: t("returned"),
-              dataIndex: "returns_processed",
-              key: "returns_processed",
-            },
-            {
-              title: t("attendanceLogsTitle"),
-              dataIndex: "attendance_logs",
-              key: "attendance_logs",
-            },
-            // {
-            //   title: t('lateArrivalsTitle'),
-            //   dataIndex: 'late_arrivals',
-            //   key: 'late_arrivals',
-            // },
-            // {
-            //   title: t("punctualityTitle"),
-            //   dataIndex: "punctuality_rate",
-            //   key: "punctuality_rate",
-            //   render: (value: number) => `${value}%`,
-            // },
-          ]}
-        />
+      <Card className="mt-6" title={t("timeManagementTitle")}>
+        {!analytics?.time_management ? (
+          <Typography.Text type="secondary">{t("noData")}</Typography.Text>
+        ) : (
+          <>
+            <Row gutter={[16, 16]}>
+              <Col xs={24} md={8}>
+                <Statistic
+                  title={t("scheduledServiceTimeTitle")}
+                  value={formatMinutes(
+                    analytics.time_management.summary.scheduled_minutes,
+                  )}
+                />
+              </Col>
+              <Col xs={24} md={8}>
+                <Statistic
+                  title={t("confirmedUnservedTimeTitle")}
+                  value={formatMinutes(
+                    analytics.time_management.summary.confirmed_unserved_minutes,
+                  )}
+                />
+              </Col>
+              <Col xs={24} md={8}>
+                <Statistic
+                  title={t("estimatedUnservedTimeTitle")}
+                  value={formatMinutes(
+                    analytics.time_management.summary
+                      .estimated_unserved_minutes_if_unlogged_closed,
+                  )}
+                />
+              </Col>
+              <Col xs={24} md={6}>
+                <Statistic
+                  title={t("slotLogCoverageRateTitle")}
+                  value={`${analytics.time_management.summary.data_completeness.slot_log_coverage_rate}%`}
+                />
+              </Col>
+              <Col xs={24} md={6}>
+                <Statistic
+                  title={t("startPunctualityRateTitle")}
+                  value={`${analytics.time_management.summary.start_punctuality_rate}%`}
+                />
+              </Col>
+              <Col xs={24} md={6}>
+                <Statistic
+                  title={t("avgLateStartTitle")}
+                  value={formatMinutes(
+                    analytics.time_management.summary.late_start_minutes.average,
+                  )}
+                />
+              </Col>
+              <Col xs={24} md={6}>
+                <Statistic
+                  title={t("p90LateStartTitle")}
+                  value={formatMinutes(
+                    analytics.time_management.summary.late_start_minutes.p90,
+                  )}
+                />
+              </Col>
+            </Row>
+
+            <Row gutter={[16, 16]} className="mt-4">
+              <Col xs={24} md={10}>
+                {timeManagementPieOption ? (
+                  <EChart option={timeManagementPieOption} height={300} />
+                ) : null}
+              </Col>
+              <Col xs={24} md={14}>
+                {timeManagementDailyStackOption ? (
+                  <EChart option={timeManagementDailyStackOption} height={300} />
+                ) : null}
+              </Col>
+            </Row>
+
+            <Typography.Paragraph className="mt-3 mb-0" type="secondary">
+              {t("graceMinutesTitle")}: {analytics.time_management.grace_minutes}{" "}
+              {t("minutesShort")}
+            </Typography.Paragraph>
+            <Typography.Paragraph className="mb-0" type="secondary">
+              {t("timeManagementNotBlamingNote")}
+            </Typography.Paragraph>
+            <Typography.Paragraph className="mb-0" type="secondary">
+              {t("timeManagementDefinitionConfirmed")}
+            </Typography.Paragraph>
+            <Typography.Paragraph className="mb-0" type="secondary">
+              {t("timeManagementDefinitionEstimated")}
+            </Typography.Paragraph>
+            {analytics.time_management.data_quality?.note &&
+            !analytics.time_management.data_quality.template_id ? (
+              <Typography.Paragraph className="mb-0" type="secondary">
+                {analytics.time_management.data_quality.note}
+              </Typography.Paragraph>
+            ) : null}
+
+            <div className="mt-4">
+              <Table
+                rowKey="date"
+                dataSource={analytics.time_management.by_day || []}
+                pagination={{ pageSize: 10 }}
+                columns={[
+                  { title: t("countDate"), dataIndex: "date", key: "date" },
+                  {
+                    title: t("scheduledSlotsTitle"),
+                    dataIndex: "scheduled_slots",
+                    key: "scheduled_slots",
+                  },
+                  {
+                    title: t("coverageTitle"),
+                    dataIndex: "slot_log_coverage_rate",
+                    key: "slot_log_coverage_rate",
+                    render: (value: number) => `${value}%`,
+                  },
+                  {
+                    title: t("startPunctualityRateTitle"),
+                    dataIndex: "start_punctuality_rate",
+                    key: "start_punctuality_rate",
+                    render: (value: number) => `${value}%`,
+                  },
+                  {
+                    title: t("confirmedUnservedTimeTitle"),
+                    dataIndex: "confirmed_unserved_minutes",
+                    key: "confirmed_unserved_minutes",
+                    render: (value: number) => formatMinutes(value),
+                  },
+                  {
+                    title: t("estimatedUnservedTimeTitle"),
+                    dataIndex: "estimated_unserved_minutes_if_unlogged_closed",
+                    key: "estimated_unserved_minutes_if_unlogged_closed",
+                    render: (value: number) => formatMinutes(value),
+                  },
+                ]}
+              />
+            </div>
+          </>
+        )}
       </Card>
 
       <Card className="mt-6" title={t("serviceEvents")}>

@@ -12,6 +12,7 @@ import {
   Dropdown,
   Divider,
   Radio,
+  Tag,
 } from "antd";
 import {
   PlusOutlined,
@@ -720,6 +721,59 @@ export const Books = () => {
             : "ascend"
           : null,
       width: 120,
+    },
+    {
+      title: t("availabilityTitle"),
+      key: "availability",
+      width: 340,
+      render: (_: unknown, record: BookWithRelations) => {
+        const availability = record.availability;
+        if (!availability) return "-";
+
+        const tags = [
+          <Tag key="available" color="green">
+            {t("availableNowShort")}: {availability.available_now}
+          </Tag>,
+        ];
+
+        if (availability.borrowed_copies > 0) {
+          tags.push(
+            <Tag key="borrowed" color="orange">
+              {t("borrowedShort")}: {availability.borrowed_copies}
+            </Tag>,
+          );
+        }
+        if (availability.on_hold_copies > 0) {
+          tags.push(
+            <Tag key="hold" color="red">
+              {t("onHoldShort")}: {availability.on_hold_copies}
+            </Tag>,
+          );
+        }
+        if (availability.unresolved_incidents > 0) {
+          tags.push(
+            <Tag key="incidents" color="red">
+              {t("unresolvedIncidentsShort")}: {availability.unresolved_incidents}
+            </Tag>,
+          );
+        }
+        if (availability.damaged_copies > 0) {
+          tags.push(
+            <Tag key="damaged" color="volcano">
+              {t("damagedShort")}: {availability.damaged_copies}
+            </Tag>,
+          );
+        }
+        if (availability.missing_copies > 0) {
+          tags.push(
+            <Tag key="missing" color="magenta">
+              {t("missingShort")}: {availability.missing_copies}
+            </Tag>,
+          );
+        }
+
+        return <div className="flex flex-wrap gap-1">{tags}</div>;
+      },
     },
     ...(!isLibrarian
       ? [

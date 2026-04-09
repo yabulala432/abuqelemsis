@@ -21,6 +21,17 @@ export type BookIncident = Database['public']['Tables']['book_incidents']['Row']
 export interface BookWithRelations extends Book {
   section?: Section | null;
   contents?: Content[];
+  availability?: {
+    total_copies: number;
+    physical_available_copies: number;
+    available_now: number;
+    borrowed_copies: number;
+    damaged_copies: number;
+    missing_copies: number;
+    on_hold_copies: number;
+    unresolved_incidents: number;
+    unresolved_incidents_by_type: Record<string, number>;
+  };
 }
 
 export interface InventoryCountWithSection extends InventoryCount {
@@ -141,15 +152,55 @@ export interface DashboardAnalytics {
     incident_type: string;
     count: number;
   }>;
-  librarian_performance: Array<{
-    user_id: string;
-    full_name: string;
-    loans_issued: number;
-    returns_processed: number;
-    attendance_logs: number;
-    late_arrivals: number;
-    punctuality_rate: number;
-  }>;
+  time_management: {
+    range: {
+      from: string;
+      to: string;
+    };
+    grace_minutes: number;
+    summary: {
+      scheduled_slots: number;
+      scheduled_minutes: number;
+      logged_slots: number;
+      logged_minutes: number;
+      unlogged_slots: number;
+      unlogged_minutes: number;
+      slots_with_recorded_start: number;
+      slots_with_recorded_end: number;
+      on_time_start_slots: number;
+      late_start_slots: number;
+      start_punctuality_rate: number;
+      confirmed_unserved_minutes: number;
+      estimated_unserved_minutes_if_unlogged_closed: number;
+      late_start_minutes: { average: number; p50: number; p90: number };
+      early_close_minutes: { average: number; p50: number; p90: number };
+      data_completeness: {
+        start_time_record_rate: number;
+        end_time_record_rate: number;
+        slot_log_coverage_rate: number;
+      };
+    };
+    by_day: Array<{
+      date: string;
+      scheduled_slots: number;
+      scheduled_minutes: number;
+      logged_slots: number;
+      unlogged_slots: number;
+      confirmed_unserved_minutes: number;
+      estimated_unserved_minutes_if_unlogged_closed: number;
+      slot_log_coverage_rate: number;
+      start_punctuality_rate: number;
+    }>;
+    distributions: {
+      late_start_minutes_buckets: Array<{ label: string; count: number }>;
+    };
+    data_quality: {
+      template_id: string | null;
+      template_name: string | null;
+      slots_in_template: number;
+      note: string;
+    };
+  };
 }
 
 export interface JournalTrafficAnalytics {

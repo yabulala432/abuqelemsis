@@ -254,7 +254,9 @@ export const LibrarianJournal = () => {
   );
 
   const isOpeningTimeSlot =
-    selectedSlot?.start_time === "10:00" && selectedSlot?.end_time === "12:00";
+    (selectedSlot?.day_of_week === 0 || selectedSlot?.day_of_week === 6) &&
+    selectedSlot?.start_time === "04:00" &&
+    selectedSlot?.end_time === "06:00";
 
   useEffect(() => {
     if (!selectedSlot) return;

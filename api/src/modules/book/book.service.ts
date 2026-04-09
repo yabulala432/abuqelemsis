@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { Op, col, literal } from "sequelize";
+import { Op, col, fn, literal } from "sequelize";
 import * as XLSX from "xlsx";
 import { BadRequestError } from "../../errors/errors";
 import { BaseService } from "../../shared/base.service";
@@ -13,6 +13,8 @@ import { Content } from "../content/content.model";
 import { Section } from "../section/section.model";
 import { BookCopy } from "../book-copy/book-copy.model";
 import { BookContent } from "../book-content/book-content.model";
+import { BookLoan } from "../lending/book-loan.model";
+import { BookIncident } from "../lending/book-incident.model";
 
 const baseBookInclude = [
   {
@@ -460,6 +462,138 @@ export class BookService extends BaseService<Book> {
     super(Book);
   }
 
+  private async buildAvailabilityByBookId(bookIds: string[]) {
+    const result = new Map<string, any>();
+    const uniqueIds = [...new Set(bookIds.filter(Boolean))];
+    if (!uniqueIds.length) return result;
+
+    const [copyCountRows, borrowedRows, holdRows, incidentRows] = await Promise.all([
+      BookCopy.findAll({
+        attributes: ["book_id", "status", [fn("COUNT", col("id")), "count"]],
+        where: { book_id: { [Op.in]: uniqueIds } },
+        group: ["book_id", "status"],
+        raw: true,
+      }) as unknown as Promise<Array<{ book_id: string; status: string; count: string | number }>>,
+      BookLoan.findAll({
+        attributes: [[col("book_copy.book_id"), "book_id"], [fn("COUNT", col("BookLoan.id")), "count"]],
+        where: { status: "BORROWED", returned_at: null },
+        include: [
+          {
+            association: "book_copy",
+            attributes: [],
+            required: true,
+            where: { book_id: { [Op.in]: uniqueIds } },
+          },
+        ],
+        group: [col("book_copy.book_id")],
+        raw: true,
+      }) as unknown as Promise<Array<{ book_id: string; count: string | number }>>,
+      BookIncident.findAll({
+        attributes: [
+          [col("book_copy.book_id"), "book_id"],
+          [fn("COUNT", literal('DISTINCT "BookIncident"."book_copy_id"')), "count"],
+        ],
+        where: { resolved: false },
+        include: [
+          {
+            association: "book_copy",
+            attributes: [],
+            required: true,
+            where: { book_id: { [Op.in]: uniqueIds }, status: "AVAILABLE" },
+          },
+        ],
+        group: [col("book_copy.book_id")],
+        raw: true,
+      }) as unknown as Promise<Array<{ book_id: string; count: string | number }>>,
+      BookIncident.findAll({
+        attributes: [
+          [col("book_copy.book_id"), "book_id"],
+          "incident_type",
+          [fn("COUNT", col("BookIncident.id")), "count"],
+        ],
+        where: { resolved: false },
+        include: [
+          {
+            association: "book_copy",
+            attributes: [],
+            required: true,
+            where: { book_id: { [Op.in]: uniqueIds } },
+          },
+        ],
+        group: [col("book_copy.book_id"), "incident_type"],
+        raw: true,
+      }) as unknown as Promise<Array<{ book_id: string; incident_type: string; count: string | number }>>,
+    ]);
+
+    const copyCountsByBook = new Map<string, Record<string, number>>();
+    copyCountRows.forEach((row) => {
+      const bookId = row.book_id;
+      const status = row.status;
+      const count = Number(row.count || 0);
+      if (!bookId || !status) return;
+      const existing = copyCountsByBook.get(bookId) || {};
+      existing[status] = (existing[status] || 0) + (Number.isFinite(count) ? count : 0);
+      copyCountsByBook.set(bookId, existing);
+    });
+
+    const borrowedByBook = new Map<string, number>();
+    borrowedRows.forEach((row) => {
+      const bookId = row.book_id;
+      const count = Number(row.count || 0);
+      if (!bookId) return;
+      borrowedByBook.set(bookId, Number.isFinite(count) ? count : 0);
+    });
+
+    const holdByBook = new Map<string, number>();
+    holdRows.forEach((row) => {
+      const bookId = row.book_id;
+      const count = Number(row.count || 0);
+      if (!bookId) return;
+      holdByBook.set(bookId, Number.isFinite(count) ? count : 0);
+    });
+
+    const incidentsByBook = new Map<string, { total: number; by_type: Record<string, number> }>();
+    incidentRows.forEach((row) => {
+      const bookId = row.book_id;
+      if (!bookId) return;
+      const count = Number(row.count || 0);
+      const type = row.incident_type || "OTHER";
+      const current = incidentsByBook.get(bookId) || { total: 0, by_type: {} };
+      const safeCount = Number.isFinite(count) ? count : 0;
+      current.total += safeCount;
+      current.by_type[type] = (current.by_type[type] || 0) + safeCount;
+      incidentsByBook.set(bookId, current);
+    });
+
+    uniqueIds.forEach((bookId) => {
+      const statusCounts = copyCountsByBook.get(bookId) || {};
+      const physicalAvailable = statusCounts.AVAILABLE || 0;
+      const damaged = statusCounts.DAMAGED || 0;
+      const missing = statusCounts.LOST || 0;
+      const totalCopies = Object.values(statusCounts).reduce((sum, value) => sum + (Number(value) || 0), 0);
+
+      const borrowed = borrowedByBook.get(bookId) || 0;
+      const onHold = holdByBook.get(bookId) || 0;
+      const incidents = incidentsByBook.get(bookId) || { total: 0, by_type: {} };
+
+      const availableNow = Math.max(0, physicalAvailable - borrowed - onHold);
+
+      result.set(bookId, {
+        total_copies: totalCopies,
+        physical_available_copies: physicalAvailable,
+        available_now: availableNow,
+        borrowed_copies: borrowed,
+        damaged_copies: damaged,
+        missing_copies: missing,
+        on_hold_copies: onHold,
+        unresolved_incidents: incidents.total,
+        unresolved_incidents_by_type: incidents.by_type,
+      });
+    });
+
+    return result;
+  }
+
   async create(data: any) {
     const { content_ids, ...bookData } = data;
     if ("total_copies" in bookData) {
@@ -654,6 +788,16 @@ export class BookService extends BaseService<Book> {
       );
       rows.forEach((row: any) => {
         row.setDataValue("contents", contentsById.get(row.id) || []);
+      });
+    }
+
+    if (bookIds.length) {
+      const availabilityById = await this.buildAvailabilityByBookId(bookIds);
+      rows.forEach((row: any) => {
+        const availability = availabilityById.get(row.id);
+        if (availability) {
+          row.setDataValue("availability", availability);
+        }
       });
     }
 
