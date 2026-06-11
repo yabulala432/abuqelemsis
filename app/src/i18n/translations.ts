@@ -169,6 +169,7 @@ export const translations = {
 
     addBook: "Add Book",
     editBook: "Edit Book",
+    autoCodeHint: "Auto-generated from last code in section",
     code: "Code",
     title: "Title",
     section: "Section",
@@ -369,7 +370,8 @@ export const translations = {
     editJournalEntry: "Edit Journal Entry",
     journalTemplateMissing:
       "Journal form is not configured. Please contact an admin.",
-
+    librarianRules: "Management Rules",
+    readersDutyAndRight: "Readers Duty and Right",
     loadFailed: "Failed to load data",
     exportStarted: "Excel download started",
     exportFailed: "Failed to export excel",
@@ -427,7 +429,8 @@ export const translations = {
     theme: "ገጽታ",
     dark: "ጨለማ",
     light: "ብርሃን",
-
+    librarianRules: "የአስተዳደር ደንቦች",
+    readersDutyAndRight: "የአንባቢያን ግዴታ እና መብት",
     yes: "አዎ",
     no: "አይ",
     cancel: "ይቅር",
@@ -561,6 +564,7 @@ export const translations = {
 
     addBook: "መጽሐፍ ጨምር",
     editBook: "መጽሐፍ አርም",
+    autoCodeHint: "ከክፍሉ የመጨረሻ ኮድ ተሰልቷል",
     code: "ኮድ",
     title: "አርዕስት",
     section: "ክፍል",

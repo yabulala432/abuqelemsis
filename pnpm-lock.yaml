@@ -156,9 +156,15 @@ importers:
       dayjs:
         specifier: ^1.11.19
         version: 1.11.19
+      ethiopic-js:
+        specifier: ^1.2.5
+        version: 1.2.5
       lucide-react:
         specifier: ^0.344.0
         version: 0.344.0(react@18.3.1)
+      moment:
+        specifier: ^2.30.1
+        version: 2.30.1
       react:
         specifier: ^18.3.1
         version: 18.3.1
@@ -1746,6 +1752,9 @@ packages:
   etag@1.8.1:
     resolution: {integrity: sha512-aIL5Fx7mawVa300al2BnEE4iNvo1qETxLrPI/o05L7z6go7fCw1J6EQmbK4FmJ2AS7kgVF/KEZWufBfdClMcPg==}
     engines: {node: '>= 0.6'}
+
+  ethiopic-js@1.2.5:
+    resolution: {integrity: sha512-42LUkRMZVAp78Sf7MZhuvIe0VNF30oxgV5oUlcEo56coTAXVZc23AwVP0ZGzfIBJXne7FBmHNGQJmQ1fIn6sGA==}
 
   exceljs@4.4.0:
     resolution: {integrity: sha512-XctvKaEMaj1Ii9oDOqbW/6e1gXknSY4g/aLCDicOXqBE4M0nRWkUu0PTp++UPNzoFY12BNHMfs/VadKIS6llvg==}
@@ -4860,6 +4869,8 @@ snapshots:
   esutils@2.0.3: {}
 
   etag@1.8.1: {}
+
+  ethiopic-js@1.2.5: {}
 
   exceljs@4.4.0:
     dependencies:

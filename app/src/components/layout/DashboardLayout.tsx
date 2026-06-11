@@ -1,6 +1,19 @@
 import { useState } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
-import { Layout, Menu, Avatar, Dropdown, Button, Select, Switch, Space, Modal, Form, Input, message } from "antd";
+import {
+  Layout,
+  Menu,
+  Avatar,
+  Dropdown,
+  Button,
+  Select,
+  Switch,
+  Space,
+  Modal,
+  Form,
+  Input,
+  message,
+} from "antd";
 import {
   DashboardOutlined,
   BookOutlined,
@@ -28,7 +41,8 @@ export const DashboardLayout = () => {
   const [passwordForm] = Form.useForm();
   const navigate = useNavigate();
   const location = useLocation();
-  const { language, setLanguage, themeMode, setThemeMode, t } = useAppSettings();
+  const { language, setLanguage, themeMode, setThemeMode, t } =
+    useAppSettings();
   const currentUser = authService.getCurrentUser();
   const role = currentUser?.role;
   const isLibrarian = role === "LIBRARIAN";
@@ -70,6 +84,12 @@ export const DashboardLayout = () => {
       label: t("librarianJournal"),
       onClick: () => navigate("/librarian-journal"),
     },
+    {
+      key: "/librarian-rules",
+      icon: <FileTextOutlined />,
+      label: t("librarianRules"),
+      onClick: () => navigate("/librarian-rules"),
+    },
     !isLibrarian && {
       key: "/librarian-serving-assignments",
       icon: <ScheduleOutlined />,
@@ -107,7 +127,9 @@ export const DashboardLayout = () => {
       setPasswordModalOpen(false);
       passwordForm.resetFields();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : t("passwordUpdateFailed"));
+      message.error(
+        error instanceof Error ? error.message : t("passwordUpdateFailed"),
+      );
     }
   };
 
@@ -210,14 +232,12 @@ export const DashboardLayout = () => {
                 checked={themeMode === "dark"}
                 checkedChildren={t("dark")}
                 unCheckedChildren={t("light")}
-                onChange={(checked) =>
-                  setThemeMode(checked ? "dark" : "light")
-                }
+                onChange={(checked) => setThemeMode(checked ? "dark" : "light")}
               />
             </Space>
           </div>
           <div className="app-main-content p-6 rounded-lg shadow-sm">
-          <Outlet />
+            <Outlet />
           </div>
         </Content>
       </Layout>
