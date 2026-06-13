@@ -2,7 +2,7 @@ export default {
   HOST: process.env.DB_HOST || "localhost",
   USER: process.env.DB_USER || "postgres",
   PASSWORD: process.env.DB_PASSWORD || "root",
-  DB: process.env.DB_NAME || "abuqlemsis",
+  DB: process.env.DB_NAME || "abuqelemsis",
   DB_PORT: Number(process.env.DB_PORT) || 5432,
   dialect: "postgres",
   pool: {

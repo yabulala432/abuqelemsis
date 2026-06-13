@@ -278,7 +278,7 @@ export const translations = {
     passwordMin6: "Password must be at least 6 characters",
     selectRole: "Please select role",
 
-    loginTitle: "Abuqlemsis Library Management System",
+    loginTitle: "Abuqelemsis Library Management System",
     adminPortal: "Portal",
     signIn: "Sign In",
     loginSuccess: "Login successful",
