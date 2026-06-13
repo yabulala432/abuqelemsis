@@ -18,6 +18,7 @@ import {
   Tag,
   Typography,
   message,
+  Pagination,
 } from "antd";
 import {
   AuditOutlined,
@@ -25,6 +26,8 @@ import {
   TeamOutlined,
   ReadOutlined,
   AlertOutlined,
+  PlusOutlined,
+  SearchOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import type { ColumnsType } from "antd/es/table";
@@ -85,6 +88,12 @@ export const Lending = () => {
     string | undefined
   >(undefined);
 
+  // Pagination states
+  const [loansPage, setLoansPage] = useState(1);
+  const [borrowersPage, setBorrowersPage] = useState(1);
+  const [incidentsPage, setIncidentsPage] = useState(1);
+  const pageSize = 10;
+
   const [borrowerForm] = Form.useForm();
   const [loanForm] = Form.useForm();
   const [incidentForm] = Form.useForm();
@@ -100,7 +109,8 @@ export const Lending = () => {
     useState<BookIncidentWithRelations | null>(null);
   const [resolveForm] = Form.useForm();
 
-  const [incidentDetailsModalOpen, setIncidentDetailsModalOpen] = useState(false);
+  const [incidentDetailsModalOpen, setIncidentDetailsModalOpen] =
+    useState(false);
   const [viewingIncident, setViewingIncident] =
     useState<BookIncidentWithRelations | null>(null);
 
@@ -122,6 +132,7 @@ export const Lending = () => {
     try {
       const data = await apiService.getBorrowers({ search });
       setBorrowers(data);
+      setBorrowersPage(1);
     } catch {
       message.error(t("failedLoadBorrowers"));
     } finally {
@@ -140,6 +151,7 @@ export const Lending = () => {
           | undefined,
       });
       setLoans(data);
+      setLoansPage(1);
     } catch {
       message.error(t("failedLoadLoans"));
     } finally {
@@ -168,6 +180,7 @@ export const Lending = () => {
             : params.resolved === "true",
       });
       setIncidents(data);
+      setIncidentsPage(1);
     } catch {
       message.error(t("failedLoadIncidents"));
     } finally {
@@ -433,17 +446,25 @@ export const Lending = () => {
       title: t("fullName"),
       dataIndex: "full_name",
       key: "full_name",
+      render: (value) => <span className="font-medium text-slate-950">{value}</span>,
     },
     {
       title: t("contactInfoTitle"),
       key: "contact",
-      render: (_, record) => `${record.phone || "-"} / ${record.email || "-"}`,
+      render: (_, record) => (
+        <div className="text-xs">
+          <div>{record.phone || "-"}</div>
+          <div className="text-slate-500">{record.email || "-"}</div>
+        </div>
+      ),
     },
     {
       title: t("authorizedTitle"),
       key: "is_authorized",
+      width: 100,
       render: (_, record) => (
         <Switch
+          size="small"
           checked={record.is_authorized}
           onChange={(checked) =>
             updateBorrowerStatus(record, { is_authorized: checked })
@@ -454,8 +475,10 @@ export const Lending = () => {
     {
       title: t("active"),
       key: "is_active",
+      width: 100,
       render: (_, record) => (
         <Switch
+          size="small"
           checked={record.is_active}
           onChange={(checked) =>
             updateBorrowerStatus(record, { is_active: checked })
@@ -474,7 +497,7 @@ export const Lending = () => {
     {
       title: t("fullName"),
       key: "borrower",
-      render: (_, record) => record.borrower?.full_name || "-",
+      render: (_, record) => <span className="font-medium text-slate-950">{record.borrower?.full_name || "-"}</span>,
     },
     {
       title: t("bookCopyTitle"),
@@ -483,81 +506,70 @@ export const Lending = () => {
         const book = record.book_copy?.book;
         const copy = record.book_copy;
         const suffix = copy?.copy_label ? ` (${copy.copy_label})` : "";
-        return book ? `${book.code} - ${book.title}${suffix}` : "-";
+        return book ? (
+          <div>
+            <div className="font-medium">{book.title}</div>
+            <div className="text-[10px] text-slate-500">{book.code}{suffix}</div>
+          </div>
+        ) : "-";
       },
     },
     {
       title: t("issueDateTitle"),
       dataIndex: "issue_date",
       key: "issue_date",
+      width: 120,
     },
     {
       title: t("dueDateTitle"),
       dataIndex: "due_date",
       key: "due_date",
-      render: (value) => value || "-",
-    },
-    {
-      title: t("notes"),
-      dataIndex: "notes",
-      key: "notes",
-      ellipsis: true,
+      width: 120,
       render: (value) => value || "-",
     },
     {
       title: t("status"),
       dataIndex: "status",
       key: "status",
+      width: 110,
       render: (value) =>
         value === "BORROWED" ? (
-          <Tag color="processing">{getLoanStatusLabel(value)}</Tag>
+          <Tag color="cyan">{getLoanStatusLabel(value)}</Tag>
         ) : (
-          <Tag color="success">{getLoanStatusLabel(value)}</Tag>
+          <Tag color="green">{getLoanStatusLabel(value)}</Tag>
         ),
-    },
-    {
-      title: t("issuedByTitle"),
-      key: "issued_by_user",
-      render: (_, record) => record.issued_by_user?.full_name || "-",
-    },
-    {
-      title: t("returnedAtTitle"),
-      key: "returned_at",
-      render: (_, record) =>
-        record.returned_at
-          ? dayjs(record.returned_at).format("YYYY-MM-DD HH:mm")
-          : "-",
-    },
-    {
-      title: t("returnedByTitle"),
-      key: "returned_by_user",
-      render: (_, record) => record.returned_by_user?.full_name || "-",
     },
     {
       title: t("actions"),
       key: "actions",
-      render: (_, record) =>
-        record.status === "BORROWED" ? (
-          <Space>
+      width: 180,
+      render: (_, record) => (
+        <Space>
+          {record.status === "BORROWED" && (
             <Popconfirm
               title={t("returnBookConfirm")}
               onConfirm={() => submitReturnLoan(record)}
+              okText={t("yes")}
+              cancelText={t("no")}
             >
-              <Button size="small">{t("markReturnedTitle")}</Button>
+              <Button size="small" type="primary">{t("markReturnedTitle")}</Button>
             </Popconfirm>
-            <Button size="small" onClick={() => openLoanDetailsModal(record)}>
-              {t("view")}
-            </Button>
-          </Space>
-        ) : (
-          <Button size="small" onClick={() => openLoanDetailsModal(record)}>
+          )}
+          <Button size="small" icon={<SearchOutlined />} onClick={() => openLoanDetailsModal(record)}>
             {t("view")}
           </Button>
-        ),
+        </Space>
+      ),
     },
   ];
 
   const incidentColumns: ColumnsType<BookIncidentWithRelations> = [
+    {
+      title: t("incidentDateTitle"),
+      dataIndex: "incident_date",
+      key: "incident_date",
+      width: 120,
+    },
     {
       title: t("bookCopyTitle"),
       key: "book",
@@ -565,13 +577,19 @@ export const Lending = () => {
         const book = record.book_copy?.book;
         const copy = record.book_copy;
         const suffix = copy?.copy_label ? ` (${copy.copy_label})` : "";
-        return book ? `${book.code} - ${book.title}${suffix}` : "-";
+        return book ? (
+          <div>
+            <div className="font-medium">{book.title}</div>
+            <div className="text-[10px] text-slate-500">{book.code}{suffix}</div>
+          </div>
+        ) : "-";
       },
     },
     {
       title: t("incidentTypeTitle"),
       dataIndex: "incident_type",
       key: "incident_type",
+      width: 120,
       render: (value) => (
         <Tag color={incidentColors[value] || "default"}>
           {getIncidentTypeLabel(value)}
@@ -579,43 +597,32 @@ export const Lending = () => {
       ),
     },
     {
-      title: t("incidentDateTitle"),
-      dataIndex: "incident_date",
-      key: "incident_date",
-    },
-    {
-      title: t("reportedByTitle"),
-      key: "reported_by_user",
-      render: (_, record) => record.reported_by_user?.full_name || "-",
-    },
-    {
       title: t("status"),
       key: "resolved",
+      width: 100,
       render: (_, record) =>
         record.resolved ? (
-          <Tag color="success">{t("resolvedTitle")}</Tag>
+          <Tag color="green">{t("resolvedTitle")}</Tag>
         ) : (
-          <Tag color="warning">{t("openTitle")}</Tag>
+          <Tag color="orange">{t("openTitle")}</Tag>
         ),
     },
     {
       title: t("actions"),
       key: "actions",
-      render: (_, record) =>
-        record.resolved ? (
-          <Button size="small" onClick={() => openIncidentDetailsModal(record)}>
-            {t("view")}
-          </Button>
-        ) : (
-          <Space>
-            <Button size="small" onClick={() => openResolveModal(record)}>
+      width: 180,
+      render: (_, record) => (
+        <Space>
+          {!record.resolved && (
+            <Button size="small" type="primary" onClick={() => openResolveModal(record)}>
               {t("resolveTitle")}
             </Button>
-            <Button size="small" onClick={() => openIncidentDetailsModal(record)}>
-              {t("view")}
-            </Button>
-          </Space>
-        ),
+          )}
+          <Button size="small" icon={<SearchOutlined />} onClick={() => openIncidentDetailsModal(record)}>
+            {t("view")}
+          </Button>
+        </Space>
+      ),
     },
   ];
 
@@ -625,19 +632,34 @@ export const Lending = () => {
     (b) => b.is_active && b.is_authorized,
   ).length;
 
+  const currentLoans = useMemo(() => {
+    const start = (loansPage - 1) * pageSize;
+    return loans.slice(start, start + pageSize);
+  }, [loans, loansPage]);
+
+  const currentBorrowers = useMemo(() => {
+    const start = (borrowersPage - 1) * pageSize;
+    return borrowers.slice(start, start + pageSize);
+  }, [borrowers, borrowersPage]);
+
+  const currentIncidents = useMemo(() => {
+    const start = (incidentsPage - 1) * pageSize;
+    return incidents.slice(start, start + pageSize);
+  }, [incidents, incidentsPage]);
+
   return (
     <div className="space-y-5">
-      <div className="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-800 p-6 text-white shadow-sm">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div className="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-800 p-4 sm:p-6 text-white shadow-sm">
+        <div className="flex flex-col gap-3 sm:gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm text-emerald-50 ring-1 ring-white/15">
+            <div className="mb-2 sm:mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-0.5 sm:px-3 sm:py-1 text-xs sm:text-sm text-emerald-50 ring-1 ring-white/15">
               <AuditOutlined />
               {t("lendingTitle")}
             </div>
-            <h1 className="mb-2 text-3xl font-bold tracking-tight">
+            <h1 className="mb-1 sm:mb-2 text-2xl sm:text-3xl font-bold tracking-tight">
               {t("lendingTitle")}
             </h1>
-            <p className="mb-0 max-w-3xl text-sm leading-6 text-emerald-50/90">
+            <p className="mb-0 max-w-3xl text-xs sm:text-sm leading-5 sm:leading-6 text-emerald-50/90">
               {t("lendingHelper")}
             </p>
           </div>
@@ -646,8 +668,9 @@ export const Lending = () => {
             onClick={loadInitial}
             loading={loanLoading || borrowerLoading || incidentLoading}
             ghost
+            size="small"
           >
-            {t("refresh")}
+            <span className="hidden sm:inline">{t("refresh")}</span>
           </Button>
         </div>
       </div>
@@ -673,7 +696,9 @@ export const Lending = () => {
             title={t("openIncidents")}
             value={openIncidentsCount}
             prefix={<AlertOutlined />}
-            valueStyle={openIncidentsCount > 0 ? { color: "#d97706" } : undefined}
+            valueStyle={
+              openIncidentsCount > 0 ? { color: "#d97706" } : undefined
+            }
           />
         </Card>
       </div>
@@ -691,6 +716,7 @@ export const Lending = () => {
                 extra={
                   <Button
                     type="primary"
+                    size="small"
                     onClick={() => {
                       loanForm.resetFields();
                       loanForm.setFieldValue("issue_date", dayjs());
@@ -698,40 +724,190 @@ export const Lending = () => {
                       setLoanModalOpen(true);
                     }}
                   >
-                    {t("createLoanTitle")}
+                    <span className="hidden sm:inline">
+                      {t("createLoanTitle")}
+                    </span>
+                    <span className="sm:hidden">
+                      <PlusOutlined />
+                    </span>
                   </Button>
                 }
               >
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-3">
-                  <Input.Search
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-4">
+                  <Input
                     allowClear
                     placeholder={t("searchLoansPlaceholder")}
-                    onSearch={(value) => {
-                      setLoanSearch(value);
-                      loadLoans({ search: value });
+                    size="small"
+                    prefix={<SearchOutlined />}
+                    value={loanSearch}
+                    onChange={(e) => {
+                      setLoanSearch(e.target.value);
+                      loadLoans({ search: e.target.value });
                     }}
                   />
                   <Select
                     allowClear
                     placeholder={t("loanStatusFilterTitle")}
                     value={loanStatus}
+                    size="small"
                     onChange={(value) => {
                       setLoanStatus(value);
                       loadLoans({ status: value });
                     }}
                     options={loanStatusOptions}
                   />
-                  <Button onClick={() => loadLoans()}>{t("applyFilters")}</Button>
+                  <Button onClick={() => loadLoans()} size="small">
+                    {t("applyFilters")}
+                  </Button>
                 </div>
-                <Table
-                  rowKey="id"
-                  loading={loanLoading}
-                  columns={loanColumns}
-                  dataSource={loans}
-                  pagination={{ pageSize: 10 }}
-                  scroll={{ x: "max-content" }}
-                  locale={{ emptyText: <Empty description={t("noData")} /> }}
-                />
+                {/* Mobile Card View - Loans */}
+                <div className="block lg:hidden space-y-3">
+                  {loanLoading ? (
+                    <Card className="rounded-xl">
+                      <Empty description={t("loading")} />
+                    </Card>
+                  ) : currentLoans.length === 0 ? (
+                    <Card className="rounded-xl">
+                      <Empty description={t("noData")} />
+                    </Card>
+                  ) : (
+                    <>
+                      {currentLoans.map((loan) => (
+                        <Card
+                          key={loan.id}
+                          className="rounded-xl shadow-sm hover:shadow-md transition-shadow"
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <Tag
+                                    color={
+                                      loan.status === "BORROWED"
+                                        ? "cyan"
+                                        : "green"
+                                    }
+                                    className="text-xs"
+                                  >
+                                    {getLoanStatusLabel(loan.status)}
+                                  </Tag>
+                                </div>
+                                <h3 className="font-semibold text-sm text-slate-950 mb-0.5">
+                                  {loan.borrower?.full_name || "-"}
+                                </h3>
+                                <p className="text-xs text-slate-600 mb-0 line-clamp-1">
+                                  {(() => {
+                                    const book = loan.book_copy?.book;
+                                    const copy = loan.book_copy;
+                                    const suffix = copy?.copy_label
+                                      ? ` (${copy.copy_label})`
+                                      : "";
+                                    return book
+                                      ? `${book.code} - ${book.title}${suffix}`
+                                      : "-";
+                                  })()}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 text-xs">
+                              <div>
+                                <span className="text-slate-500">
+                                  {t("issueDateTitle")}:
+                                </span>
+                                <div className="font-medium">
+                                  {loan.issue_date}
+                                </div>
+                              </div>
+                              <div>
+                                <span className="text-slate-500">
+                                  {t("dueDateTitle")}:
+                                </span>
+                                <div className="font-medium">
+                                  {loan.due_date || "-"}
+                                </div>
+                              </div>
+                            </div>
+                            {loan.notes && (
+                              <p className="text-xs text-slate-600 mb-0 line-clamp-2">
+                                {loan.notes}
+                              </p>
+                            )}
+                            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                              {loan.status === "BORROWED" ? (
+                                <>
+                                  <Popconfirm
+                                    title={t("returnBookConfirm")}
+                                    onConfirm={() => submitReturnLoan(loan)}
+                                    okText={t("yes")}
+                                    cancelText={t("no")}
+                                  >
+                                    <Button size="small" type="primary">
+                                      {t("markReturnedTitle")}
+                                    </Button>
+                                  </Popconfirm>
+                                  <Button
+                                    size="small"
+                                    onClick={() => openLoanDetailsModal(loan)}
+                                  >
+                                    {t("view")}
+                                  </Button>
+                                </>
+                              ) : (
+                                <Button
+                                  size="small"
+                                  onClick={() => openLoanDetailsModal(loan)}
+                                >
+                                  {t("view")}
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        </Card>
+                      ))}
+                      <div className="flex justify-center pt-6 pb-2">
+                        <Pagination
+                          size="small"
+                          current={loansPage}
+                          pageSize={pageSize}
+                          total={loans.length}
+                          showSizeChanger={false}
+                          onChange={(p) => {
+                            setLoansPage(p);
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                          responsive
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Desktop Table View - Loans */}
+                <div className="hidden lg:block">
+                  <Table
+                    rowKey="id"
+                    loading={loanLoading}
+                    columns={loanColumns}
+                    dataSource={loans}
+                    size="small"
+                    scroll={{ x: "max-content" }}
+                    pagination={{
+                      current: loansPage,
+                      pageSize,
+                      total: loans.length,
+                      showSizeChanger: true,
+                      showQuickJumper: true,
+                      position: ["bottomCenter"],
+                      onChange: (p, s) => setLoansPage(p),
+                      showTotal: (total) => (
+                        <span className="text-xs sm:text-sm font-medium text-slate-500">
+                          {t("total")}: {total} {t("bookLoansTabTitle")}
+                        </span>
+                      ),
+                    }}
+                    locale={{ emptyText: <Empty description={t("noData")} /> }}
+                  />
+                </div>
               </Card>
             ),
           },
@@ -746,38 +922,150 @@ export const Lending = () => {
                   canRegisterBorrower ? (
                     <Button
                       type="primary"
+                      size="small"
                       onClick={() => {
                         borrowerForm.resetFields();
                         setBorrowerModalOpen(true);
                       }}
                     >
-                      {t("registerBorrowerTitle")}
+                      <span className="hidden sm:inline">
+                        {t("registerBorrowerTitle")}
+                      </span>
+                      <span className="sm:hidden">
+                        <PlusOutlined />
+                      </span>
                     </Button>
                   ) : null
                 }
               >
-                <div className="flex gap-2 mb-3">
-                  <Input.Search
+                <div className="flex gap-2 mb-4">
+                  <Input
                     allowClear
                     placeholder={t("searchBorrowersPlaceholder")}
-                    onSearch={(value) => {
-                      setBorrowerSearch(value);
-                      loadBorrowers(value);
+                    size="small"
+                    prefix={<SearchOutlined />}
+                    value={borrowerSearch}
+                    onChange={(e) => {
+                      setBorrowerSearch(e.target.value);
+                      loadBorrowers(e.target.value);
                     }}
                   />
-                  <Button onClick={() => loadBorrowers()}>
+                  <Button onClick={() => loadBorrowers()} size="small">
                     {t("applyFilters")}
                   </Button>
                 </div>
-                <Table
-                  rowKey="id"
-                  loading={borrowerLoading}
-                  columns={borrowerColumns}
-                  dataSource={borrowers}
-                  pagination={{ pageSize: 10 }}
-                  scroll={{ x: "max-content" }}
-                  locale={{ emptyText: <Empty description={t("noData")} /> }}
-                />
+                {/* Mobile Card View - Borrowers */}
+                <div className="block lg:hidden space-y-3">
+                  {borrowerLoading ? (
+                    <Card className="rounded-xl">
+                      <Empty description={t("loading")} />
+                    </Card>
+                  ) : currentBorrowers.length === 0 ? (
+                    <Card className="rounded-xl">
+                      <Empty description={t("noData")} />
+                    </Card>
+                  ) : (
+                    <>
+                      {currentBorrowers.map((borrower) => (
+                        <Card
+                          key={borrower.id}
+                          className="rounded-xl shadow-sm hover:shadow-md transition-shadow"
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex-1 min-w-0">
+                                <h3 className="font-semibold text-sm text-slate-950 mb-1">
+                                  {borrower.full_name}
+                                </h3>
+                                <p className="text-xs text-slate-600 mb-0">
+                                  {borrower.phone || "-"} /{" "}
+                                  {borrower.email || "-"}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-3 pt-2 border-t border-slate-100">
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs text-slate-500">
+                                  {t("authorizedTitle")}:
+                                </span>
+                                <Switch
+                                  checked={borrower.is_authorized}
+                                  size="small"
+                                  onChange={(checked) =>
+                                    updateBorrowerStatus(borrower, {
+                                      is_authorized: checked,
+                                    })
+                                  }
+                                />
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs text-slate-500">
+                                  {t("active")}:
+                                </span>
+                                <Switch
+                                  checked={borrower.is_active}
+                                  size="small"
+                                  onChange={(checked) =>
+                                    updateBorrowerStatus(borrower, {
+                                      is_active: checked,
+                                    })
+                                  }
+                                />
+                              </div>
+                            </div>
+                            {borrower.registered_by_user && (
+                              <p className="text-xs text-slate-500 mb-0">
+                                {t("registeredByTitle")}:{" "}
+                                {borrower.registered_by_user.full_name}
+                              </p>
+                            )}
+                          </div>
+                        </Card>
+                      ))}
+                      <div className="flex justify-center pt-6 pb-2">
+                        <Pagination
+                          size="small"
+                          current={borrowersPage}
+                          pageSize={pageSize}
+                          total={borrowers.length}
+                          showSizeChanger={false}
+                          onChange={(p) => {
+                            setBorrowersPage(p);
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                          responsive
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Desktop Table View - Borrowers */}
+                <div className="hidden lg:block">
+                  <Table
+                    rowKey="id"
+                    loading={borrowerLoading}
+                    columns={borrowerColumns}
+                    dataSource={borrowers}
+                    size="small"
+                    scroll={{ x: "max-content" }}
+                    pagination={{
+                      current: borrowersPage,
+                      pageSize,
+                      total: borrowers.length,
+                      showSizeChanger: true,
+                      showQuickJumper: true,
+                      position: ["bottomCenter"],
+                      onChange: (p) => setBorrowersPage(p),
+                      showTotal: (total) => (
+                        <span className="text-xs sm:text-sm font-medium text-slate-500">
+                          {t("total")}: {total} {t("borrowersTabTitle")}
+                        </span>
+                      ),
+                    }}
+                    locale={{ emptyText: <Empty description={t("noData")} /> }}
+                  />
+                </div>
               </Card>
             ),
           },
@@ -792,6 +1080,7 @@ export const Lending = () => {
                 extra={
                   <Button
                     type="primary"
+                    size="small"
                     onClick={() => {
                       incidentForm.resetFields();
                       incidentForm.setFieldValue("incident_date", dayjs());
@@ -799,15 +1088,21 @@ export const Lending = () => {
                       setIncidentModalOpen(true);
                     }}
                   >
-                    {t("recordIncidentTitle")}
+                    <span className="hidden sm:inline">
+                      {t("recordIncidentTitle")}
+                    </span>
+                    <span className="sm:hidden">
+                      <PlusOutlined />
+                    </span>
                   </Button>
                 }
               >
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-2 mb-3">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-2 mb-4">
                   <Select
                     allowClear
                     placeholder={t("incidentTypeTitle")}
                     value={incidentTypeFilter}
+                    size="small"
                     onChange={(value) => {
                       setIncidentTypeFilter(value);
                       loadIncidents({ incident_type: value });
@@ -818,6 +1113,7 @@ export const Lending = () => {
                     allowClear
                     placeholder={t("status")}
                     value={incidentResolvedFilter}
+                    size="small"
                     onChange={(value) => {
                       setIncidentResolvedFilter(value);
                       loadIncidents({ resolved: value });
@@ -827,17 +1123,150 @@ export const Lending = () => {
                       { value: "true", label: t("resolvedTitle") },
                     ]}
                   />
-                  <Button onClick={() => loadIncidents()}>{t("applyFilters")}</Button>
+                  <Button
+                    onClick={() => loadIncidents()}
+                    size="small"
+                    className="md:col-span-2"
+                  >
+                    {t("applyFilters")}
+                  </Button>
                 </div>
-                <Table
-                  rowKey="id"
-                  loading={incidentLoading}
-                  columns={incidentColumns}
-                  dataSource={incidents}
-                  pagination={{ pageSize: 10 }}
-                  scroll={{ x: "max-content" }}
-                  locale={{ emptyText: <Empty description={t("noData")} /> }}
-                />
+                {/* Mobile Card View - Incidents */}
+                <div className="block lg:hidden space-y-3">
+                  {incidentLoading ? (
+                    <Card className="rounded-xl">
+                      <Empty description={t("loading")} />
+                    </Card>
+                  ) : currentIncidents.length === 0 ? (
+                    <Card className="rounded-xl">
+                      <Empty description={t("noData")} />
+                    </Card>
+                  ) : (
+                    <>
+                      {currentIncidents.map((incident) => (
+                        <Card
+                          key={incident.id}
+                          className="rounded-xl shadow-sm hover:shadow-md transition-shadow"
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <Tag
+                                    color={
+                                      incidentColors[incident.incident_type] ||
+                                      "default"
+                                    }
+                                    className="text-xs"
+                                  >
+                                    {getIncidentTypeLabel(incident.incident_type)}
+                                  </Tag>
+                                  <Tag
+                                    color={
+                                      incident.resolved ? "green" : "orange"
+                                    }
+                                    className="text-xs"
+                                  >
+                                    {incident.resolved
+                                      ? t("resolvedTitle")
+                                      : t("openTitle")}
+                                  </Tag>
+                                </div>
+                                <p className="text-xs text-slate-600 mb-0.5 line-clamp-1">
+                                  {(() => {
+                                    const book = incident.book_copy?.book;
+                                    const copy = incident.book_copy;
+                                    const suffix = copy?.copy_label
+                                      ? ` (${copy.copy_label})`
+                                      : "";
+                                    return book
+                                      ? `${book.code} - ${book.title}${suffix}`
+                                      : "-";
+                                  })()}
+                                </p>
+                                <p className="text-xs text-slate-500 mb-0">
+                                  {incident.incident_date || "-"} ·{" "}
+                                  {incident.reported_by_user?.full_name || "-"}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                              {incident.resolved ? (
+                                <Button
+                                  size="small"
+                                  onClick={() =>
+                                    openIncidentDetailsModal(incident)
+                                  }
+                                >
+                                  {t("view")}
+                                </Button>
+                              ) : (
+                                <>
+                                  <Button
+                                    size="small"
+                                    type="primary"
+                                    onClick={() => openResolveModal(incident)}
+                                  >
+                                    {t("resolveTitle")}
+                                  </Button>
+                                  <Button
+                                    size="small"
+                                    onClick={() =>
+                                      openIncidentDetailsModal(incident)
+                                    }
+                                  >
+                                    {t("view")}
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </Card>
+                      ))}
+                      <div className="flex justify-center pt-6 pb-2">
+                        <Pagination
+                          size="small"
+                          current={incidentsPage}
+                          pageSize={pageSize}
+                          total={incidents.length}
+                          showSizeChanger={false}
+                          onChange={(p) => {
+                            setIncidentsPage(p);
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                          responsive
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Desktop Table View - Incidents */}
+                <div className="hidden lg:block">
+                  <Table
+                    rowKey="id"
+                    loading={incidentLoading}
+                    columns={incidentColumns}
+                    dataSource={incidents}
+                    size="small"
+                    scroll={{ x: "max-content" }}
+                    pagination={{
+                      current: incidentsPage,
+                      pageSize,
+                      total: incidents.length,
+                      showSizeChanger: true,
+                      showQuickJumper: true,
+                      position: ["bottomCenter"],
+                      onChange: (p) => setIncidentsPage(p),
+                      showTotal: (total) => (
+                        <span className="text-xs sm:text-sm font-medium text-slate-500">
+                          {t("total")}: {total} {t("bookIncidentsTabTitle")}
+                        </span>
+                      ),
+                    }}
+                    locale={{ emptyText: <Empty description={t("noData")} /> }}
+                  />
+                </div>
               </Card>
             ),
           },
@@ -863,7 +1292,11 @@ export const Lending = () => {
             label={t("borrowerTitle")}
             rules={[{ required: true, message: t("selectBorrowerTitle") }]}
           >
-            <Select showSearch optionFilterProp="label" options={borrowerOptions} />
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={borrowerOptions}
+            />
           </Form.Item>
           <Form.Item
             name="section_id"
@@ -974,7 +1407,9 @@ export const Lending = () => {
             <Form.Item
               name="incident_type"
               label={t("incidentTypeTitle")}
-              rules={[{ required: true, message: t("selectIncidentTypeTitle") }]}
+              rules={[
+                { required: true, message: t("selectIncidentTypeTitle") },
+              ]}
             >
               <Select options={incidentTypeOptions} />
             </Form.Item>
@@ -1086,7 +1521,11 @@ export const Lending = () => {
               })()}
             </Descriptions.Item>
             <Descriptions.Item label={t("incidentTypeTitle")}>
-              <Tag color={incidentColors[viewingIncident.incident_type] || "default"}>
+              <Tag
+                color={
+                  incidentColors[viewingIncident.incident_type] || "default"
+                }
+              >
                 {getIncidentTypeLabel(viewingIncident.incident_type)}
               </Tag>
             </Descriptions.Item>
@@ -1098,18 +1537,22 @@ export const Lending = () => {
             </Descriptions.Item>
             <Descriptions.Item label={t("status")}>
               {viewingIncident.resolved ? (
-                <Tag color="success">{t("resolvedTitle")}</Tag>
+                <Tag color="green">{t("resolvedTitle")}</Tag>
               ) : (
-                <Tag color="warning">{t("openTitle")}</Tag>
+                <Tag color="orange">{t("openTitle")}</Tag>
               )}
             </Descriptions.Item>
             <Descriptions.Item label={t("description")}>
-              <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}>
+              <Typography.Paragraph
+                style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}
+              >
                 {viewingIncident.description || "-"}
               </Typography.Paragraph>
             </Descriptions.Item>
             <Descriptions.Item label={t("actionTakenTitle")}>
-              <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}>
+              <Typography.Paragraph
+                style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}
+              >
                 {viewingIncident.action_taken || "-"}
               </Typography.Paragraph>
             </Descriptions.Item>
@@ -1119,7 +1562,9 @@ export const Lending = () => {
                 : "-"}
             </Descriptions.Item>
             <Descriptions.Item label={t("resolutionNotesTitle")}>
-              <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}>
+              <Typography.Paragraph
+                style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}
+              >
                 {viewingIncident.resolved_notes || "-"}
               </Typography.Paragraph>
             </Descriptions.Item>

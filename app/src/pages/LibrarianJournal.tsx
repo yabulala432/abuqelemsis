@@ -244,10 +244,10 @@ export const LibrarianJournal = () => {
     "section_id",
     bookIncidentForm,
   );
-  const watchedJournalServingSlotId = Form.useWatch(
-    "serving_slot_id",
-    journalEntryForm,
-  );
+  // const watchedJournalServingSlotId = Form.useWatch(
+  //   "serving_slot_id",
+  //   journalEntryForm,
+  // );
 
   useEffect(() => {
     loadEverything();
@@ -910,11 +910,11 @@ export const LibrarianJournal = () => {
     return entry.user?.full_name || "-";
   };
 
-  const selectedJournalSlot = useMemo(
-    () =>
-      journalSchedule.find((slot) => slot.id === watchedJournalServingSlotId),
-    [journalSchedule, watchedJournalServingSlotId],
-  );
+  // const selectedJournalSlot = useMemo(
+  //   () =>
+  //     journalSchedule.find((slot) => slot.id === watchedJournalServingSlotId),
+  //   [journalSchedule, watchedJournalServingSlotId],
+  // );
 
   const allNotes = useMemo(() => {
     const notes: UnifiedNote[] = [];
@@ -1485,7 +1485,9 @@ export const LibrarianJournal = () => {
                 className="rounded-2xl border-slate-100 shadow-sm"
                 title={
                   <div className="flex flex-col">
-                    <span>{t("notesFeedTabTitle")}</span>
+                    <span className="text-sm sm:text-base">
+                      {t("notesFeedTabTitle")}
+                    </span>
                     <Typography.Text type="secondary" className="text-xs">
                       {t("notesFeedHelper")}
                     </Typography.Text>
@@ -1495,7 +1497,8 @@ export const LibrarianJournal = () => {
                   <Select
                     value={notesSourceFilter}
                     onChange={setNotesSourceFilter}
-                    className="w-40"
+                    size="small"
+                    className="w-32 sm:w-40"
                     options={[
                       { value: "ALL", label: t("allSources") },
                       { value: "ATTENDANCE", label: t("attendanceSource") },
@@ -1508,16 +1511,92 @@ export const LibrarianJournal = () => {
                   />
                 }
               >
-                <Table
-                  rowKey="id"
-                  columns={notesFeedColumns}
-                  dataSource={allNotes}
-                  loading={loading}
-                  size="middle"
-                  scroll={{ x: "max-content" }}
-                  pagination={{ pageSize: 10, showSizeChanger: true }}
-                  locale={{ emptyText: <Empty description={t("noData")} /> }}
-                />
+                {/* Mobile Card View - Notes Feed */}
+                <div className="block lg:hidden space-y-3">
+                  {loading ? (
+                    <Card className="rounded-xl">
+                      <Empty description={t("loading")} />
+                    </Card>
+                  ) : allNotes.length === 0 ? (
+                    <Card className="rounded-xl">
+                      <Empty description={t("noData")} />
+                    </Card>
+                  ) : (
+                    allNotes.map((note) => (
+                      <Card
+                        key={note.id}
+                        className="rounded-xl shadow-sm hover:shadow-md transition-shadow"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-1">
+                                <Tag
+                                  color={
+                                    note.source === "ATTENDANCE"
+                                      ? "blue"
+                                      : note.source === "JOURNAL"
+                                        ? "cyan"
+                                        : note.source === "INCIDENT"
+                                          ? "orange"
+                                          : note.source === "LOAN"
+                                            ? "purple"
+                                            : note.source === "BORROWER"
+                                              ? "magenta"
+                                              : "volcano"
+                                  }
+                                  className="text-xs"
+                                >
+                                  {
+                                    {
+                                      ATTENDANCE: t("attendanceSource"),
+                                      JOURNAL: t("journalSource"),
+                                      INCIDENT: t("incidentSource"),
+                                      LOAN: t("loanSource"),
+                                      BORROWER: t("borrowerSource"),
+                                      INVENTORY: t("inventorySource"),
+                                    }[note.source]
+                                  }
+                                </Tag>
+                                <span className="text-xs text-slate-500">
+                                  {formatEthiopianDateFromIso(note.date)}
+                                </span>
+                              </div>
+                              <h4 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-1">
+                                {note.title}
+                                {note.extra && (
+                                  <span className="text-emerald-600 ml-1">
+                                    · {note.extra}
+                                  </span>
+                                )}
+                              </h4>
+                              <p className="text-sm text-slate-700 mb-1 whitespace-pre-wrap">
+                                {note.content}
+                              </p>
+                              <p className="text-xs text-slate-500 mb-0">
+                                {t("recordedBy")}: {note.user}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </Card>
+                    ))
+                  )}
+                </div>
+
+                {/* Desktop Table View - Notes Feed */}
+                <div className="hidden lg:block">
+                  <Table
+                    rowKey="id"
+                    columns={notesFeedColumns}
+                    dataSource={allNotes}
+                    loading={loading}
+                    size="small"
+                    scroll={{ x: "max-content" }}
+                    pagination={{ pageSize: 10, showSizeChanger: true }}
+                    locale={{ emptyText: <Empty description={t("noData")} /> }}
+                  />
+                </div>
               </Card>
             ),
           },
@@ -1536,7 +1615,9 @@ export const LibrarianJournal = () => {
           className="rounded-2xl border-slate-100 shadow-sm"
           title={
             <div className="flex flex-col">
-              <span>{t("attendanceLogs")}</span>
+              <span className="text-sm sm:text-base">
+                {t("attendanceLogs")}
+              </span>
               <Typography.Text type="secondary" className="text-xs">
                 {t("attendanceLogsHelper")}
               </Typography.Text>
@@ -1547,8 +1628,9 @@ export const LibrarianJournal = () => {
               type="primary"
               icon={<PlusOutlined />}
               onClick={openAttendanceLogModal}
+              size="small"
             >
-              {t("addAttendanceLog")}
+              <span className="hidden sm:inline">{t("addAttendanceLog")}</span>
             </Button>
           }
         >
@@ -1559,16 +1641,110 @@ export const LibrarianJournal = () => {
             setAttendanceFilterTo,
             loadAttendanceLogs,
           )}
-          <Table
-            rowKey="id"
-            columns={attendanceLogColumns}
-            dataSource={attendanceLogs}
-            loading={loading}
-            size="middle"
-            scroll={{ x: "max-content" }}
-            pagination={{ pageSize: 8, showSizeChanger: true }}
-            locale={{ emptyText: <Empty description={t("noData")} /> }}
-          />
+          {/* Mobile Card View - Attendance Logs */}
+          <div className="block lg:hidden space-y-3">
+            {loading ? (
+              <Card className="rounded-xl">
+                <Empty description={t("loading")} />
+              </Card>
+            ) : attendanceLogs.length === 0 ? (
+              <Card className="rounded-xl">
+                <Empty description={t("noData")} />
+              </Card>
+            ) : (
+              attendanceLogs.map((log) => (
+                <Card
+                  key={log.id}
+                  className="rounded-xl shadow-sm hover:shadow-md transition-shadow"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <Tag color="green" className="text-xs">
+                            {formatEthiopianDateFromIso(log.service_date)}
+                          </Tag>
+                          {log.slot && (
+                            <Tag color="blue" className="text-xs">
+                              {log.slot.start_time} - {log.slot.end_time}
+                            </Tag>
+                          )}
+                        </div>
+                        <h3 className="font-semibold text-sm text-slate-950 mb-0.5">
+                          {log.template?.name || "-"}
+                        </h3>
+                        <p className="text-xs text-slate-600 mb-0">
+                          {log.user?.full_name || "-"}
+                        </p>
+                      </div>
+                      {(!isLibrarian || log.user_id === currentUser?.id) && (
+                        <Button
+                          type="text"
+                          size="small"
+                          icon={<EditOutlined />}
+                          onClick={() => openAttendanceLogEditModal(log)}
+                        />
+                      )}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-xs pt-2 border-t border-slate-100">
+                      <div>
+                        <span className="text-slate-500">
+                          {t("arrivalTime")}:
+                        </span>
+                        <div className="font-medium">
+                          {log.arrival_time
+                            ? dayjs(log.arrival_time).format("HH:mm")
+                            : "-"}
+                        </div>
+                      </div>
+                      {log.opening_time && (
+                        <div>
+                          <span className="text-slate-500">
+                            {t("openingTime")}:
+                          </span>
+                          <div className="font-medium">
+                            {dayjs(log.opening_time).format("HH:mm")}
+                          </div>
+                        </div>
+                      )}
+                      <div>
+                        <span className="text-slate-500">
+                          {t("leaveTime")}:
+                        </span>
+                        <div className="font-medium">
+                          {log.leave_time
+                            ? dayjs(log.leave_time).format("HH:mm")
+                            : "-"}
+                        </div>
+                      </div>
+                    </div>
+                    {log.notes && (
+                      <Typography.Paragraph
+                        className="mb-0 text-xs text-slate-600"
+                        ellipsis={{ rows: 2 }}
+                      >
+                        {log.notes}
+                      </Typography.Paragraph>
+                    )}
+                  </div>
+                </Card>
+              ))
+            )}
+          </div>
+
+          {/* Desktop Table View - Attendance Logs */}
+          <div className="hidden lg:block">
+            <Table
+              rowKey="id"
+              columns={attendanceLogColumns}
+              dataSource={attendanceLogs}
+              loading={loading}
+              size="small"
+              scroll={{ x: "max-content" }}
+              pagination={{ pageSize: 8, showSizeChanger: true }}
+              locale={{ emptyText: <Empty description={t("noData")} /> }}
+            />
+          </div>
         </Card>
       ),
     },
@@ -1585,7 +1761,9 @@ export const LibrarianJournal = () => {
           className="rounded-2xl border-slate-100 shadow-sm"
           title={
             <div className="flex flex-col">
-              <span>{t("journalEntries")}</span>
+              <span className="text-sm sm:text-base">
+                {t("journalEntries")}
+              </span>
               <Typography.Text type="secondary" className="text-xs">
                 {t("journalEntriesHelper")}
               </Typography.Text>
@@ -1596,8 +1774,9 @@ export const LibrarianJournal = () => {
               type="primary"
               icon={<PlusOutlined />}
               onClick={() => openJournalEntryModal()}
+              size="small"
             >
-              {t("addJournalEntry")}
+              <span className="hidden sm:inline">{t("addJournalEntry")}</span>
             </Button>
           }
         >
@@ -1608,16 +1787,126 @@ export const LibrarianJournal = () => {
             setJournalFilterTo,
             loadJournalEntries,
           )}
-          <Table
-            rowKey="id"
-            columns={journalEntryColumns}
-            dataSource={journalEntries}
-            loading={loading}
-            size="middle"
-            scroll={{ x: "max-content" }}
-            pagination={{ pageSize: 8, showSizeChanger: true }}
-            locale={{ emptyText: <Empty description={t("noData")} /> }}
-          />
+          {/* Mobile Card View - Journal Entries */}
+          <div className="block lg:hidden space-y-3">
+            {loading ? (
+              <Card className="rounded-xl">
+                <Empty description={t("loading")} />
+              </Card>
+            ) : journalEntries.length === 0 ? (
+              <Card className="rounded-xl">
+                <Empty description={t("noData")} />
+              </Card>
+            ) : (
+              journalEntries.map((entry) => (
+                <Card
+                  key={entry.id}
+                  className="rounded-xl shadow-sm hover:shadow-md transition-shadow"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <Tag color="cyan" className="text-xs">
+                            {formatEthiopianDateFromIso(entry.service_date)}
+                          </Tag>
+                        </div>
+                        <h3 className="font-semibold text-sm text-slate-950 mb-0.5">
+                          {entry.template?.name || "-"}
+                        </h3>
+                        <p className="text-xs text-slate-600 mb-0">
+                          {resolveJournalEntryUserNames(entry)}
+                        </p>
+                      </div>
+                      {(!isLibrarian || entry.user_id === currentUser?.id) && (
+                        <Button
+                          type="text"
+                          size="small"
+                          icon={<EditOutlined />}
+                          onClick={() => openJournalEntryModal(entry)}
+                        />
+                      )}
+                    </div>
+                    {entry.notes && (
+                      <Typography.Paragraph
+                        className="mb-0 text-xs text-slate-600"
+                        ellipsis={{ rows: 2 }}
+                      >
+                        {entry.notes}
+                      </Typography.Paragraph>
+                    )}
+                    {entry.field_values && (
+                      <div className="space-y-2 pt-2 border-t border-slate-100">
+                        {journalFields.map((field) => {
+                          const values = entry.field_values as Record<
+                            string,
+                            unknown
+                          >;
+                          const value = values[field.key];
+                          if (
+                            field.field_type === "CHOICE" &&
+                            value &&
+                            typeof value === "object"
+                          ) {
+                            const entries = Array.isArray(field.options)
+                              ? field.options.map((rawOption) => {
+                                  const option = String(rawOption);
+                                  return {
+                                    label: option,
+                                    count: Number(
+                                      (value as Record<string, unknown>)[
+                                        option
+                                      ] ?? 0,
+                                    ),
+                                  };
+                                })
+                              : [];
+                            const visible = entries.filter((entry) =>
+                              Number.isFinite(entry.count),
+                            );
+                            if (!visible.length) return null;
+                            return (
+                              <div key={field.id} className="text-xs">
+                                <div className="font-medium text-slate-700 mb-1">
+                                  {translateJournalFieldLabel(field.label)}
+                                </div>
+                                <div className="flex flex-wrap gap-1">
+                                  {visible.map((entry) => (
+                                    <span
+                                      key={`${field.id}-${entry.label}`}
+                                      className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-800"
+                                    >
+                                      {translateJournalOption(entry.label)}:{" "}
+                                      {entry.count}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          }
+                          return null;
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              ))
+            )}
+          </div>
+
+          {/* Desktop Table View - Journal Entries */}
+          <div className="hidden lg:block">
+            <Table
+              rowKey="id"
+              columns={journalEntryColumns}
+              dataSource={journalEntries}
+              loading={loading}
+              size="small"
+              scroll={{ x: "max-content" }}
+              pagination={{ pageSize: 8, showSizeChanger: true }}
+              locale={{ emptyText: <Empty description={t("noData")} /> }}
+            />
+          </div>
         </Card>
       ),
     },
@@ -1634,7 +1923,9 @@ export const LibrarianJournal = () => {
           className="rounded-2xl border-slate-100 shadow-sm"
           title={
             <div className="flex flex-col">
-              <span>{t("bookIncidentsTabTitle")}</span>
+              <span className="text-sm sm:text-base">
+                {t("bookIncidentsTabTitle")}
+              </span>
               <Typography.Text type="secondary" className="text-xs">
                 {t("bookIncidentsHelper")}
               </Typography.Text>
@@ -1645,8 +1936,11 @@ export const LibrarianJournal = () => {
               type="primary"
               icon={<PlusOutlined />}
               onClick={openBookIncidentModal}
+              size="small"
             >
-              {t("recordIncidentTitle")}
+              <span className="hidden sm:inline">
+                {t("recordIncidentTitle")}
+              </span>
             </Button>
           }
         >
@@ -1665,16 +1959,92 @@ export const LibrarianJournal = () => {
               options={incidentTypeOptions}
             />,
           )}
-          <Table
-            rowKey="id"
-            columns={incidentColumns}
-            dataSource={bookIncidents}
-            loading={loading}
-            size="middle"
-            scroll={{ x: "max-content" }}
-            pagination={{ pageSize: 8, showSizeChanger: true }}
-            locale={{ emptyText: <Empty description={t("noData")} /> }}
-          />
+          {/* Mobile Card View - Book Incidents */}
+          <div className="block lg:hidden space-y-3">
+            {loading ? (
+              <Card className="rounded-xl">
+                <Empty description={t("loading")} />
+              </Card>
+            ) : bookIncidents.length === 0 ? (
+              <Card className="rounded-xl">
+                <Empty description={t("noData")} />
+              </Card>
+            ) : (
+              bookIncidents.map((incident) => (
+                <Card
+                  key={incident.id}
+                  className="rounded-xl shadow-sm hover:shadow-md transition-shadow"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <Tag
+                            color={
+                              incident.incident_type === "MISSING"
+                                ? "red"
+                                : incident.incident_type === "DAMAGED"
+                                  ? "orange"
+                                  : incident.incident_type === "RIPPED"
+                                    ? "gold"
+                                    : "blue"
+                            }
+                            className="text-xs"
+                          >
+                            {getIncidentTypeLabel(incident.incident_type)}
+                          </Tag>
+                          <Tag
+                            color={incident.resolved ? "success" : "warning"}
+                            className="text-xs"
+                          >
+                            {incident.resolved
+                              ? t("resolvedTitle")
+                              : t("openTitle")}
+                          </Tag>
+                        </div>
+                        <p className="text-xs text-slate-600 mb-0.5 line-clamp-1">
+                          {(() => {
+                            const book = incident.book_copy?.book;
+                            const copy = incident.book_copy;
+                            if (!book) return "-";
+                            const suffix = copy?.copy_label
+                              ? ` (${copy.copy_label})`
+                              : "";
+                            return `${book.code} - ${book.title}${suffix}`;
+                          })()}
+                        </p>
+                        <p className="text-xs text-slate-500 mb-0">
+                          {formatEthiopianDateFromIso(
+                            incident.incident_date || incident.created_at,
+                          )}{" "}
+                          · {resolveIncidentRecorderNames(incident)}
+                        </p>
+                      </div>
+                    </div>
+                    {incident.description && (
+                      <p className="text-xs text-slate-600 mb-0 line-clamp-2">
+                        {incident.description}
+                      </p>
+                    )}
+                  </div>
+                </Card>
+              ))
+            )}
+          </div>
+
+          {/* Desktop Table View - Book Incidents */}
+          <div className="hidden lg:block">
+            <Table
+              rowKey="id"
+              columns={incidentColumns}
+              dataSource={bookIncidents}
+              loading={loading}
+              size="small"
+              scroll={{ x: "max-content" }}
+              pagination={{ pageSize: 8, showSizeChanger: true }}
+              locale={{ emptyText: <Empty description={t("noData")} /> }}
+            />
+          </div>
         </Card>
       ),
     },
@@ -1688,8 +2058,8 @@ export const LibrarianJournal = () => {
       ),
       children: (
         <Card className="overflow-hidden rounded-2xl border-emerald-100 shadow-sm">
-          <div className="grid gap-6 md:grid-cols-[260px_1fr] md:items-center">
-            <div className="rounded-3xl bg-white p-5 shadow-inner ring-1 ring-slate-100">
+          <div className="grid gap-4 sm:gap-6 md:grid-cols-[260px_1fr] md:items-center">
+            <div className="rounded-3xl bg-white p-5 shadow-inner ring-1 ring-slate-100 mx-auto">
               <QRCode
                 value={catalogUrl}
                 size={220}
@@ -1698,18 +2068,26 @@ export const LibrarianJournal = () => {
               />
             </div>
             <div>
-              <Typography.Title level={3} className="!mb-2">
+              <Typography.Title level={3} className="!mb-2 text-lg sm:text-xl">
                 {t("catalogQrCode")}
               </Typography.Title>
-              <Typography.Paragraph type="secondary" className="max-w-2xl">
+              <Typography.Paragraph
+                type="secondary"
+                className="max-w-2xl text-xs sm:text-sm"
+              >
                 {t("catalogQrCodeHelper")}
               </Typography.Paragraph>
-              <Space wrap>
-                <Button type="primary" href={catalogUrl} target="_blank">
+              <Space wrap size="small">
+                <Button
+                  type="primary"
+                  href={catalogUrl}
+                  target="_blank"
+                  size="small"
+                >
                   {t("openCatalog")}
                 </Button>
                 <Tooltip title={catalogUrl}>
-                  <Tag color="green" className="max-w-full truncate">
+                  <Tag color="green" className="max-w-full truncate text-xs">
                     {catalogUrl}
                   </Tag>
                 </Tooltip>
@@ -1723,34 +2101,39 @@ export const LibrarianJournal = () => {
 
   return (
     <div className="space-y-5">
-      <div className="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-800 p-6 text-white shadow-sm">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div className="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-800 p-4 sm:p-6 text-white shadow-sm">
+        <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm text-emerald-50 ring-1 ring-white/15">
+            <div className="mb-2 sm:mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-0.5 sm:px-3 sm:py-1 text-xs sm:text-sm text-emerald-50 ring-1 ring-white/15">
               <CalendarOutlined />
               {formatEthiopianDateFromIso(dayjs().format("YYYY-MM-DD"))}
             </div>
-            <h1 className="mb-2 text-3xl font-bold tracking-tight">
+            <h1 className="mb-1 sm:mb-2 text-2xl sm:text-3xl font-bold tracking-tight">
               {t("librarianJournal")}
             </h1>
-            <p className="mb-0 max-w-3xl text-sm leading-6 text-emerald-50/90">
+            <p className="mb-0 max-w-3xl text-xs sm:text-sm leading-5 sm:leading-6 text-emerald-50/90">
               {t("librarianJournalHelper")}
             </p>
           </div>
-          <Space wrap>
+          <Space wrap size="small" className="w-full sm:w-auto">
             <Button
               icon={<ReloadOutlined />}
               onClick={loadEverything}
               loading={loading}
+              size="small"
             >
-              {t("refresh")}
+              <span className="hidden sm:inline">{t("refresh")}</span>
             </Button>
             <Button
               type="primary"
               icon={<PlusOutlined />}
               onClick={() => openJournalEntryModal()}
+              size="small"
             >
-              {t("addJournalEntry")}
+              <span className="hidden md:inline">{t("addJournalEntry")}</span>
+              <span className="md:hidden">
+                <FileTextOutlined />
+              </span>
             </Button>
           </Space>
         </div>

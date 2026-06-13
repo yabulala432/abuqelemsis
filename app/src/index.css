@@ -29,6 +29,15 @@ body.app-theme-light {
   background: #0d3326 !important;
 }
 
+/* Mobile drawer styling */
+.sidebar-flex-container .ant-menu-dark {
+  background: #0d3326 !important;
+}
+
+.sidebar-flex-container .ant-menu-dark .ant-menu-item-selected {
+  background: #174535 !important;
+}
+
 body.app-theme-dark .app-main-content {
   background: #0d251c !important;
   border: 1px solid #1f4d3b;

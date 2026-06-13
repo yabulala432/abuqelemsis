@@ -14,6 +14,7 @@ import {
   message,
   Popconfirm,
   InputNumber,
+  Pagination,
 } from 'antd';
 import {
   AppstoreOutlined,
@@ -138,7 +139,7 @@ export const Sections = () => {
       width: 120,
       render: (value) =>
         value === null || value === undefined ? (
-          <Tag>{t('unsorted')}</Tag>
+          <Tag className="text-slate-500 bg-slate-100 border-slate-200">{t('unsorted')}</Tag>
         ) : (
           <Tag color="green">{value}</Tag>
         ),
@@ -148,7 +149,7 @@ export const Sections = () => {
       dataIndex: 'name',
       key: 'name',
       sorter: (a, b) => a.name.localeCompare(b.name),
-      render: (value) => <span className="font-medium">{value}</span>,
+      render: (value) => <span className="font-medium text-slate-950">{value}</span>,
     },
     {
       title: t('description'),
@@ -157,13 +158,13 @@ export const Sections = () => {
       render: (value) =>
         value ? (
           <Typography.Paragraph
-            className="mb-0 max-w-xl"
+            className="mb-0 max-w-xl text-slate-600"
             ellipsis={{ rows: 2, expandable: true, symbol: t('more') }}
           >
             {value}
           </Typography.Paragraph>
         ) : (
-          <Typography.Text type="secondary">-</Typography.Text>
+          <Typography.Text type="secondary" className="text-slate-400">-</Typography.Text>
         ),
     },
     ...(!isLibrarian
@@ -171,10 +172,12 @@ export const Sections = () => {
           {
             title: t('actions'),
             key: 'actions',
+            width: 180,
             render: (_: unknown, record: Section) => (
               <Space>
                 <Button
                   type="link"
+                  size="small"
                   icon={<EditOutlined />}
                   onClick={() => handleEdit(record)}
                 >
@@ -186,7 +189,7 @@ export const Sections = () => {
                   okText={t('yes')}
                   cancelText={t('no')}
                 >
-                  <Button type="link" danger icon={<DeleteOutlined />}>
+                  <Button type="link" size="small" danger icon={<DeleteOutlined />}>
                     {t('delete')}
                   </Button>
                 </Popconfirm>
@@ -199,26 +202,26 @@ export const Sections = () => {
 
   return (
     <div className="space-y-5">
-      <div className="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-800 p-6 text-white shadow-sm">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div className="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-800 p-4 sm:p-6 text-white shadow-sm">
+        <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm text-emerald-50 ring-1 ring-white/15">
+            <div className="mb-2 sm:mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-0.5 sm:px-3 sm:py-1 text-xs sm:text-sm text-emerald-50 ring-1 ring-white/15">
               <AppstoreOutlined />
               {t('collectionStructure')}
             </div>
-            <h1 className="mb-2 text-3xl font-bold tracking-tight">
+            <h1 className="mb-1 sm:mb-2 text-2xl sm:text-3xl font-bold tracking-tight">
               {t('sectionsTitle')}
             </h1>
-            <p className="mb-0 max-w-3xl text-sm leading-6 text-emerald-50/90">
+            <p className="mb-0 max-w-3xl text-xs sm:text-sm leading-5 sm:leading-6 text-emerald-50/90">
               {t('sectionsHelper')}
             </p>
           </div>
-          <Space wrap>
-            <Button icon={<ReloadOutlined />} onClick={loadSections} loading={loading}>
-              {t('refresh')}
+          <Space wrap size="small" className="w-full sm:w-auto">
+            <Button icon={<ReloadOutlined />} onClick={loadSections} loading={loading} ghost size="small">
+              <span className="hidden sm:inline">{t('refresh')}</span>
             </Button>
             {!isLibrarian && (
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd} size="small">
                 {t('addSection')}
               </Button>
             )}
@@ -239,33 +242,131 @@ export const Sections = () => {
       </div>
 
       <Card className="rounded-2xl border-slate-100 shadow-sm">
-        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mb-3 sm:mb-4 flex flex-col gap-2 sm:gap-3 lg:flex-row lg:items-center lg:justify-between">
           <Input
             allowClear
             className="max-w-xl"
             placeholder={t('searchSections')}
             prefix={<SearchOutlined />}
             value={searchText}
-            onChange={(event) => setSearchText(event.target.value)}
+            size="small"
+            onChange={(event) => {
+              setSearchText(event.target.value);
+              setPage(1);
+            }}
           />
-          <Typography.Text type="secondary">
+          <Typography.Text type="secondary" className="text-xs sm:text-sm font-medium text-slate-500">
             {filteredSections.length} / {sections.length}
           </Typography.Text>
         </div>
+        {/* Mobile Card View */}
+        <div className="block lg:hidden space-y-3">
+          {loading ? (
+            <Card className="rounded-xl">
+              <Empty description={t('loading')} />
+            </Card>
+          ) : filteredSections.length === 0 ? (
+            <Card className="rounded-xl">
+              <Empty description={t('noData')} />
+            </Card>
+          ) : (
+            <>
+              {filteredSections.map((section) => (
+                <Card key={section.id} className="rounded-xl shadow-sm hover:shadow-md transition-shadow">
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          {section.sheet_index !== null && section.sheet_index !== undefined ? (
+                            <Tag color="green" className="text-xs">{section.sheet_index}</Tag>
+                          ) : (
+                            <Tag className="text-xs text-slate-500 bg-slate-100 border-slate-200">{t('unsorted')}</Tag>
+                          )}
+                        </div>
+                        <h3 className="font-semibold text-base text-slate-950 mb-1">
+                          {section.name}
+                        </h3>
+                        {section.description && (
+                          <Typography.Paragraph
+                            className="mb-0 text-xs text-slate-600"
+                            ellipsis={{ rows: 2, expandable: true, symbol: t('more') }}
+                          >
+                            {section.description}
+                          </Typography.Paragraph>
+                        )}
+                      </div>
+                      {!isLibrarian && (
+                        <Space direction="vertical" size="small">
+                          <Button
+                            type="text"
+                            size="small"
+                            icon={<EditOutlined />}
+                            onClick={() => handleEdit(section)}
+                          />
+                          <Popconfirm
+                            title={t('deleteSectionConfirm')}
+                            onConfirm={() => handleDelete(section.id)}
+                            okText={t('yes')}
+                            cancelText={t('no')}
+                          >
+                            <Button
+                              type="text"
+                              size="small"
+                              danger
+                              icon={<DeleteOutlined />}
+                            />
+                          </Popconfirm>
+                        </Space>
+                      )}
+                    </div>
+                  </div>
+                </Card>
+              ))}
+              {!loading && filteredSections.length > 0 && (
+                <div className="flex justify-center pt-6 pb-2">
+                  <Pagination
+                    size="small"
+                    current={page}
+                    pageSize={pageSize}
+                    total={total}
+                    showSizeChanger={false}
+                    onChange={(p) => {
+                      setPage(p);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    responsive
+                  />
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Desktop Table View */}
+        <div className="hidden lg:block">
         <Table
           columns={columns}
           dataSource={filteredSections}
           rowKey="id"
           loading={loading}
+          size="small"
           pagination={{
             current: page,
             pageSize,
             total: searchText ? filteredSections.length : total,
             showSizeChanger: true,
+            showQuickJumper: true,
+            position: ["bottomCenter"],
+            showTotal: (total) => (
+              <span className="text-xs sm:text-sm font-medium text-slate-500">
+                {t("total")}: {total} {t("sections")}
+              </span>
+            ),
           }}
           locale={{ emptyText: <Empty description={t('noData')} /> }}
           onChange={handleTableChange}
         />
+        </div>
       </Card>
 
       {!isLibrarian && (

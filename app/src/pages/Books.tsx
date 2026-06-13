@@ -18,6 +18,7 @@ import {
   Statistic,
   Tag,
   Tooltip,
+  Pagination,
 } from "antd";
 import {
   PlusOutlined,
@@ -928,29 +929,29 @@ export const Books = () => {
         onChange={handleImportMainData}
       />
 
-      <div className="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-800 p-6 text-white shadow-sm">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div className="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-800 p-4 sm:p-6 text-white shadow-sm">
+        <div className="flex flex-col gap-3 sm:gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm text-emerald-50 ring-1 ring-white/15">
+            <div className="mb-2 sm:mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-0.5 sm:px-3 sm:py-1 text-xs sm:text-sm text-emerald-50 ring-1 ring-white/15">
               <BookOutlined />
               {t("catalogInventory")}
             </div>
-            <h1 className="mb-2 text-3xl font-bold tracking-tight">
+            <h1 className="mb-1 sm:mb-2 text-2xl sm:text-3xl font-bold tracking-tight">
               {t("books")}
             </h1>
-            <p className="mb-0 max-w-3xl text-sm leading-6 text-emerald-50/90">
+            <p className="mb-0 max-w-3xl text-xs sm:text-sm leading-5 sm:leading-6 text-emerald-50/90">
               {t("booksHelper")}
             </p>
           </div>
-          <Space wrap>
-            <Button icon={<ReloadOutlined />} onClick={loadData} loading={loading} ghost>
-              {t("refresh")}
+          <Space wrap size="small" className="w-full sm:w-auto">
+            <Button icon={<ReloadOutlined />} onClick={loadData} loading={loading} ghost size="small" className="sm:size-default">
+              <span className="hidden sm:inline">{t("refresh")}</span>
             </Button>
-            <Button icon={<PrinterOutlined />} onClick={() => setPrintModalOpen(true)} ghost>
-              {t("printBookMaterials")}
+            <Button icon={<PrinterOutlined />} onClick={() => setPrintModalOpen(true)} ghost size="small" className="sm:size-default">
+              <span className="hidden sm:inline">{t("printBookMaterials")}</span>
             </Button>
             {!isLibrarian && (
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd} size="small" className="sm:size-default">
                 {t("addBook")}
               </Button>
             )}
@@ -978,14 +979,15 @@ export const Books = () => {
       </div>
 
       <Card className="rounded-2xl border-slate-100 shadow-sm">
-        <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex flex-1 flex-col gap-3 lg:flex-row">
+        <div className="mb-3 sm:mb-4 flex flex-col gap-2 sm:gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex flex-1 flex-col gap-2 sm:gap-3 lg:flex-row">
             <Input
               allowClear
               className="lg:max-w-sm"
               placeholder={t("searchBooks")}
               prefix={<SearchOutlined />}
               value={searchText}
+              size="small"
               onChange={(e) => {
                 setSearchText(e.target.value);
                 setPage(1);
@@ -998,6 +1000,7 @@ export const Books = () => {
               placeholder={t("filterBySection")}
               value={sectionFilter}
               optionFilterProp="label"
+              size="small"
               onChange={(value) => {
                 setSectionFilter(value);
                 setPage(1);
@@ -1015,6 +1018,7 @@ export const Books = () => {
               placeholder={t("filterByContent")}
               value={contentFilter}
               optionFilterProp="label"
+              size="small"
               onChange={(value) => {
                 setContentFilter(value);
                 setPage(1);
@@ -1025,26 +1029,28 @@ export const Books = () => {
               }))}
             />
           </div>
-          <Space wrap>
+          <Space wrap size="small">
             <Button
               icon={<DownloadOutlined />}
               onClick={handleExportMainData}
               loading={exportingMainData}
+              size="small"
             >
-              {t("exportMainData")}
+              <span className="hidden sm:inline">{t("exportMainData")}</span>
             </Button>
             {!isLibrarian && (
               <Button
                 icon={<UploadOutlined />}
                 onClick={() => importFileInputRef.current?.click()}
                 loading={importingMainData}
+                size="small"
               >
-                {t("importMainData")}
+                <span className="hidden sm:inline">{t("importMainData")}</span>
               </Button>
             )}
           </Space>
         </div>
-        <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="mb-3 sm:mb-4 flex flex-wrap items-center gap-1.5 sm:gap-2">
           <Tag icon={<FilterOutlined />} color={searchText || sectionFilter || contentFilter ? "green" : "default"}>
             {searchText || sectionFilter || contentFilter
               ? t("filtersActive")
@@ -1066,21 +1072,154 @@ export const Books = () => {
             </Tag>
           )}
         </div>
+        {/* Mobile Card View */}
+        <div className="block lg:hidden space-y-3">
+          {loading ? (
+            <Card className="rounded-xl">
+              <Empty description={t("loading")} />
+            </Card>
+          ) : books.length === 0 ? (
+            <Card className="rounded-xl">
+              <Empty description={t("noData")} />
+            </Card>
+          ) : (
+            books.map((book) => (
+              <Card key={book.id} className="rounded-xl shadow-sm hover:shadow-md transition-shadow">
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Tag color="green" className="text-xs">{book.code}</Tag>
+                        {book.section && (
+                          <Tag color="cyan" className="text-xs">{book.section.name}</Tag>
+                        )}
+                      </div>
+                      <h3 className="font-semibold text-base text-slate-950 mb-0.5 line-clamp-2">
+                        {book.title}
+                      </h3>
+                      {book.author && (
+                        <p className="text-xs text-slate-500 mb-0">{book.author}</p>
+                      )}
+                    </div>
+                    {!isLibrarian && (
+                      <Dropdown
+                        menu={{
+                          items: [
+                            {
+                              key: "edit",
+                              label: t("edit"),
+                              icon: <EditOutlined />,
+                              onClick: () => handleEdit(book),
+                            },
+                            {
+                              key: "delete",
+                              label: t("delete"),
+                              icon: <DeleteOutlined />,
+                              danger: true,
+                              onClick: () => {
+                                Modal.confirm({
+                                  title: t("deleteBookConfirm"),
+                                  okText: t("yes"),
+                                  okType: "danger",
+                                  cancelText: t("no"),
+                                  onOk: () => handleDelete(book.id),
+                                });
+                              },
+                            },
+                          ],
+                        }}
+                        trigger={["click"]}
+                      >
+                        <Button type="text" size="small" icon={<MoreOutlined />} />
+                      </Dropdown>
+                    )}
+                  </div>
+
+                  {book.contents && book.contents.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {book.contents.slice(0, 2).map((content) => (
+                        <Tag key={content.id} icon={<TagsOutlined />} className="text-xs">
+                          {content.name}
+                        </Tag>
+                      ))}
+                      {book.contents.length > 2 && (
+                        <Tag className="text-xs">+{book.contents.length - 2}</Tag>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                    <span className="text-xs text-slate-500">
+                      {t("totalCopiesColumn")}: <strong>{book.total_copies || 0}</strong>
+                    </span>
+                    <div className="flex flex-wrap gap-1 justify-end">
+                      {book.availability && (
+                        <>
+                          <Tag color="green" className="text-xs m-0">
+                            {book.availability.available_now}
+                          </Tag>
+                          {book.availability.borrowed_copies > 0 && (
+                            <Tag color="orange" className="text-xs m-0">
+                              {book.availability.borrowed_copies}
+                            </Tag>
+                          )}
+                          {book.availability.on_hold_copies > 0 && (
+                            <Tag color="red" className="text-xs m-0">
+                              {book.availability.on_hold_copies}
+                            </Tag>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            ))
+          )}
+          {!loading && books.length > 0 && (
+            <div className="flex justify-center pt-6 pb-2">
+              <Pagination
+                size="small"
+                current={page}
+                pageSize={pageSize}
+                total={total}
+                showSizeChanger={false}
+                onChange={(p) => {
+                  setPage(p);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                responsive
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Desktop Table View */}
+        <div className="hidden lg:block">
         <Table
           columns={columns}
           dataSource={books}
           rowKey="id"
           loading={loading}
+          size="small"
           pagination={{
             current: page,
             pageSize,
             total,
             showSizeChanger: true,
+            showQuickJumper: true,
+            position: ["bottomCenter"],
+            showTotal: (total) => (
+              <span className="text-xs sm:text-sm font-medium text-slate-500">
+                {t("total")}: {total} {t("books")}
+              </span>
+            ),
           }}
           onChange={handleTableChange}
           scroll={{ x: "max-content" }}
           locale={{ emptyText: <Empty description={t("noData")} /> }}
         />
+        </div>
       </Card>
 
       {!isLibrarian && (
