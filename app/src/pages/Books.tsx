@@ -291,6 +291,7 @@ export const Books = () => {
   >({});
   const [loadingSelectablePrintBooks, setLoadingSelectablePrintBooks] =
     useState(false);
+  const [loadingNextCode, setLoadingNextCode] = useState(false);
   const importFileInputRef = useRef<HTMLInputElement>(null);
   const [form] = Form.useForm();
   const acquisitionEntries = Form.useWatch("acquisition_entries", form) as
@@ -398,6 +399,29 @@ export const Books = () => {
       label: `${book.code} - ${book.title}${book.author ? ` (${book.author})` : ""}`,
     }));
   }, [selectablePrintBooks, selectedPrintBookIds, selectedPrintBooksById]);
+
+  const generateNextCode = async (sectionId: string) => {
+    setLoadingNextCode(true);
+    try {
+      const books = await apiService.getBooks({
+        section_id: sectionId,
+        sort_by: "code",
+        sort_order: "desc",
+      });
+      if (!books.length) return;
+      const lastCode = books[0].code;
+      // Parse the last numeric segment and increment it
+      const match = lastCode.match(/^(.*?)(\d+)(\D*)$/);
+      if (!match) return;
+      const [, prefix, numStr, suffix] = match;
+      const next = String(Number(numStr) + 1).padStart(numStr.length, "0");
+      form.setFieldValue("code", `${prefix}${next}${suffix}`);
+    } catch {
+      // silently ignore — user can type manually
+    } finally {
+      setLoadingNextCode(false);
+    }
+  };
 
   const handleAdd = () => {
     setEditingBook(null);
@@ -753,7 +777,8 @@ export const Books = () => {
         if (availability.unresolved_incidents > 0) {
           tags.push(
             <Tag key="incidents" color="red">
-              {t("unresolvedIncidentsShort")}: {availability.unresolved_incidents}
+              {t("unresolvedIncidentsShort")}:{" "}
+              {availability.unresolved_incidents}
             </Tag>,
           );
         }
@@ -952,11 +977,33 @@ export const Books = () => {
           >
             <div className="grid grid-cols-1 md:grid-cols-3 gap-x-4 gap-y-1">
               <Form.Item
+                name="section_id"
+                label={t("section")}
+                rules={[{ required: true }]}
+              >
+                <Select
+                  options={sections.map((s) => ({
+                    value: s.id,
+                    label: s.name,
+                  }))}
+                  onChange={(value) => {
+                    if (!editingBook && value) {
+                      void generateNextCode(value);
+                    }
+                  }}
+                />
+              </Form.Item>
+              <Form.Item
                 name="code"
                 label={t("code")}
                 rules={[{ required: true }]}
+                extra={
+                  !editingBook && loadingNextCode
+                    ? t("autoCodeHint")
+                    : undefined
+                }
               >
-                <Input />
+                <Input disabled={loadingNextCode} />
               </Form.Item>
               <Form.Item
                 name="title"
@@ -994,18 +1041,6 @@ export const Books = () => {
                   className="w-full"
                   value={computedCopies}
                   disabled
-                />
-              </Form.Item>
-              <Form.Item
-                name="section_id"
-                label={t("section")}
-                rules={[{ required: true }]}
-              >
-                <Select
-                  options={sections.map((s) => ({
-                    value: s.id,
-                    label: s.name,
-                  }))}
                 />
               </Form.Item>
             </div>

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Button,
   Card,
   Grid,
   Input,
+  Modal,
   Pagination,
   Select,
   Switch,
@@ -51,6 +53,7 @@ export const PublicCatalog = () => {
   }>({ page: 1, limit: 20, total: 0 });
 
   const mobileScrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const [rulesModalOpen, setRulesModalOpen] = useState(false);
 
   useEffect(() => {
     void loadSections();
@@ -274,9 +277,14 @@ export const PublicCatalog = () => {
             {t("publicCatalogTitle")}
           </Typography.Title>
           </div> */}
-        <Typography.Text type="secondary">
-          {t("publicCatalogSubtitle")}
-        </Typography.Text>
+        <div className="flex items-center gap-3">
+          <Typography.Text type="secondary">
+            {t("publicCatalogSubtitle")}
+          </Typography.Text>
+          <Button onClick={() => setRulesModalOpen(true)}>
+            {t("readersDutyAndRight")}
+          </Button>
+        </div>
 
         <div className={isMobile ? "w-full" : undefined}>
           <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-end md:gap-4">
@@ -475,6 +483,48 @@ export const PublicCatalog = () => {
           </Card>
         </div>
       </div>
+      <Modal
+        open={rulesModalOpen}
+        onCancel={() => setRulesModalOpen(false)}
+        footer={null}
+        title={t("readersDutyAndRight")}
+        width={600}
+      >
+        <div style={{ whiteSpace: "pre-line", lineHeight: 1.8 }}>
+          {`የአንባቢያን ግዴታ
+  ወደ ቤተ መጻሕፍቱ ሲመጡ ማህተም ያለው ማንነትን ሊገልጽ የሚችል መታወቂያ መያዝ አለበት፡፡
+  ለአንባያን መጽሐፍ ያልታደሰ መታወቂያ፣ ፓስፖርት እና የነዋሪነት ወረቀት እንዲሁም በሰው መታወቂያ
+እና ፓስፖርት መጽሐፍ ማውጣት የተከለከለ ነው፡፡
+  በስራ ቦታ፣ በመንጃ ፈቃድ፣ ዓመተ ምህረቱ ያለፈበት ትምህርት ቤት መታወቂያ፣ በኤቲኤም ካርድ፣
+ በባንክ ቡክ መጽሐፍ ለአንበቢያን መስጠት ፈጽሞ የተከለከለ ነው፡፡
+ ሥርዓተ ቤተ ክርስቲያንን የጠበቀ አለባበስ መልበስ፡፡
+ ሌሎች ተጠቃሚዎችን የሚረብሹ ሽታ ያላቸውን ነገሮች ይዞም ሆኖ ተቀብቶ አለመግባት፡፡
+ በቤተ-መጽሐፍት ውስጥ እሳት ፈጣሪ፣ ስለት ነገርና ምግብ ነክ ነገርን ይዞ መግባት ፈጽሞ የተከለከለ
+ነው፡፡
+ በሌሎች ሰዎች መታወቂያ መጠቀም ፈጽሞ የተከለከለ ነው፡፡
+ ወደ ቤተ መጻሕፍቱ ሲገቡ ስልክን ድምጽ አልባ ማድረግ ፤ ቤተ መጻሕፍቱ ውስጥ ስልክ ማውራት
+ፈጽሞ የተከለከለ ነው፡፡
+ ጎን ለጎን ተቀምጦ አለማውራት የቡድን ሥራ መስራት ፈጽሞ የተከለከለ ነው፡፡
+ በአንድ መጽሐፍ ከአንድ ሰው በላይ አለመጠቀም፡፡
+ መጻሕፍትን እንደ ራስ ንብረት መንከባከብ አለማጠፍ ፣አለማቆሸሽ፣ መጻሕፍት ላይ አስደግፎ አለመጻፍ
+እና ፎቶ አለማንሳት፡፡
+ የቤተ መጻሕፍቱን ወንበሮች ከቦታ ቦታ አለማንቀሳቀስ ተጠቅመው ሲጨርሱ እንደነበረው መመለስ፡፡
+ ከመጻሕፍቱ ላይ ምንም ነገር አለመገንጠል፡፡
+ የቤተ መጻሕፍቱን ንጽሕና መጠበቅ ቆሻሻን በተዘጋጀው ቦታ ብቻ መጣል፡፡
+ የትኛውንም የቤተ መጻሕፍቱን መገልገያ ንብረት ወደ ውጪ ይዞ መውጣት የተከለከለ ነው፡፡
+ በአንድ ጊዜ ከመጽሐፍ ቅዱስ በስተቀር ሌላ ሁለት መጻሕፍት ይዞ አለመጠቀም፡፡
+
+የአንባቢያን መብት
+ በቤተ-መጽሐፍቱ የሚገኙ ለንባብ አገልግሎት የወጡ መጽሐፍት፣ መጽሔቶች እና የህትመት ውጤቶች
+በነጻ የመጠቀም መብት አለው፡፡
+ የቤተ-መጻሕፍቱን መጻሕፍት በታደሰ የቀበሌ መታወቂያ፣ ፓስፖርት እና የነዋሪነት ወረቀት ውጪ
+በመያዝ መገልገል ይችላሉ፡፡
+ በአገልግሎት አሰጣጡ ላይ የተሰማቸውን አስተያየት የመስጠት መብት አለው፡፡
+ ቤተ-መጻሕፍቱ እንዲካፈሉ በሚጠራቸው መርሃ ግብሮች ላይ የመገኘት መብት አለው፡፡
+ ቤተ-መጻሕፍቱን በንብረት፣ በመጽሐፍ እና በገንዘብ ድጋፍ የማድረግ መብት አለው፡፡
+`}
+        </div>
+      </Modal>
     </div>
   );
 };
