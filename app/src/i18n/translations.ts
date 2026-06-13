@@ -109,7 +109,8 @@ export const translations = {
     copiedToClipboard: "Copied to clipboard",
 
     lendingTitle: "Lending Management",
-    lendingHelper: "Track book loans, manage borrowers, and record book incidents all in one place.",
+    lendingHelper:
+      "Track book loans, manage borrowers, and record book incidents all in one place.",
     borrowersTabTitle: "Borrowers",
     bookLoansTabTitle: "Book Loans",
     bookIncidentsTabTitle: "Book Incidents",
@@ -171,7 +172,8 @@ export const translations = {
 
     dateTitle: "Date",
     notesFeedTabTitle: "Notes Feed",
-    notesFeedHelper: "View all descriptive notes and event logs from across the system in one chronological feed.",
+    notesFeedHelper:
+      "View all descriptive notes and event logs from across the system in one chronological feed.",
     sourceTitle: "Source",
     contentTitle: "Content",
     recordedBy: "Recorded By",
@@ -463,6 +465,7 @@ export const translations = {
     enterCurrentPassword: "Please enter current password",
     enterNewPassword: "Please enter new password",
     confirmNewPassword: "Please confirm your new password",
+    loading: "Loading",
   },
   am: {
     publicCatalog: "የህዝብ ካታሎግ",
@@ -630,7 +633,8 @@ export const translations = {
     contactInfoTitle: "መገኛ መረጃ",
 
     notesFeedTabTitle: "የማስታወሻዎች ዝርዝር",
-    notesFeedHelper: "ከተለያዩ የሲስተሙ ክፍሎች (መገኘት፣ ጆርናል፣ ክስተቶች፣ ውሰት እና ቆጠራ) የተገኙ ማስታወሻዎችንና ዝርዝር መግለጫዎችን በአንድ ቦታ በቅደም ተከተል ይመልከቱ።",
+    notesFeedHelper:
+      "ከተለያዩ የሲስተሙ ክፍሎች (መገኘት፣ ጆርናል፣ ክስተቶች፣ ውሰት እና ቆጠራ) የተገኙ ማስታወሻዎችንና ዝርዝር መግለጫዎችን በአንድ ቦታ በቅደም ተከተል ይመልከቱ።",
     sourceTitle: "ምንጭ",
     contentTitle: "ይዘት",
     recordedBy: "የመዘገበው",
@@ -644,8 +648,7 @@ export const translations = {
     inventorySource: "ቆጠራ",
 
     catalogInventory: "የካታሎግ እቃ ዝርዝር",
-    booksHelper:
-      "መጽሐፍትን ከአንድ ቦታ ይፈልጉ፣ ያጣሩ፣ ያስገቡ፣ ያውርዱ፣ ያትሙ እና ያስተካክሉ።",
+    booksHelper: "መጽሐፍትን ከአንድ ቦታ ይፈልጉ፣ ያጣሩ፣ ያስገቡ፣ ያውርዱ፣ ያትሙ እና ያስተካክሉ።",
     allBooks: "ሁሉም መጽሐፍት",
     filtersActive: "ማጣሪያዎች ነቅተዋል",
     visibleNow: "አሁን የሚታዩ",
@@ -717,8 +720,7 @@ export const translations = {
 
     sectionsTitle: "ክፍሎች",
     collectionStructure: "የስብስብ መዋቅር",
-    sectionsHelper:
-      "መጽሐፍት በቀላሉ እንዲቀመጡ እና እንዲገኙ ቤተ-መጻሕፍቱን በግልጽ ክፍሎች ያደራጁ።",
+    sectionsHelper: "መጽሐፍት በቀላሉ እንዲቀመጡ እና እንዲገኙ ቤተ-መጻሕፍቱን በግልጽ ክፍሎች ያደራጁ።",
     searchSections: "በስም፣ መግለጫ ወይም የሺት መለያ ክፍሎችን ፈልግ",
     withDescriptions: "መግለጫ ያላቸው",
     unsorted: "ያልተደረደረ",
@@ -838,10 +840,8 @@ export const translations = {
     totalAssignments: "ጠቅላላ መመደቦች",
     unassignedSlots: "ያልተመደቡ ሺፍቶች",
     unassigned: "ያልተመደበ",
-    unassignedSlotsWarning:
-      "አንዳንድ የአገልግሎት ሰዓቶች እስካሁን ላይብረሪያን አልተመደበላቸውም።",
-    reviewUnassignedBeforeSaving:
-      "ከማስቀመጥዎ በፊት ያልተመደቡ ሺፍቶችን ይመልከቱ።",
+    unassignedSlotsWarning: "አንዳንድ የአገልግሎት ሰዓቶች እስካሁን ላይብረሪያን አልተመደበላቸውም።",
+    reviewUnassignedBeforeSaving: "ከማስቀመጥዎ በፊት ያልተመደቡ ሺፍቶችን ይመልከቱ።",
     allServingSlotsAssigned: "ሁሉም የአገልግሎት ሰዓቶች ቢያንስ አንድ ላይብረሪያን አላቸው።",
     sunday: "እሑድ",
     monday: "ሰኞ",
@@ -883,10 +883,8 @@ export const translations = {
       "የአገልግሎት መገኘት፣ የጎብኚ ቆጠራ፣ የመጽሐፍ ክስተቶችን ይመዝግቡ እና የሕዝብ ካታሎግ QR ዝግጁ ያድርጉ።",
     attendanceLogsHelper:
       "በእያንዳንዱ ሺፍት ማን እንዳገለገለ፣ የመግቢያ/መውጫ ሰዓት እና ማስታወሻዎችን ይከታተሉ።",
-    journalEntriesHelper:
-      "የጎብኚ ቆጠራ ዝርዝሮችን እና የሚዛመዱትን የአገልግሎት ሰዓት ይመዝግቡ።",
-    bookIncidentsHelper:
-      "የተበላሹ፣ የተቀደዱ፣ የጠፉ ወይም ሌሎች የመጽሐፍ ቅጂ ጉዳዮችን ይመዝግቡ።",
+    journalEntriesHelper: "የጎብኚ ቆጠራ ዝርዝሮችን እና የሚዛመዱትን የአገልግሎት ሰዓት ይመዝግቡ።",
+    bookIncidentsHelper: "የተበላሹ፣ የተቀደዱ፣ የጠፉ ወይም ሌሎች የመጽሐፍ ቅጂ ጉዳዮችን ይመዝግቡ።",
     catalogQrCode: "የካታሎግ QR ኮድ",
     catalogQrCodeHelper:
       "አንባቢዎች ከስልካቸው የሕዝብ ካታሎግን እንዲከፍቱ ይህን QR ኮድ ያትሙ ወይም ያሳዩ።",
@@ -919,6 +917,7 @@ export const translations = {
     enterCurrentPassword: "እባክዎ አሁን ያለ የይለፍ ቃል ያስገቡ",
     enterNewPassword: "እባክዎ አዲስ የይለፍ ቃል ያስገቡ",
     confirmNewPassword: "እባክዎ አዲስ የይለፍ ቃል ያረጋግጡ",
+    loading: "Loading",
   },
 } as const;
 
