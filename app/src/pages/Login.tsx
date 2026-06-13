@@ -28,6 +28,11 @@ export const Login = () => {
     <div className="min-h-screen flex items-center justify-center p-4">
       <Card className="w-full max-w-md shadow-lg">
         <div className="text-center mb-8">
+          <img
+            src="/abuqelemsis_logo.png"
+            alt="Logo"
+            className="w-32 h-32 mx-auto mb-4"
+          />
           <h1 className="text-3xl font-bold mb-2">{t("loginTitle")}</h1>
           <p className="text-gray-600">{t("adminPortal")}</p>
         </div>

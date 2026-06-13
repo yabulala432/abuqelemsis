@@ -31,7 +31,8 @@ const parseDayOfWeek = (dateString: string) => {
   return date.getUTCDay();
 };
 
-const isAdminLike = (role?: string) => role === "SUPER_ADMIN" || role === "ADMIN";
+const isAdminLike = (role?: string) =>
+  role === "SUPER_ADMIN" || role === "ADMIN";
 
 type JournalFieldShape = Pick<
   LibrarianJournalField,
@@ -88,7 +89,9 @@ const sanitizeFieldValues = (
         const rawCount = valueObject[option] ?? 0;
         const count = Number(rawCount);
         if (!Number.isFinite(count) || count < 0) {
-          throw new Error(`Field '${field.label}' must have non-negative counts`);
+          throw new Error(
+            `Field '${field.label}' must have non-negative counts`,
+          );
         }
         const normalizedCount = Math.floor(count);
         choiceValues[option] = normalizedCount;
@@ -143,7 +146,15 @@ const attendanceTemplateInclude: any = [
 const journalTemplateInclude: any = [
   {
     association: "fields",
-    attributes: ["id", "key", "label", "field_type", "options", "required", "sort_order"],
+    attributes: [
+      "id",
+      "key",
+      "label",
+      "field_type",
+      "options",
+      "required",
+      "sort_order",
+    ],
     separate: true,
     order: [
       ["sort_order", "ASC"],
@@ -213,7 +224,11 @@ const getJournalAnalyticsSessionKey = (entry: any) => {
 };
 
 const getSharedUserIdsFromFieldValues = (rawFieldValues: unknown) => {
-  if (!rawFieldValues || typeof rawFieldValues !== "object" || Array.isArray(rawFieldValues)) {
+  if (
+    !rawFieldValues ||
+    typeof rawFieldValues !== "object" ||
+    Array.isArray(rawFieldValues)
+  ) {
     return [] as string[];
   }
   const shared = (rawFieldValues as Record<string, unknown>)._shared_user_ids;
@@ -223,7 +238,9 @@ const getSharedUserIdsFromFieldValues = (rawFieldValues: unknown) => {
 
 const fieldLooksLikeUserMetric = (field: JournalFieldShape) => {
   const haystack = `${field.key} ${field.label}`.toLowerCase();
-  return userMetricKeywords.some((keyword) => haystack.includes(keyword.toLowerCase()));
+  return userMetricKeywords.some((keyword) =>
+    haystack.includes(keyword.toLowerCase()),
+  );
 };
 
 const inferEntryUserCount = (
@@ -311,9 +328,9 @@ const toJournalFieldShape = (
   sort_order: field.sort_order,
 });
 
-const fixedJournalFields: JournalFieldShape[] = FIXED_JOURNAL_FIELDS.map(toJournalFieldShape).sort(
-  (a, b) => a.sort_order - b.sort_order,
-);
+const fixedJournalFields: JournalFieldShape[] = FIXED_JOURNAL_FIELDS.map(
+  toJournalFieldShape,
+).sort((a, b) => a.sort_order - b.sort_order);
 
 const getAttendanceSlotKey = (slot: {
   day_of_week: number;
@@ -321,7 +338,9 @@ const getAttendanceSlotKey = (slot: {
   end_time: string;
 }) => `${slot.day_of_week}-${slot.start_time}-${slot.end_time}`;
 
-const fixedAttendanceSlotKeySet = new Set(FIXED_ATTENDANCE_SLOTS.map(getAttendanceSlotKey));
+const fixedAttendanceSlotKeySet = new Set(
+  FIXED_ATTENDANCE_SLOTS.map(getAttendanceSlotKey),
+);
 
 export class LibrarianJournalService {
   private async ensureFixedAttendanceTemplate(transaction?: any) {
@@ -406,7 +425,10 @@ export class LibrarianJournalService {
       if (!slot) continue;
       if (slot.sort_order !== fixedSlot.sort_order) {
         if (transaction) {
-          await slot.update({ sort_order: fixedSlot.sort_order }, { transaction });
+          await slot.update(
+            { sort_order: fixedSlot.sort_order },
+            { transaction },
+          );
         } else {
           await slot.update({ sort_order: fixedSlot.sort_order });
         }
@@ -471,9 +493,9 @@ export class LibrarianJournalService {
   }
 
   private getEntryAnalyticsFields(entry: any): JournalFieldShape[] {
-    const templateFields = ((entry.template?.fields || []) as JournalFieldShape[]).sort(
-      (a, b) => a.sort_order - b.sort_order,
-    );
+    const templateFields = (
+      (entry.template?.fields || []) as JournalFieldShape[]
+    ).sort((a, b) => a.sort_order - b.sort_order);
 
     if (templateFields.length) return templateFields;
     return fixedJournalFields;
@@ -504,14 +526,15 @@ export class LibrarianJournalService {
   }
 
   async listAttendanceTemplates() {
-    const { template, slots } = await this.ensureFixedAttendanceTemplateAndSlots();
+    await this.ensureFixedAttendanceTemplateAndSlots();
 
-    return [
-      {
-        ...(template.toJSON() as any),
-        slots: slots.map((slot: any) => slot.toJSON()),
-      },
-    ];
+    return LibrarianAttendanceTemplate.findAll({
+      include: attendanceTemplateInclude,
+      order: [
+        ["is_active", "DESC"],
+        ["created_at", "DESC"],
+      ],
+    });
   }
 
   async createAttendanceTemplate(payload: any) {
@@ -539,7 +562,8 @@ export class LibrarianJournalService {
           start_time: slot.start_time,
           end_time: slot.end_time,
           label: slot.label ?? null,
-          assigned_user_id: slot.assigned_user_id ?? slot.assigned_user_ids?.[0] ?? null,
+          assigned_user_id:
+            slot.assigned_user_id ?? slot.assigned_user_ids?.[0] ?? null,
           assigned_user_ids: slot.assigned_user_ids ?? null,
           sort_order: slot.sort_order ?? index,
         })),
@@ -555,7 +579,9 @@ export class LibrarianJournalService {
 
   async updateAttendanceTemplate(id: string, payload: any) {
     return sequelize.transaction(async (transaction) => {
-      const template = await LibrarianAttendanceTemplate.findByPk(id, { transaction });
+      const template = await LibrarianAttendanceTemplate.findByPk(id, {
+        transaction,
+      });
       if (!template) return null;
 
       if (payload.is_active === true) {
@@ -568,31 +594,82 @@ export class LibrarianJournalService {
       await template.update(
         {
           ...(payload.name !== undefined ? { name: payload.name } : {}),
-          ...(payload.description !== undefined ? { description: payload.description ?? null } : {}),
-          ...(payload.is_active !== undefined ? { is_active: payload.is_active } : {}),
+          ...(payload.description !== undefined
+            ? { description: payload.description ?? null }
+            : {}),
+          ...(payload.is_active !== undefined
+            ? { is_active: payload.is_active }
+            : {}),
         },
         { transaction },
       );
 
       if (payload.slots) {
-        await LibrarianAttendanceSlot.destroy({
+        const existingSlots = await LibrarianAttendanceSlot.findAll({
           where: { template_id: id },
           transaction,
         });
 
-        await LibrarianAttendanceSlot.bulkCreate(
-          payload.slots.map((slot: any, index: number) => ({
-            template_id: id,
-            day_of_week: slot.day_of_week,
-            start_time: slot.start_time,
-            end_time: slot.end_time,
-            label: slot.label ?? null,
-            assigned_user_id: slot.assigned_user_id ?? slot.assigned_user_ids?.[0] ?? null,
-            assigned_user_ids: slot.assigned_user_ids ?? null,
-            sort_order: slot.sort_order ?? index,
-          })),
-          { transaction },
+        const slotsToKeep = new Set<string>();
+        const payloadSlots = payload.slots as any[];
+
+        for (let i = 0; i < payloadSlots.length; i++) {
+          const slotData = payloadSlots[i];
+          // Try to find matching existing slot to preserve ID and relationships
+          const existing = existingSlots.find((s) => {
+            if (slotData.id && s.id === slotData.id) return true;
+            return (
+              s.day_of_week === slotData.day_of_week &&
+              s.start_time === slotData.start_time &&
+              s.end_time === slotData.end_time
+            );
+          });
+
+          const normalizedIds = Array.isArray(slotData.assigned_user_ids)
+            ? [...new Set(slotData.assigned_user_ids.filter(Boolean))]
+            : slotData.assigned_user_id
+              ? [slotData.assigned_user_id]
+              : [];
+
+          if (existing) {
+            await existing.update(
+              {
+                label: slotData.label ?? null,
+                assigned_user_id: normalizedIds[0] ?? null,
+                assigned_user_ids: normalizedIds.length ? normalizedIds : null,
+                sort_order: slotData.sort_order ?? i,
+              },
+              { transaction },
+            );
+            slotsToKeep.add(existing.id);
+          } else {
+            const created = await LibrarianAttendanceSlot.create(
+              {
+                template_id: id,
+                day_of_week: slotData.day_of_week,
+                start_time: slotData.start_time,
+                end_time: slotData.end_time,
+                label: slotData.label ?? null,
+                assigned_user_id: normalizedIds[0] ?? null,
+                assigned_user_ids: normalizedIds.length ? normalizedIds : null,
+                sort_order: slotData.sort_order ?? i,
+              },
+              { transaction },
+            );
+            slotsToKeep.add(created.id);
+          }
+        }
+
+        // Delete only slots that are no longer in the payload
+        const slotsToDelete = existingSlots.filter(
+          (s) => !slotsToKeep.has(s.id),
         );
+        if (slotsToDelete.length > 0) {
+          await LibrarianAttendanceSlot.destroy({
+            where: { id: { [Op.in]: slotsToDelete.map((s) => s.id) } },
+            transaction,
+          });
+        }
       }
 
       return LibrarianAttendanceTemplate.findByPk(id, {
@@ -656,7 +733,9 @@ export class LibrarianJournalService {
 
   async updateJournalTemplate(id: string, payload: any) {
     return sequelize.transaction(async (transaction) => {
-      const template = await LibrarianJournalTemplate.findByPk(id, { transaction });
+      const template = await LibrarianJournalTemplate.findByPk(id, {
+        transaction,
+      });
       if (!template) return null;
 
       if (payload.is_active === true) {
@@ -669,8 +748,12 @@ export class LibrarianJournalService {
       await template.update(
         {
           ...(payload.name !== undefined ? { name: payload.name } : {}),
-          ...(payload.description !== undefined ? { description: payload.description ?? null } : {}),
-          ...(payload.is_active !== undefined ? { is_active: payload.is_active } : {}),
+          ...(payload.description !== undefined
+            ? { description: payload.description ?? null }
+            : {}),
+          ...(payload.is_active !== undefined
+            ? { is_active: payload.is_active }
+            : {}),
         },
         { transaction },
       );
@@ -711,19 +794,42 @@ export class LibrarianJournalService {
 
   async attendanceSchedule(date: string, _currentUser: AuthPayload) {
     const day = parseDayOfWeek(date);
-    const { template, slots } = await this.ensureFixedAttendanceTemplateAndSlots();
 
-    const filteredSlots = (slots as any[]).filter((slot) => slot.day_of_week === day);
+    let template = await LibrarianAttendanceTemplate.findOne({
+      where: { is_active: true },
+      include: attendanceTemplateInclude,
+    });
 
-    return filteredSlots.map((slot) => {
+    if (!template) {
+      const fixed = await this.ensureFixedAttendanceTemplateAndSlots();
+      template = fixed.template;
+      const slots = (fixed.slots as any[]).filter(
+        (slot) => slot.day_of_week === day,
+      );
+      return slots.map((slot) => ({
+        ...(slot.toJSON() as Record<string, unknown>),
+        template: {
+          id: template!.id,
+          name: template!.name,
+          description: template!.description,
+          is_active: template!.is_active,
+        },
+      }));
+    }
+
+    const filteredSlots = ((template as any).slots || []).filter(
+      (slot: any) => slot.day_of_week === day,
+    );
+
+    return filteredSlots.map((slot: any) => {
       const payload = slot.toJSON() as Record<string, unknown>;
       return {
         ...payload,
         template: {
-          id: template.id,
-          name: template.name,
-          description: template.description,
-          is_active: template.is_active,
+          id: template!.id,
+          name: template!.name,
+          description: template!.description,
+          is_active: template!.is_active,
         },
       };
     });
@@ -737,7 +843,8 @@ export class LibrarianJournalService {
     }>;
   }) {
     return sequelize.transaction(async (transaction) => {
-      const { template, slots } = await this.ensureFixedAttendanceTemplateAndSlots(transaction);
+      const { template, slots } =
+        await this.ensureFixedAttendanceTemplateAndSlots(transaction);
       const slotById = new Map<string, any>();
       (slots as any[]).forEach((slot) => {
         slotById.set(slot.id, slot);
@@ -788,7 +895,8 @@ export class LibrarianJournalService {
         );
       }
 
-      const refreshed = await this.ensureFixedAttendanceTemplateAndSlots(transaction);
+      const refreshed =
+        await this.ensureFixedAttendanceTemplateAndSlots(transaction);
 
       return {
         ...(template.toJSON() as any),
@@ -798,7 +906,12 @@ export class LibrarianJournalService {
   }
 
   async listAttendanceLogs(
-    filters: { from?: string; to?: string; user_id?: string; template_id?: string },
+    filters: {
+      from?: string;
+      to?: string;
+      user_id?: string;
+      template_id?: string;
+    },
     currentUser: AuthPayload,
   ) {
     const where: Record<string, any> = {};
@@ -841,86 +954,111 @@ export class LibrarianJournalService {
   }
 
   async createAttendanceLog(payload: any, currentUser: AuthPayload) {
-    const { template, slots } = await this.ensureFixedAttendanceTemplateAndSlots();
-    const slot = (slots as any[]).find((item) => item.id === payload.slot_id);
-    if (!slot || payload.template_id !== template.id) {
-      throw new Error("Invalid slot/template selection");
-    }
+    return sequelize.transaction(async (transaction) => {
+      const slot = await LibrarianAttendanceSlot.findByPk(payload.slot_id, {
+        include: [{ association: "template" }],
+        transaction,
+      });
 
-    let userIds: string[] = [];
-    if (Array.isArray(payload.user_ids) && payload.user_ids.length) {
-      userIds = payload.user_ids;
-    } else if (payload.user_id) {
-      userIds = [payload.user_id];
-    } else if (slot.assigned_user_id) {
-      userIds = [slot.assigned_user_id];
-    } else if (Array.isArray(slot.assigned_user_ids) && slot.assigned_user_ids.length) {
-      userIds = slot.assigned_user_ids;
-    } else {
-      userIds = [currentUser.id];
-    }
+      if (!slot || slot.template_id !== payload.template_id) {
+        throw new Error("Invalid slot/template selection");
+      }
 
-    const uniqueUserIds = [...new Set(userIds.filter(Boolean))];
-    if (!uniqueUserIds.length) {
-      throw new Error("At least one user is required");
-    }
+      let userIds: string[] = [];
+      if (Array.isArray(payload.user_ids) && payload.user_ids.length) {
+        userIds = payload.user_ids;
+      } else if (payload.user_id) {
+        userIds = [payload.user_id];
+      } else if (slot.assigned_user_id) {
+        userIds = [slot.assigned_user_id];
+      } else if (
+        Array.isArray(slot.assigned_user_ids) &&
+        slot.assigned_user_ids.length
+      ) {
+        userIds = slot.assigned_user_ids;
+      } else {
+        userIds = [currentUser.id];
+      }
 
-    const existingUsers = await User.findAll({
-      where: {
-        id: { [Op.in]: uniqueUserIds },
-        is_active: true,
-      },
-      attributes: ["id"],
+      const uniqueUserIds = [...new Set(userIds.filter(Boolean))];
+      if (!uniqueUserIds.length) {
+        throw new Error("At least one user is required");
+      }
+
+      const existingUsers = await User.findAll({
+        where: {
+          id: { [Op.in]: uniqueUserIds },
+          is_active: true,
+        },
+        attributes: ["id"],
+        transaction,
+      });
+      if (existingUsers.length !== uniqueUserIds.length) {
+        throw new Error("One or more selected users are invalid");
+      }
+
+      const logs = await LibrarianAttendanceLog.bulkCreate(
+        uniqueUserIds.map((user_id) => ({
+          template_id: payload.template_id,
+          slot_id: payload.slot_id,
+          user_id,
+          service_date: payload.service_date,
+          arrival_time: parseDate(payload.arrival_time),
+          opening_time: parseDate(payload.opening_time),
+          leave_time: parseDate(payload.leave_time),
+          notes: payload.notes ?? null,
+          service_events: payload.service_events ?? null,
+        })),
+        { returning: true, transaction },
+      );
+
+      return logs;
     });
-    if (existingUsers.length !== uniqueUserIds.length) {
-      throw new Error("One or more selected users are invalid");
-    }
-
-    const logs = await LibrarianAttendanceLog.bulkCreate(
-      uniqueUserIds.map((user_id) => ({
-        template_id: payload.template_id,
-        slot_id: payload.slot_id,
-        user_id,
-        service_date: payload.service_date,
-        arrival_time: parseDate(payload.arrival_time),
-        opening_time: parseDate(payload.opening_time),
-        leave_time: parseDate(payload.leave_time),
-        notes: payload.notes ?? null,
-        service_events: payload.service_events ?? null,
-      })),
-      { returning: true },
-    );
-
-    return logs;
   }
 
-  async updateAttendanceLog(id: string, payload: any, currentUser: AuthPayload) {
-    const log = await LibrarianAttendanceLog.findByPk(id);
-    if (!log) return null;
+  async updateAttendanceLog(
+    id: string,
+    payload: any,
+    currentUser: AuthPayload,
+  ) {
+    return sequelize.transaction(async (transaction) => {
+      const log = await LibrarianAttendanceLog.findByPk(id, { transaction });
+      if (!log) return null;
 
-    if (!isAdminLike(currentUser.role) && log.user_id !== currentUser.id) {
-      throw new Error("Access denied");
-    }
+      if (!isAdminLike(currentUser.role) && log.user_id !== currentUser.id) {
+        throw new Error("Access denied");
+      }
 
-    return log.update({
-      ...(payload.arrival_time !== undefined
-        ? { arrival_time: parseDate(payload.arrival_time) }
-        : {}),
-      ...(payload.opening_time !== undefined
-        ? { opening_time: parseDate(payload.opening_time) }
-        : {}),
-      ...(payload.leave_time !== undefined
-        ? { leave_time: parseDate(payload.leave_time) }
-        : {}),
-      ...(payload.notes !== undefined ? { notes: payload.notes ?? null } : {}),
-      ...(payload.service_events !== undefined
-        ? { service_events: payload.service_events ?? null }
-        : {}),
+      return log.update(
+        {
+          ...(payload.arrival_time !== undefined
+            ? { arrival_time: parseDate(payload.arrival_time) }
+            : {}),
+          ...(payload.opening_time !== undefined
+            ? { opening_time: parseDate(payload.opening_time) }
+            : {}),
+          ...(payload.leave_time !== undefined
+            ? { leave_time: parseDate(payload.leave_time) }
+            : {}),
+          ...(payload.notes !== undefined
+            ? { notes: payload.notes ?? null }
+            : {}),
+          ...(payload.service_events !== undefined
+            ? { service_events: payload.service_events ?? null }
+            : {}),
+        },
+        { transaction },
+      );
     });
   }
 
   async listJournalEntries(
-    filters: { from?: string; to?: string; user_id?: string; template_id?: string },
+    filters: {
+      from?: string;
+      to?: string;
+      user_id?: string;
+      template_id?: string;
+    },
     currentUser: AuthPayload,
   ) {
     const where: Record<string, any> = {};
@@ -972,14 +1110,21 @@ export class LibrarianJournalService {
   }
 
   async journalTrafficAnalytics(
-    filters: { from?: string; to?: string; user_id?: string; template_id?: string },
+    filters: {
+      from?: string;
+      to?: string;
+      user_id?: string;
+      template_id?: string;
+    },
     currentUser: AuthPayload,
   ) {
     const today = new Date();
     const to = filters.to || today.toISOString().slice(0, 10);
     const from =
       filters.from ||
-      new Date(today.getTime() - 29 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      new Date(today.getTime() - 29 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
 
     const where: Record<string, any> = {
       service_date: {
@@ -1018,7 +1163,15 @@ export class LibrarianJournalService {
           include: [
             {
               association: "fields",
-              attributes: ["id", "key", "label", "field_type", "options", "required", "sort_order"],
+              attributes: [
+                "id",
+                "key",
+                "label",
+                "field_type",
+                "options",
+                "required",
+                "sort_order",
+              ],
             },
           ],
         },
@@ -1058,11 +1211,22 @@ export class LibrarianJournalService {
       })),
     }));
 
-    const dailyTrendMap = new Map<string, { date: string; user_count: number; entries: number }>();
-    const timeSlotMap = new Map<string, { slot: string; user_count: number; entries: number }>();
+    const dailyTrendMap = new Map<
+      string,
+      { date: string; user_count: number; entries: number }
+    >();
+    const timeSlotMap = new Map<
+      string,
+      { slot: string; user_count: number; entries: number }
+    >();
     const librarianMap = new Map<
       string,
-      { user_id: string; full_name: string; entries: number; estimated_users: number }
+      {
+        user_id: string;
+        full_name: string;
+        entries: number;
+        estimated_users: number;
+      }
     >();
     const sessionMap = new Map<
       string,
@@ -1086,7 +1250,9 @@ export class LibrarianJournalService {
       if (entry.user_id) {
         userNameById.set(entry.user_id, entry.user?.full_name || "Unknown");
       }
-      const sessionUserIds = new Set<string>(getSharedUserIdsFromFieldValues(entry.field_values));
+      const sessionUserIds = new Set<string>(
+        getSharedUserIdsFromFieldValues(entry.field_values),
+      );
       if (entry.user_id) {
         sessionUserIds.add(entry.user_id);
       }
@@ -1113,7 +1279,9 @@ export class LibrarianJournalService {
       }
     });
 
-    const missingUserIds = Array.from(allSessionUserIds).filter((id) => !userNameById.has(id));
+    const missingUserIds = Array.from(allSessionUserIds).filter(
+      (id) => !userNameById.has(id),
+    );
     if (missingUserIds.length) {
       const missingUsers = await User.findAll({
         where: { id: { [Op.in]: missingUserIds } },
@@ -1132,7 +1300,8 @@ export class LibrarianJournalService {
       totalEstimatedUsers += estimatedUsers;
 
       if (session.strategy === "keyword_match") keywordMatchedEntries += 1;
-      else if (session.strategy === "numeric_fallback") numericFallbackEntries += 1;
+      else if (session.strategy === "numeric_fallback")
+        numericFallbackEntries += 1;
       else zeroMetricEntries += 1;
 
       const dayOfWeek = parseDayOfWeek(entry.service_date);
@@ -1237,116 +1406,162 @@ export class LibrarianJournalService {
   }
 
   async createJournalEntry(payload: any, currentUser: AuthPayload) {
-    const template = await this.ensureFixedJournalTemplate();
+    return sequelize.transaction(async (transaction) => {
+      const template = await this.ensureFixedJournalTemplate(transaction);
 
-    let userIds: string[] = [];
-    if (Array.isArray(payload.user_ids) && payload.user_ids.length) {
-      userIds = payload.user_ids;
-    } else if (payload.user_id) {
-      userIds = [payload.user_id];
-    } else {
-      userIds = [currentUser.id];
-    }
+      let userIds: string[] = [];
+      if (Array.isArray(payload.user_ids) && payload.user_ids.length) {
+        userIds = payload.user_ids;
+      } else if (payload.user_id) {
+        userIds = [payload.user_id];
+      } else {
+        userIds = [currentUser.id];
+      }
 
-    const uniqueUserIds = [...new Set(userIds.filter(Boolean))];
-    if (!isAdminLike(currentUser.role) && !uniqueUserIds.includes(currentUser.id)) {
-      uniqueUserIds.unshift(currentUser.id);
-    }
-    if (!uniqueUserIds.length) {
-      throw new Error("At least one user is required");
-    }
+      const uniqueUserIds = [...new Set(userIds.filter(Boolean))];
+      if (
+        !isAdminLike(currentUser.role) &&
+        !uniqueUserIds.includes(currentUser.id)
+      ) {
+        uniqueUserIds.unshift(currentUser.id);
+      }
+      if (!uniqueUserIds.length) {
+        throw new Error("At least one user is required");
+      }
 
-    const validUsers = await User.findAll({
-      where: {
-        id: { [Op.in]: uniqueUserIds },
-        is_active: true,
-        ...(!isAdminLike(currentUser.role) ? { role: "LIBRARIAN" } : {}),
-      },
-      attributes: ["id", "role", "is_active"],
+      const validUsers = await User.findAll({
+        where: {
+          id: { [Op.in]: uniqueUserIds },
+          is_active: true,
+          ...(!isAdminLike(currentUser.role) ? { role: "LIBRARIAN" } : {}),
+        },
+        attributes: ["id", "role", "is_active"],
+        transaction,
+      });
+      if (validUsers.length !== uniqueUserIds.length) {
+        throw new Error("One or more selected users are invalid");
+      }
+
+      const existingEntries = await LibrarianJournalEntry.findAll({
+        where: {
+          template_id: template.id,
+          service_date: payload.service_date,
+          shift_start: payload.shift_start ?? null,
+          shift_end: payload.shift_end ?? null,
+          ...(payload.serving_slot_id
+            ? { slot_id: payload.serving_slot_id }
+            : {}),
+        },
+        attributes: ["id"],
+        transaction,
+      });
+      if (existingEntries.length) {
+        throw new Error(
+          "Journal entry already exists for this serving period on this date",
+        );
+      }
+
+      const values = sanitizeFieldValues(
+        fixedJournalFields,
+        payload.field_values || {},
+      );
+      const ownerUserId = uniqueUserIds.includes(currentUser.id)
+        ? currentUser.id
+        : uniqueUserIds[0];
+      const persistedFieldValues =
+        uniqueUserIds.length > 1
+          ? {
+              ...values,
+              _shared_user_ids: uniqueUserIds,
+            }
+          : values;
+
+      const entry = await LibrarianJournalEntry.create(
+        {
+          template_id: template.id,
+          slot_id: payload.serving_slot_id ?? null,
+          user_id: ownerUserId,
+          service_date: payload.service_date,
+          shift_start: payload.shift_start ?? null,
+          shift_end: payload.shift_end ?? null,
+          notes: payload.notes ?? null,
+          field_values: persistedFieldValues,
+        },
+        { transaction },
+      );
+
+      return entry;
     });
-    if (validUsers.length !== uniqueUserIds.length) {
-      throw new Error("One or more selected users are invalid");
-    }
-
-    const existingEntries = await LibrarianJournalEntry.findAll({
-      where: {
-        template_id: template.id,
-        service_date: payload.service_date,
-        shift_start: payload.shift_start ?? null,
-        shift_end: payload.shift_end ?? null,
-      },
-      attributes: ["id"],
-    });
-    if (existingEntries.length) {
-      throw new Error("Journal entry already exists for this serving period on this date");
-    }
-
-    const values = sanitizeFieldValues(fixedJournalFields, payload.field_values || {});
-    const ownerUserId = uniqueUserIds.includes(currentUser.id)
-      ? currentUser.id
-      : uniqueUserIds[0];
-    const persistedFieldValues = uniqueUserIds.length > 1
-      ? {
-          ...values,
-          _shared_user_ids: uniqueUserIds,
-        }
-      : values;
-
-    const entry = await LibrarianJournalEntry.create({
-      template_id: template.id,
-      user_id: ownerUserId,
-      service_date: payload.service_date,
-      shift_start: payload.shift_start ?? null,
-      shift_end: payload.shift_end ?? null,
-      notes: payload.notes ?? null,
-      field_values: persistedFieldValues,
-    });
-
-    return entry;
   }
 
   async updateJournalEntry(id: string, payload: any, currentUser: AuthPayload) {
-    const entry = await LibrarianJournalEntry.findByPk(id, {
-      include: [
+    return sequelize.transaction(async (transaction) => {
+      const entry = await LibrarianJournalEntry.findByPk(id, {
+        include: [
+          {
+            association: "template",
+            include: [
+              {
+                association: "fields",
+              },
+            ],
+          },
+        ],
+        transaction,
+      });
+      if (!entry) return null;
+
+      const sharedUserIds = getSharedUserIdsFromFieldValues(entry.field_values);
+      const isOwner = entry.user_id === currentUser.id;
+      const isShared = sharedUserIds.includes(currentUser.id);
+
+      if (!isAdminLike(currentUser.role) && !isOwner && !isShared) {
+        throw new Error("Access denied");
+      }
+
+      let fieldValues = entry.field_values;
+      if (payload.field_values !== undefined) {
+        const sanitized = sanitizeFieldValues(
+          fixedJournalFields,
+          payload.field_values || {},
+        );
+        const fixedKeys = new Set(fixedJournalFields.map((field) => field.key));
+        const existingValues =
+          typeof entry.field_values === "object" && entry.field_values !== null
+            ? (entry.field_values as Record<string, unknown>)
+            : {};
+        const preservedExisting = Object.fromEntries(
+          Object.entries(existingValues).filter(([key]) => !fixedKeys.has(key)),
+        );
+        fieldValues = {
+          ...preservedExisting,
+          ...sanitized,
+        };
+      }
+
+      return entry.update(
         {
-          association: "template",
-          include: [
-            {
-              association: "fields",
-            },
-          ],
+          ...(payload.service_date !== undefined
+            ? { service_date: payload.service_date }
+            : {}),
+          ...(payload.serving_slot_id !== undefined
+            ? { slot_id: payload.serving_slot_id ?? null }
+            : {}),
+          ...(payload.shift_start !== undefined
+            ? { shift_start: payload.shift_start ?? null }
+            : {}),
+          ...(payload.shift_end !== undefined
+            ? { shift_end: payload.shift_end ?? null }
+            : {}),
+          ...(payload.notes !== undefined
+            ? { notes: payload.notes ?? null }
+            : {}),
+          ...(payload.field_values !== undefined
+            ? { field_values: fieldValues }
+            : {}),
         },
-      ],
-    });
-    if (!entry) return null;
-
-    if (!isAdminLike(currentUser.role) && entry.user_id !== currentUser.id) {
-      throw new Error("Access denied");
-    }
-
-    let fieldValues = entry.field_values;
-    if (payload.field_values !== undefined) {
-      const sanitized = sanitizeFieldValues(fixedJournalFields, payload.field_values || {});
-      const fixedKeys = new Set(fixedJournalFields.map((field) => field.key));
-      const existingValues =
-        typeof entry.field_values === "object" && entry.field_values !== null
-          ? (entry.field_values as Record<string, unknown>)
-          : {};
-      const preservedExisting = Object.fromEntries(
-        Object.entries(existingValues).filter(([key]) => !fixedKeys.has(key)),
+        { transaction },
       );
-      fieldValues = {
-        ...preservedExisting,
-        ...sanitized,
-      };
-    }
-
-    return entry.update({
-      ...(payload.service_date !== undefined ? { service_date: payload.service_date } : {}),
-      ...(payload.shift_start !== undefined ? { shift_start: payload.shift_start ?? null } : {}),
-      ...(payload.shift_end !== undefined ? { shift_end: payload.shift_end ?? null } : {}),
-      ...(payload.notes !== undefined ? { notes: payload.notes ?? null } : {}),
-      ...(payload.field_values !== undefined ? { field_values: fieldValues } : {}),
     });
   }
 

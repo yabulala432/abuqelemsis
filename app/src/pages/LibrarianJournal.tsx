@@ -521,6 +521,7 @@ export const LibrarianJournal = () => {
           service_date: values.service_date
             ? values.service_date.format("YYYY-MM-DD")
             : undefined,
+          serving_slot_id: values.serving_slot_id,
           shift_start: servingSlot.start_time,
           shift_end: servingSlot.end_time,
           notes: values.notes || null,
@@ -532,6 +533,7 @@ export const LibrarianJournal = () => {
           user_ids: Array.isArray(values.user_ids)
             ? values.user_ids
             : undefined,
+          serving_slot_id: values.serving_slot_id,
           shift_start: servingSlot.start_time,
           shift_end: servingSlot.end_time,
           notes: values.notes || null,

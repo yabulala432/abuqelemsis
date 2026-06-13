@@ -168,9 +168,23 @@ export const DashboardLayout = () => {
         {/* 1. Header - Fixed height */}
         <div className="h-16 flex items-center justify-between px-4 border-b border-gray-700 flex-shrink-0">
           {!collapsed && (
-            <h1 className="text-white font-bold text-lg truncate mr-2">
-              {t("appName")}
-            </h1>
+            <div className="flex items-center gap-2 overflow-hidden">
+              <img
+                src="/abuqelemsis_logo.png"
+                alt="Logo"
+                className="w-8 h-8 flex-shrink-0"
+              />
+              <h1 className="text-white font-bold text-lg truncate mr-2">
+                {t("appName")}
+              </h1>
+            </div>
+          )}
+          {collapsed && (
+            <img
+              src="/abuqelemsis_logo.png"
+              alt="Logo"
+              className="w-8 h-8 mx-auto"
+            />
           )}
           <Button
             type="text"

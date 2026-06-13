@@ -127,6 +127,10 @@ export default (sequelize: Sequelize): typeof LibrarianAttendanceLog => {
       updatedAt: "updated_at",
       indexes: [
         {
+          unique: true,
+          fields: ["service_date", "slot_id", "user_id"],
+        },
+        {
           fields: ["service_date", "user_id"],
         },
       ],
