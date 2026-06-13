@@ -687,6 +687,7 @@ export const apiService = {
     service_date: string;
     user_id?: string;
     user_ids?: string[];
+    serving_slot_id?: string | null;
     shift_start?: string | null;
     shift_end?: string | null;
     notes?: string | null;
@@ -702,6 +703,7 @@ export const apiService = {
     id: string,
     payload: {
       service_date?: string;
+      serving_slot_id?: string | null;
       shift_start?: string | null;
       shift_end?: string | null;
       notes?: string | null;

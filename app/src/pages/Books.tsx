@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
   Table,
   Button,
+  Card,
+  Empty,
   Modal,
   Form,
   Input,
@@ -12,7 +14,10 @@ import {
   Dropdown,
   Divider,
   Radio,
+  Space,
+  Statistic,
   Tag,
+  Tooltip,
 } from "antd";
 import {
   PlusOutlined,
@@ -24,6 +29,10 @@ import {
   UploadOutlined,
   PrinterOutlined,
   MinusCircleOutlined,
+  BookOutlined,
+  FilterOutlined,
+  ReloadOutlined,
+  TagsOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import type {
@@ -669,6 +678,32 @@ export const Books = () => {
     return map;
   }, [sections]);
 
+  const booksSummary = useMemo(() => {
+    const visibleCopies = books.reduce(
+      (sum, book) => sum + Number(book.total_copies || 0),
+      0,
+    );
+    const availableNow = books.reduce(
+      (sum, book) => sum + Number(book.availability?.available_now || 0),
+      0,
+    );
+    const flaggedCopies = books.reduce(
+      (sum, book) =>
+        sum +
+        Number(book.availability?.borrowed_copies || 0) +
+        Number(book.availability?.on_hold_copies || 0) +
+        Number(book.availability?.unresolved_incidents || 0),
+      0,
+    );
+
+    return {
+      visibleBooks: books.length,
+      visibleCopies,
+      availableNow,
+      flaggedCopies,
+    };
+  }, [books]);
+
   const columns: ColumnsType<BookWithRelations> = [
     {
       title: t("code"),
@@ -682,6 +717,7 @@ export const Books = () => {
             : "ascend"
           : null,
       width: 140,
+      render: (value) => <Tag color="green">{value}</Tag>,
     },
     {
       title: t("title"),
@@ -695,6 +731,14 @@ export const Books = () => {
             : "ascend"
           : null,
       width: 260,
+      render: (value, record) => (
+        <div className="flex min-w-[240px] flex-col">
+          <span className="font-medium text-slate-950">{value}</span>
+          {record.author && (
+            <span className="text-xs text-slate-500">{record.author}</span>
+          )}
+        </div>
+      ),
     },
     {
       title: t("section"),
@@ -708,16 +752,40 @@ export const Books = () => {
             : "ascend"
           : null,
       render: (_, record) =>
-        record.section?.name || sectionMap.get(record.section_id)?.name || "-",
+        record.section?.name || sectionMap.get(record.section_id)?.name ? (
+          <Tag color="cyan">
+            {record.section?.name || sectionMap.get(record.section_id)?.name}
+          </Tag>
+        ) : (
+          "-"
+        ),
       width: 220,
     },
     {
       title: t("contents"),
       key: "contents",
       render: (_, record) =>
-        record.contents && record.contents.length
-          ? record.contents.map((item) => item.name).join(", ")
-          : "-",
+        record.contents && record.contents.length ? (
+          <div className="flex flex-wrap gap-1">
+            {record.contents.slice(0, 3).map((item) => (
+              <Tag key={item.id} icon={<TagsOutlined />}>
+                {item.name}
+              </Tag>
+            ))}
+            {record.contents.length > 3 && (
+              <Tooltip
+                title={record.contents
+                  .slice(3)
+                  .map((item) => item.name)
+                  .join(", ")}
+              >
+                <Tag>+{record.contents.length - 3}</Tag>
+              </Tooltip>
+            )}
+          </div>
+        ) : (
+          "-"
+        ),
       width: 280,
     },
     {
@@ -851,7 +919,7 @@ export const Books = () => {
   ];
 
   return (
-    <div>
+    <div className="space-y-5">
       <input
         ref={importFileInputRef}
         type="file"
@@ -859,84 +927,145 @@ export const Books = () => {
         style={{ display: "none" }}
         onChange={handleImportMainData}
       />
-      <div className="mb-2 w-full gap-4 items-center flex">
-        <Input
-          placeholder={t("searchBooks")}
-          prefix={<SearchOutlined />}
-          onChange={(e) => {
-            setSearchText(e.target.value);
-            setPage(1);
-          }}
-          style={{ width: 300 }}
-        />
-        <Select
-          showSearch
-          allowClear
-          placeholder={t("filterBySection")}
-          value={sectionFilter}
-          optionFilterProp="label"
-          onChange={(value) => {
-            setSectionFilter(value);
-            setPage(1);
-          }}
-          style={{ width: 260 }}
-          options={sections.map((section) => ({
-            value: section.id,
-            label: section.name,
-          }))}
-        />
 
-        <Select
-          showSearch
-          allowClear
-          placeholder={t("filterByContent")}
-          value={contentFilter}
-          optionFilterProp="label"
-          onChange={(value) => {
-            setContentFilter(value);
-            setPage(1);
-          }}
-          style={{ width: 260 }}
-          options={contents.map((content) => ({
-            value: content.id,
-            label: content.name,
-          }))}
-        />
-        <Button
-          icon={<DownloadOutlined />}
-          onClick={handleExportMainData}
-          loading={exportingMainData}
-        >
-          {t("exportMainData")}
-        </Button>
-        {!isLibrarian && (
-          <Button
-            icon={<UploadOutlined />}
-            onClick={() => importFileInputRef.current?.click()}
-            loading={importingMainData}
-          >
-            {t("importMainData")}
-          </Button>
-        )}
-        <Button
-          icon={<PrinterOutlined />}
-          onClick={() => setPrintModalOpen(true)}
-        >
-          {t("printBookMaterials")}
-        </Button>
-        {!isLibrarian && (
-          <Button
-            className="ml-auto"
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={handleAdd}
-          >
-            {t("addBook")}
-          </Button>
-        )}
+      <div className="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-800 p-6 text-white shadow-sm">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm text-emerald-50 ring-1 ring-white/15">
+              <BookOutlined />
+              {t("catalogInventory")}
+            </div>
+            <h1 className="mb-2 text-3xl font-bold tracking-tight">
+              {t("books")}
+            </h1>
+            <p className="mb-0 max-w-3xl text-sm leading-6 text-emerald-50/90">
+              {t("booksHelper")}
+            </p>
+          </div>
+          <Space wrap>
+            <Button icon={<ReloadOutlined />} onClick={loadData} loading={loading} ghost>
+              {t("refresh")}
+            </Button>
+            <Button icon={<PrinterOutlined />} onClick={() => setPrintModalOpen(true)} ghost>
+              {t("printBookMaterials")}
+            </Button>
+            {!isLibrarian && (
+              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+                {t("addBook")}
+              </Button>
+            )}
+          </Space>
+        </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <Card className="rounded-2xl border-slate-100">
+          <Statistic title={t("totalBooks")} value={total} prefix={<BookOutlined />} />
+        </Card>
+        <Card className="rounded-2xl border-slate-100">
+          <Statistic title={t("visibleNow")} value={booksSummary.visibleBooks} />
+        </Card>
+        <Card className="rounded-2xl border-slate-100">
+          <Statistic title={t("visibleCopies")} value={booksSummary.visibleCopies} />
+        </Card>
+        <Card className="rounded-2xl border-slate-100">
+          <Statistic
+            title={t("availableNowShort")}
+            value={booksSummary.availableNow}
+            valueStyle={{ color: "#059669" }}
+          />
+        </Card>
+      </div>
+
+      <Card className="rounded-2xl border-slate-100 shadow-sm">
+        <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex flex-1 flex-col gap-3 lg:flex-row">
+            <Input
+              allowClear
+              className="lg:max-w-sm"
+              placeholder={t("searchBooks")}
+              prefix={<SearchOutlined />}
+              value={searchText}
+              onChange={(e) => {
+                setSearchText(e.target.value);
+                setPage(1);
+              }}
+            />
+            <Select
+              showSearch
+              allowClear
+              className="lg:min-w-[240px]"
+              placeholder={t("filterBySection")}
+              value={sectionFilter}
+              optionFilterProp="label"
+              onChange={(value) => {
+                setSectionFilter(value);
+                setPage(1);
+              }}
+              options={sections.map((section) => ({
+                value: section.id,
+                label: section.name,
+              }))}
+            />
+
+            <Select
+              showSearch
+              allowClear
+              className="lg:min-w-[240px]"
+              placeholder={t("filterByContent")}
+              value={contentFilter}
+              optionFilterProp="label"
+              onChange={(value) => {
+                setContentFilter(value);
+                setPage(1);
+              }}
+              options={contents.map((content) => ({
+                value: content.id,
+                label: content.name,
+              }))}
+            />
+          </div>
+          <Space wrap>
+            <Button
+              icon={<DownloadOutlined />}
+              onClick={handleExportMainData}
+              loading={exportingMainData}
+            >
+              {t("exportMainData")}
+            </Button>
+            {!isLibrarian && (
+              <Button
+                icon={<UploadOutlined />}
+                onClick={() => importFileInputRef.current?.click()}
+                loading={importingMainData}
+              >
+                {t("importMainData")}
+              </Button>
+            )}
+          </Space>
+        </div>
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <Tag icon={<FilterOutlined />} color={searchText || sectionFilter || contentFilter ? "green" : "default"}>
+            {searchText || sectionFilter || contentFilter
+              ? t("filtersActive")
+              : t("allBooks")}
+          </Tag>
+          {sectionFilter && (
+            <Tag color="cyan">
+              {sections.find((section) => section.id === sectionFilter)?.name}
+            </Tag>
+          )}
+          {contentFilter && (
+            <Tag color="blue">
+              {contents.find((content) => content.id === contentFilter)?.name}
+            </Tag>
+          )}
+          {booksSummary.flaggedCopies > 0 && (
+            <Tag color="orange">
+              {t("attentionNeeded")}: {booksSummary.flaggedCopies}
+            </Tag>
+          )}
+        </div>
         <Table
           columns={columns}
           dataSource={books}
@@ -950,8 +1079,9 @@ export const Books = () => {
           }}
           onChange={handleTableChange}
           scroll={{ x: "max-content" }}
+          locale={{ emptyText: <Empty description={t("noData")} /> }}
         />
-      </div>
+      </Card>
 
       {!isLibrarian && (
         <Modal

@@ -1,5 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Card, Select, Space, Table, message } from "antd";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Empty,
+  Select,
+  Space,
+  Statistic,
+  Table,
+  Tag,
+  Tooltip,
+  Typography,
+  message,
+} from "antd";
+import {
+  ClockCircleOutlined,
+  ReloadOutlined,
+  SaveOutlined,
+  TeamOutlined,
+  WarningOutlined,
+} from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { apiService } from "../services/api.service";
 import type { LibrarianAttendanceSlotWithUser, User } from "../types/entities";
@@ -71,7 +92,7 @@ const normalizeAssignedIds = (slot: LibrarianAttendanceSlotWithUser) => {
 };
 
 export const LibrarianServingAssignments = () => {
-  const { t } = useAppSettings();
+  const { t, themeMode } = useAppSettings();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [assignableUsers, setAssignableUsers] = useState<AssignableUser[]>([]);
@@ -121,6 +142,34 @@ export const LibrarianServingAssignments = () => {
     });
   }, [slots]);
 
+  const userById = useMemo(
+    () => new Map(assignableUsers.map((user) => [user.id, user])),
+    [assignableUsers],
+  );
+
+  const assignmentStats = useMemo(() => {
+    const assignedSlots = sortedSlots.filter(
+      (slot) => slot.assigned_user_ids.length > 0,
+    ).length;
+    const totalAssignments = sortedSlots.reduce(
+      (sum, slot) => sum + slot.assigned_user_ids.length,
+      0,
+    );
+
+    return {
+      assignedSlots,
+      totalAssignments,
+      unassignedSlots: Math.max(sortedSlots.length - assignedSlots, 0),
+    };
+  }, [sortedSlots]);
+
+  const slotsByDay = useMemo(() => {
+    return dayLabels(t).map((day) => ({
+      ...day,
+      slots: sortedSlots.filter((slot) => slot.day_of_week === day.value),
+    }));
+  }, [sortedSlots, t]);
+
   const handleAssignedChange = (slotId: string, userIds: string[]) => {
     setSlots((prev) =>
       prev.map((slot) =>
@@ -134,17 +183,21 @@ export const LibrarianServingAssignments = () => {
     );
   };
 
+  const renderAssigneeOption = (user: AssignableUser) => (
+    <div className="flex min-w-0 flex-col">
+      <span className="truncate font-medium">{user.full_name}</span>
+      <span className="text-xs text-slate-500">
+        {user.role}
+        {user.email ? ` - ${user.email}` : ""}
+      </span>
+    </div>
+  );
+
   const columns: ColumnsType<ServingSlotRow> = [
-    {
-      title: t("day"),
-      dataIndex: "day_of_week",
-      key: "day_of_week",
-      render: (value: number) =>
-        dayLabels(t).find((item) => item.value === value)?.label || value,
-    },
     {
       title: t("servingTime"),
       key: "time",
+      width: 180,
       render: (_, record) => `${record.start_time} - ${record.end_time}`,
     },
     {
@@ -154,15 +207,33 @@ export const LibrarianServingAssignments = () => {
         <Select
           mode="multiple"
           allowClear
-          className="min-w-[260px]"
+          showSearch
+          optionFilterProp="searchText"
+          className="w-full min-w-[280px]"
           value={record.assigned_user_ids}
           options={assignableUsers.map((user) => ({
             value: user.id,
-            label: `${user.full_name} (${user.role})`,
+            label: renderAssigneeOption(user),
+            searchText: `${user.full_name} ${user.role} ${user.email || ""}`,
           }))}
+          maxTagCount="responsive"
+          placeholder={t("assignedTo")}
           onChange={(value) => handleAssignedChange(record.id, value)}
         />
       ),
+    },
+    {
+      title: t("status"),
+      key: "status",
+      width: 140,
+      render: (_, record) =>
+        record.assigned_user_ids.length ? (
+          <Tag color="success">{record.assigned_user_ids.length}</Tag>
+        ) : (
+          <Tag icon={<WarningOutlined />} color="warning">
+            {t("unassigned")}
+          </Tag>
+        ),
     },
   ];
 
@@ -193,38 +264,160 @@ export const LibrarianServingAssignments = () => {
   };
 
   return (
-    <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{t("servingAssignments")}</h1>
-        <Space>
+    <div className="space-y-5">
+      <div className="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-950 via-emerald-800 to-teal-700 p-6 text-white shadow-sm">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm text-emerald-50 ring-1 ring-white/15">
+              <ClockCircleOutlined />
+              {t("servingAssignmentsStaticHint")}
+            </div>
+            <h1 className="mb-2 text-3xl font-bold tracking-tight">
+              {t("servingAssignments")}
+            </h1>
+            <p className="mb-0 max-w-3xl text-sm leading-6 text-emerald-50/90">
+              {t("servingAssignmentsHelper")}
+            </p>
+          </div>
+          <Space wrap>
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={loadData}
+              loading={loading}
+              ghost
+            >
+              {t("refresh")}
+            </Button>
+            <Button
+              type="primary"
+              icon={<SaveOutlined />}
+              onClick={handleSave}
+              loading={saving}
+              disabled={loading}
+            >
+              {t("saveAssignments")}
+            </Button>
+          </Space>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <Card className="rounded-2xl border-emerald-100">
+          <Statistic
+            title={t("assignedSlots")}
+            value={assignmentStats.assignedSlots}
+            suffix={`/ ${sortedSlots.length}`}
+            prefix={<TeamOutlined />}
+          />
+        </Card>
+        <Card className="rounded-2xl border-emerald-100">
+          <Statistic
+            title={t("totalAssignments")}
+            value={assignmentStats.totalAssignments}
+            prefix={<TeamOutlined />}
+          />
+        </Card>
+        <Card className="rounded-2xl border-emerald-100">
+          <Statistic
+            title={t("unassignedSlots")}
+            value={assignmentStats.unassignedSlots}
+            valueStyle={{
+              color: assignmentStats.unassignedSlots ? "#d97706" : "#059669",
+            }}
+            prefix={<WarningOutlined />}
+          />
+        </Card>
+      </div>
+
+      {assignmentStats.unassignedSlots > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          className="rounded-2xl"
+          message={t("unassignedSlotsWarning")}
+        />
+      )}
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        {slotsByDay.map((day) => {
+          const assignedCount = day.slots.filter(
+            (slot) => slot.assigned_user_ids.length,
+          ).length;
+          const assignedNames = [
+            ...new Set(
+              day.slots
+                .flatMap((slot) => slot.assigned_user_ids)
+                .map((id) => userById.get(id)?.full_name)
+                .filter(Boolean),
+            ),
+          ];
+
+          return (
+            <Card
+              key={day.value}
+              className="rounded-2xl border-slate-100 shadow-sm"
+              title={
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>{day.label}</span>
+                  <Badge
+                    color={assignedCount === day.slots.length ? "green" : "gold"}
+                    text={`${assignedCount}/${day.slots.length}`}
+                  />
+                </div>
+              }
+              extra={
+                <Tooltip title={assignedNames.join(", ") || t("unassigned")}>
+                  <Typography.Text type="secondary" className="text-xs">
+                    {assignedNames.length
+                      ? `${assignedNames.length} ${t("librarian")}`
+                      : t("unassigned")}
+                  </Typography.Text>
+                </Tooltip>
+              }
+            >
+              <Table
+                rowKey="id"
+                columns={columns}
+                dataSource={day.slots}
+                loading={loading}
+                pagination={false}
+                size="middle"
+                scroll={{ x: "max-content" }}
+                locale={{
+                  emptyText: <Empty description={t("noData")} />,
+                }}
+              />
+            </Card>
+          );
+        })}
+      </div>
+
+      <div
+        className="sticky bottom-4 z-10 rounded-2xl border border-emerald-100 p-3 shadow-lg backdrop-blur"
+        style={{ background: themeMode === "dark" ? "rgba(7,26,19,0.95)" : "rgba(255,255,255,0.95)" }}
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Typography.Text type="secondary">
+            {assignmentStats.unassignedSlots
+              ? t("reviewUnassignedBeforeSaving")
+              : t("allServingSlotsAssigned")}
+          </Typography.Text>
+          <Space wrap>
+            <Button icon={<ReloadOutlined />} onClick={loadData} loading={loading}>
+              {t("refresh")}
+            </Button>
           <Button
             type="primary"
+            icon={<SaveOutlined />}
             onClick={handleSave}
             loading={saving}
             disabled={loading}
           >
             {t("saveAssignments")}
           </Button>
-        </Space>
+          </Space>
+        </div>
       </div>
-
-      {/* <Alert
-        className="mb-4"
-        type="info"
-        showIcon
-        message={t('servingAssignmentsStaticHint')}
-      /> */}
-
-      <Card className="mb-4">
-        <Table
-          rowKey="id"
-          columns={columns}
-          dataSource={sortedSlots}
-          loading={loading}
-          pagination={false}
-          scroll={{ x: "max-content" }}
-        />
-      </Card>
     </div>
   );
 };

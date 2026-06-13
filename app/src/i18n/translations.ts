@@ -36,6 +36,7 @@ export const translations = {
     dashboardTitle: "Dashboard",
     totalBooks: "Total Books",
     totalSections: "Total Sections",
+    total: "Total",
     totalContents: "Total Contents",
     totalCopies: "Total Copies",
     totalAdmins: "Total Admins",
@@ -108,6 +109,7 @@ export const translations = {
     copiedToClipboard: "Copied to clipboard",
 
     lendingTitle: "Lending Management",
+    lendingHelper: "Track book loans, manage borrowers, and record book incidents all in one place.",
     borrowersTabTitle: "Borrowers",
     bookLoansTabTitle: "Book Loans",
     bookIncidentsTabTitle: "Book Incidents",
@@ -167,6 +169,29 @@ export const translations = {
     resolutionNotesTitle: "Resolution Notes",
     contactInfoTitle: "Contact Info",
 
+    dateTitle: "Date",
+    notesFeedTabTitle: "Notes Feed",
+    notesFeedHelper: "View all descriptive notes and event logs from across the system in one chronological feed.",
+    sourceTitle: "Source",
+    contentTitle: "Content",
+    recordedBy: "Recorded By",
+    noNotesFound: "No notes found matching your criteria.",
+    allSources: "All Sources",
+    attendanceSource: "Attendance",
+    journalSource: "Journal",
+    incidentSource: "Incident",
+    loanSource: "Loan",
+    borrowerSource: "Borrower",
+    inventorySource: "Inventory",
+
+    catalogInventory: "Catalog Inventory",
+    booksHelper:
+      "Find, filter, import, export, print, and maintain the book catalog from one focused workspace.",
+    allBooks: "All Books",
+    filtersActive: "Filters Active",
+    visibleNow: "Visible Now",
+    visibleCopies: "Visible Copies",
+    attentionNeeded: "Attention Needed",
     addBook: "Add Book",
     editBook: "Edit Book",
     autoCodeHint: "Auto-generated from last code in section",
@@ -232,6 +257,12 @@ export const translations = {
     failedLoadLookups: "Failed to load sections/contents",
 
     sectionsTitle: "Sections",
+    collectionStructure: "Collection Structure",
+    sectionsHelper:
+      "Organize the library into clear physical or catalog sections so books are easier to place and find.",
+    searchSections: "Search sections by name, description, or sheet index",
+    withDescriptions: "With Descriptions",
+    unsorted: "Unsorted",
     addSection: "Add Section",
     editSection: "Edit Section",
     sheetIndex: "Sheet Index",
@@ -244,6 +275,11 @@ export const translations = {
     failedSaveSection: "Failed to save section",
 
     contentsTitle: "Contents",
+    collectionTopics: "Collection Topics",
+    contentsHelper:
+      "Use contents as topic labels that help readers and librarians discover related books quickly.",
+    searchContents: "Search contents by name or description",
+    content: "Content",
     addContent: "Add Content",
     editContent: "Edit Content",
     deleteContentConfirm: "Are you sure you want to delete this content?",
@@ -321,6 +357,8 @@ export const translations = {
     fromDate: "From Date",
     toDate: "To Date",
     applyFilters: "Apply Filters",
+    refresh: "Refresh",
+    more: "more",
     templates: "Templates",
     attendanceTemplates: "Attendance Templates",
     journalTemplates: "Journal Templates",
@@ -335,6 +373,17 @@ export const translations = {
     saveAssignments: "Save Assignments",
     servingAssignmentsStaticHint:
       "Serving times are fixed in code. You can edit and save librarian assignments to the database.",
+    servingAssignmentsHelper:
+      "Balance the weekly service rota, spot uncovered shifts, and keep each serving window assigned before the week begins.",
+    assignedSlots: "Assigned Slots",
+    totalAssignments: "Total Assignments",
+    unassignedSlots: "Unassigned Slots",
+    unassigned: "Unassigned",
+    unassignedSlotsWarning:
+      "Some serving windows still have no librarian assigned.",
+    reviewUnassignedBeforeSaving:
+      "Review unassigned shifts before saving so coverage gaps are intentional.",
+    allServingSlotsAssigned: "Every serving window has at least one librarian.",
     sunday: "Sunday",
     monday: "Monday",
     tuesday: "Tuesday",
@@ -368,8 +417,24 @@ export const translations = {
     start: "Start",
     end: "End",
     editJournalEntry: "Edit Journal Entry",
+    journalTotalsMismatch:
+      "Group totals must match before saving. Please fix the counts.",
     journalTemplateMissing:
       "Journal form is not configured. Please contact an admin.",
+    librarianJournalHelper:
+      "Record serving attendance, journal visitor counts, book incidents, and keep the public catalog QR ready for readers.",
+    attendanceLogsHelper:
+      "Track who served each shift, arrival and leave times, and operational notes.",
+    journalEntriesHelper:
+      "Capture visitor count breakdowns and the serving window they belong to.",
+    bookIncidentsHelper:
+      "Log damaged, ripped, missing, or unusual book-copy issues for follow-up.",
+    catalogQrCode: "Catalog QR Code",
+    catalogQrCodeHelper:
+      "Print or display this QR code so readers can open the public catalog from their phones.",
+    openCatalog: "Open Catalog",
+    openIncidents: "Open Incidents",
+    recordedToday: "Recorded Today",
     librarianRules: "Management Rules",
     readersDutyAndRight: "Readers Duty and Right",
     loadFailed: "Failed to load data",
@@ -446,6 +511,7 @@ export const translations = {
     dashboardTitle: "ዳሽቦርድ",
     totalBooks: "ጠቅላላ መጽሐፍት",
     totalSections: "ጠቅላላ ክፍሎች",
+    total: "ጠቅላላ",
     totalContents: "ጠቅላላ ይዘቶች",
     totalCopies: "ጠቅላላ ቅጂዎች",
     totalAdmins: "ጠቅላላ አስተዳዳሪዎች",
@@ -504,6 +570,7 @@ export const translations = {
     journalChartCdnNote: "ግራፎች በ ECharts CDN ይጫናሉ።",
 
     lendingTitle: "የመዋስ አስተዳደር",
+    lendingHelper: "የመጽሐፍ ውሰቶችን ይከታተሉ፣ ተዋሾችን ያስተዳድሩ፣ እና የመጽሐፍ ክስተቶችን ይመዝግቡ።",
     borrowersTabTitle: "ተዋሾች",
     bookLoansTabTitle: "የመጽሐፍ ውሰቶች",
     bookIncidentsTabTitle: "የመጽሐፍ ክስተቶች",
@@ -562,6 +629,28 @@ export const translations = {
     resolutionNotesTitle: "የመፍትሄ ማስታወሻ",
     contactInfoTitle: "መገኛ መረጃ",
 
+    notesFeedTabTitle: "የማስታወሻዎች ዝርዝር",
+    notesFeedHelper: "ከተለያዩ የሲስተሙ ክፍሎች (መገኘት፣ ጆርናል፣ ክስተቶች፣ ውሰት እና ቆጠራ) የተገኙ ማስታወሻዎችንና ዝርዝር መግለጫዎችን በአንድ ቦታ በቅደም ተከተል ይመልከቱ።",
+    sourceTitle: "ምንጭ",
+    contentTitle: "ይዘት",
+    recordedBy: "የመዘገበው",
+    noNotesFound: "ከመረጡት መስፈርት ጋር የሚዛመድ ማስታወሻ አልተገኘም።",
+    allSources: "ሁሉም ምንጮች",
+    attendanceSource: "መገኘት",
+    journalSource: "ጆርናል",
+    incidentSource: "ክስተት",
+    loanSource: "ውሰት",
+    borrowerSource: "ተዋሽ",
+    inventorySource: "ቆጠራ",
+
+    catalogInventory: "የካታሎግ እቃ ዝርዝር",
+    booksHelper:
+      "መጽሐፍትን ከአንድ ቦታ ይፈልጉ፣ ያጣሩ፣ ያስገቡ፣ ያውርዱ፣ ያትሙ እና ያስተካክሉ።",
+    allBooks: "ሁሉም መጽሐፍት",
+    filtersActive: "ማጣሪያዎች ነቅተዋል",
+    visibleNow: "አሁን የሚታዩ",
+    visibleCopies: "የሚታዩ ቅጂዎች",
+    attentionNeeded: "ትኩረት የሚፈልግ",
     addBook: "መጽሐፍ ጨምር",
     editBook: "መጽሐፍ አርም",
     autoCodeHint: "ከክፍሉ የመጨረሻ ኮድ ተሰልቷል",
@@ -627,6 +716,12 @@ export const translations = {
     failedLoadLookups: "ክፍሎች/ይዘቶች መጫን አልተሳካም",
 
     sectionsTitle: "ክፍሎች",
+    collectionStructure: "የስብስብ መዋቅር",
+    sectionsHelper:
+      "መጽሐፍት በቀላሉ እንዲቀመጡ እና እንዲገኙ ቤተ-መጻሕፍቱን በግልጽ ክፍሎች ያደራጁ።",
+    searchSections: "በስም፣ መግለጫ ወይም የሺት መለያ ክፍሎችን ፈልግ",
+    withDescriptions: "መግለጫ ያላቸው",
+    unsorted: "ያልተደረደረ",
     addSection: "ክፍል ጨምር",
     editSection: "ክፍል አርም",
     sheetIndex: "የሺት መለያ",
@@ -639,6 +734,11 @@ export const translations = {
     failedSaveSection: "ክፍል ማስቀመጥ አልተሳካም",
 
     contentsTitle: "ይዘቶች",
+    collectionTopics: "የስብስብ ርዕሶች",
+    contentsHelper:
+      "አንባቢዎችና ላይብረሪያኖች ተዛማጅ መጽሐፍትን በፍጥነት እንዲያገኙ ይዘቶችን እንደ ርዕስ መለያ ይጠቀሙ።",
+    searchContents: "በስም ወይም መግለጫ ይዘቶችን ፈልግ",
+    content: "ይዘት",
     addContent: "ይዘት ጨምር",
     editContent: "ይዘት አርም",
     deleteContentConfirm: "ይህን ይዘት መሰረዝ እርግጠኛ ነዎት?",
@@ -716,6 +816,8 @@ export const translations = {
     fromDate: "ከቀን",
     toDate: "እስከቀን",
     applyFilters: "ማጣሪያ ተግብር",
+    refresh: "አድስ",
+    more: "ተጨማሪ",
     templates: "ቴምፕሌቶች",
     attendanceTemplates: "የተገኝነት ቴምፕሌቶች",
     journalTemplates: "የጆርናል ቴምፕሌቶች",
@@ -730,6 +832,17 @@ export const translations = {
     saveAssignments: "መመደቦችን አስቀምጥ",
     servingAssignmentsStaticHint:
       "የአገልግሎት ሰዓቶች በኮድ ውስጥ ቋሚ ናቸው። የላይብረሪያኖች መመደብ ግን ተስተካክሎ ወደ ዳታቤዝ ይቀመጣል።",
+    servingAssignmentsHelper:
+      "የሳምንቱን የአገልግሎት ተራ ያስተካክሉ፣ ያልተሸፈኑ ሺፍቶችን ይመልከቱ፣ እና እያንዳንዱን የሰዓት ክፍል በላይብረሪያን ይመድቡ።",
+    assignedSlots: "የተመደቡ ሺፍቶች",
+    totalAssignments: "ጠቅላላ መመደቦች",
+    unassignedSlots: "ያልተመደቡ ሺፍቶች",
+    unassigned: "ያልተመደበ",
+    unassignedSlotsWarning:
+      "አንዳንድ የአገልግሎት ሰዓቶች እስካሁን ላይብረሪያን አልተመደበላቸውም።",
+    reviewUnassignedBeforeSaving:
+      "ከማስቀመጥዎ በፊት ያልተመደቡ ሺፍቶችን ይመልከቱ።",
+    allServingSlotsAssigned: "ሁሉም የአገልግሎት ሰዓቶች ቢያንስ አንድ ላይብረሪያን አላቸው።",
     sunday: "እሑድ",
     monday: "ሰኞ",
     tuesday: "ማክሰኞ",
@@ -763,7 +876,23 @@ export const translations = {
     start: "መጀመሪያ",
     end: "መጨረሻ",
     editJournalEntry: "ጆርናል ግቤት አርም",
+    journalTotalsMismatch:
+      "ቡድን ድምሮች ከማስቀመጥ በፊት ሊዛመዱ ይገባቸዋል። እባክዎ ቆጠራዎቹን ያስተካክሉ።",
     journalTemplateMissing: "የጆርናል ቅጽ አልተዘጋጀም። እባክዎ አስተዳዳሪን ያነጋግሩ።",
+    librarianJournalHelper:
+      "የአገልግሎት መገኘት፣ የጎብኚ ቆጠራ፣ የመጽሐፍ ክስተቶችን ይመዝግቡ እና የሕዝብ ካታሎግ QR ዝግጁ ያድርጉ።",
+    attendanceLogsHelper:
+      "በእያንዳንዱ ሺፍት ማን እንዳገለገለ፣ የመግቢያ/መውጫ ሰዓት እና ማስታወሻዎችን ይከታተሉ።",
+    journalEntriesHelper:
+      "የጎብኚ ቆጠራ ዝርዝሮችን እና የሚዛመዱትን የአገልግሎት ሰዓት ይመዝግቡ።",
+    bookIncidentsHelper:
+      "የተበላሹ፣ የተቀደዱ፣ የጠፉ ወይም ሌሎች የመጽሐፍ ቅጂ ጉዳዮችን ይመዝግቡ።",
+    catalogQrCode: "የካታሎግ QR ኮድ",
+    catalogQrCodeHelper:
+      "አንባቢዎች ከስልካቸው የሕዝብ ካታሎግን እንዲከፍቱ ይህን QR ኮድ ያትሙ ወይም ያሳዩ።",
+    openCatalog: "ካታሎግ ክፈት",
+    openIncidents: "ክፍት ክስተቶች",
+    recordedToday: "ዛሬ የተመዘገበ",
 
     loadFailed: "ዳታ መጫን አልተሳካም",
     exportStarted: "የኤክሴል ማውረድ ተጀምሯል",

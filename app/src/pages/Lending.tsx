@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Alert,
   Button,
   Card,
   DatePicker,
   Descriptions,
+  Empty,
   Form,
   Input,
   Modal,
   Popconfirm,
   Select,
   Space,
+  Statistic,
   Switch,
   Table,
   Tabs,
@@ -18,6 +19,13 @@ import {
   Typography,
   message,
 } from "antd";
+import {
+  AuditOutlined,
+  ReloadOutlined,
+  TeamOutlined,
+  ReadOutlined,
+  AlertOutlined,
+} from "@ant-design/icons";
 import dayjs from "dayjs";
 import type { ColumnsType } from "antd/es/table";
 import { apiService } from "../services/api.service";
@@ -82,6 +90,10 @@ export const Lending = () => {
   const [incidentForm] = Form.useForm();
   const watchedLoanSectionId = Form.useWatch("section_id", loanForm);
   const watchedIncidentSectionId = Form.useWatch("section_id", incidentForm);
+
+  const [borrowerModalOpen, setBorrowerModalOpen] = useState(false);
+  const [loanModalOpen, setLoanModalOpen] = useState(false);
+  const [incidentModalOpen, setIncidentModalOpen] = useState(false);
 
   const [resolveModalOpen, setResolveModalOpen] = useState(false);
   const [resolvingIncident, setResolvingIncident] =
@@ -282,11 +294,6 @@ export const Lending = () => {
   };
 
   const submitBorrower = async () => {
-    if (!canRegisterBorrower) {
-      message.error(t("borrowerRegistrationAdminsOnly"));
-      return;
-    }
-
     try {
       const values = await borrowerForm.validateFields();
       await apiService.createBorrower({
@@ -300,6 +307,7 @@ export const Lending = () => {
       });
       message.success(t("borrowerCreated"));
       borrowerForm.resetFields();
+      setBorrowerModalOpen(false);
       loadBorrowers("");
     } catch {
       message.error(t("failedSaveBorrower"));
@@ -334,6 +342,7 @@ export const Lending = () => {
       message.success(t("loanCreated"));
       loanForm.resetFields();
       setLoanCopies([]);
+      setLoanModalOpen(false);
       loadLoans();
     } catch {
       message.error(t("failedSaveLoan"));
@@ -372,8 +381,8 @@ export const Lending = () => {
       });
       message.success(t("incidentCreated"));
       incidentForm.resetFields();
-      incidentForm.setFieldValue("incident_date", dayjs());
       setIncidentCopies([]);
+      setIncidentModalOpen(false);
       loadIncidents();
       void loadLoanCopies(loanForm.getFieldValue("section_id"));
     } catch {
@@ -610,9 +619,64 @@ export const Lending = () => {
     },
   ];
 
+  const activeLoansCount = loans.filter((l) => l.status === "BORROWED").length;
+  const openIncidentsCount = incidents.filter((i) => !i.resolved).length;
+  const activeBorrowersCount = borrowers.filter(
+    (b) => b.is_active && b.is_authorized,
+  ).length;
+
   return (
-    <div>
-      <h1 className="text-2xl font-bold mb-6">{t("lendingTitle")}</h1>
+    <div className="space-y-5">
+      <div className="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-800 p-6 text-white shadow-sm">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm text-emerald-50 ring-1 ring-white/15">
+              <AuditOutlined />
+              {t("lendingTitle")}
+            </div>
+            <h1 className="mb-2 text-3xl font-bold tracking-tight">
+              {t("lendingTitle")}
+            </h1>
+            <p className="mb-0 max-w-3xl text-sm leading-6 text-emerald-50/90">
+              {t("lendingHelper")}
+            </p>
+          </div>
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={loadInitial}
+            loading={loanLoading || borrowerLoading || incidentLoading}
+            ghost
+          >
+            {t("refresh")}
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <Card className="rounded-2xl border-slate-100">
+          <Statistic
+            title={t("activeLoans")}
+            value={activeLoansCount}
+            prefix={<ReadOutlined />}
+            valueStyle={{ color: "#0891b2" }}
+          />
+        </Card>
+        <Card className="rounded-2xl border-slate-100">
+          <Statistic
+            title={t("totalBorrowers")}
+            value={activeBorrowersCount}
+            prefix={<TeamOutlined />}
+          />
+        </Card>
+        <Card className="rounded-2xl border-slate-100">
+          <Statistic
+            title={t("openIncidents")}
+            value={openIncidentsCount}
+            prefix={<AlertOutlined />}
+            valueStyle={openIncidentsCount > 0 ? { color: "#d97706" } : undefined}
+          />
+        </Card>
+      </div>
 
       <Tabs
         defaultActiveKey="loans"
@@ -621,223 +685,100 @@ export const Lending = () => {
             key: "loans",
             label: t("bookLoansTabTitle"),
             children: (
-              <Space
-                direction="vertical"
-                size="large"
-                style={{ width: "100%" }}
-              >
-                <Card title={t("createLoanTitle")}>
-                  <Form
-                    form={loanForm}
-                    layout="vertical"
-                    initialValues={{ issue_date: dayjs() }}
+              <Card
+                className="rounded-2xl border-slate-100 shadow-sm"
+                title={t("bookLoansTabTitle")}
+                extra={
+                  <Button
+                    type="primary"
+                    onClick={() => {
+                      loanForm.resetFields();
+                      loanForm.setFieldValue("issue_date", dayjs());
+                      setLoanCopies([]);
+                      setLoanModalOpen(true);
+                    }}
                   >
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                      <Form.Item
-                        name="borrower_id"
-                        label={t("borrowerTitle")}
-                        rules={[
-                          { required: true, message: t("selectBorrowerTitle") },
-                        ]}
-                      >
-                        <Select
-                          showSearch
-                          optionFilterProp="label"
-                          options={borrowerOptions}
-                        />
-                      </Form.Item>
-                      <Form.Item
-                        name="section_id"
-                        label={t("section")}
-                        rules={[
-                          { required: true, message: t("selectSection") },
-                        ]}
-                      >
-                        <Select
-                          showSearch
-                          optionFilterProp="label"
-                          options={sectionOptions}
-                          onChange={(value) => {
-                            loanForm.setFieldValue("book_copy_id", undefined);
-                            void loadLoanCopies(value || undefined);
-                          }}
-                        />
-                      </Form.Item>
-                      <Form.Item
-                        name="book_copy_id"
-                        label={t("bookCopyTitle")}
-                        rules={[
-                          { required: true, message: t("selectBookCopyTitle") },
-                        ]}
-                      >
-                        <Select
-                          showSearch
-                          optionFilterProp="label"
-                          options={loanCopyOptions}
-                          loading={loanCopyLoading}
-                          disabled={!watchedLoanSectionId}
-                          notFoundContent={t("printCodeSearchHint")}
-                        />
-                      </Form.Item>
-                      <Form.Item name="issue_date" label={t("issueDateTitle")}>
-                        <DatePicker
-                          style={{ width: "100%" }}
-                          inputReadOnly
-                          format={(value) =>
-                            formatEthiopianDateFromGregorian(
-                              value.year(),
-                              value.month() + 1,
-                              value.date(),
-                            )
-                          }
-                        />
-                      </Form.Item>
-                      <Form.Item name="due_date" label={t("dueDateTitle")}>
-                        <DatePicker
-                          style={{ width: "100%" }}
-                          inputReadOnly
-                          format={(value) =>
-                            formatEthiopianDateFromGregorian(
-                              value.year(),
-                              value.month() + 1,
-                              value.date(),
-                            )
-                          }
-                        />
-                      </Form.Item>
-                    </div>
-                    <Form.Item name="notes" label={t("notes")}>
-                      <Input.TextArea rows={2} />
-                    </Form.Item>
-                    <Button type="primary" onClick={submitLoan}>
-                      {t("createLoanTitle")}
-                    </Button>
-                  </Form>
-                </Card>
-
-                <Card title={t("bookLoansTabTitle")}>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-3">
-                    <Input.Search
-                      allowClear
-                      placeholder={t("searchLoansPlaceholder")}
-                      onSearch={(value) => {
-                        setLoanSearch(value);
-                        loadLoans({ search: value });
-                      }}
-                    />
-                    <Select
-                      allowClear
-                      placeholder={t("loanStatusFilterTitle")}
-                      value={loanStatus}
-                      onChange={(value) => {
-                        setLoanStatus(value);
-                        loadLoans({ status: value });
-                      }}
-                      options={loanStatusOptions}
-                    />
-                    <Button onClick={() => loadLoans()}>
-                      {t("applyFilters")}
-                    </Button>
-                  </div>
-
-                  <Table
-                    rowKey="id"
-                    loading={loanLoading}
-                    columns={loanColumns}
-                    dataSource={loans}
-                    pagination={{ pageSize: 10 }}
+                    {t("createLoanTitle")}
+                  </Button>
+                }
+              >
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-3">
+                  <Input.Search
+                    allowClear
+                    placeholder={t("searchLoansPlaceholder")}
+                    onSearch={(value) => {
+                      setLoanSearch(value);
+                      loadLoans({ search: value });
+                    }}
                   />
-                </Card>
-              </Space>
+                  <Select
+                    allowClear
+                    placeholder={t("loanStatusFilterTitle")}
+                    value={loanStatus}
+                    onChange={(value) => {
+                      setLoanStatus(value);
+                      loadLoans({ status: value });
+                    }}
+                    options={loanStatusOptions}
+                  />
+                  <Button onClick={() => loadLoans()}>{t("applyFilters")}</Button>
+                </div>
+                <Table
+                  rowKey="id"
+                  loading={loanLoading}
+                  columns={loanColumns}
+                  dataSource={loans}
+                  pagination={{ pageSize: 10 }}
+                  scroll={{ x: "max-content" }}
+                  locale={{ emptyText: <Empty description={t("noData")} /> }}
+                />
+              </Card>
             ),
           },
           {
             key: "borrowers",
             label: t("borrowersTabTitle"),
             children: (
-              <Space
-                direction="vertical"
-                size="large"
-                style={{ width: "100%" }}
-              >
-                <Card title={t("registerBorrowerTitle")}>
-                  {canRegisterBorrower ? (
-                    <Form form={borrowerForm} layout="vertical">
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                        <Form.Item
-                          name="full_name"
-                          label={t("fullName")}
-                          rules={[
-                            { required: true, message: t("enterFullName") },
-                          ]}
-                        >
-                          <Input />
-                        </Form.Item>
-                        <Form.Item name="phone" label={t("phoneTitle")}>
-                          <Input />
-                        </Form.Item>
-                        <Form.Item name="email" label={t("email")}>
-                          <Input />
-                        </Form.Item>
-                        <Form.Item name="address" label={t("addressTitle")}>
-                          <Input />
-                        </Form.Item>
-                        <Form.Item
-                          name="is_authorized"
-                          label={t("authorizedTitle")}
-                          valuePropName="checked"
-                          initialValue
-                        >
-                          <Switch />
-                        </Form.Item>
-                        <Form.Item
-                          name="is_active"
-                          label={t("active")}
-                          valuePropName="checked"
-                          initialValue
-                        >
-                          <Switch />
-                        </Form.Item>
-                      </div>
-                      <Form.Item name="notes" label={t("notes")}>
-                        <Input.TextArea rows={2} />
-                      </Form.Item>
-                      <Button type="primary" onClick={submitBorrower}>
-                        {t("registerBorrowerTitle")}
-                      </Button>
-                    </Form>
-                  ) : (
-                    <Alert
-                      showIcon
-                      type="warning"
-                      message={t("borrowerRegistrationAdminsOnly")}
-                    />
-                  )}
-                </Card>
-
-                <Card title={t("borrowersTabTitle")}>
-                  <div className="flex gap-2 mb-3">
-                    <Input.Search
-                      allowClear
-                      placeholder={t("searchBorrowersPlaceholder")}
-                      onSearch={(value) => {
-                        setBorrowerSearch(value);
-                        loadBorrowers(value);
+              <Card
+                className="rounded-2xl border-slate-100 shadow-sm"
+                title={t("borrowersTabTitle")}
+                extra={
+                  canRegisterBorrower ? (
+                    <Button
+                      type="primary"
+                      onClick={() => {
+                        borrowerForm.resetFields();
+                        setBorrowerModalOpen(true);
                       }}
-                    />
-                    <Button onClick={() => loadBorrowers()}>
-                      {t("applyFilters")}
+                    >
+                      {t("registerBorrowerTitle")}
                     </Button>
-                  </div>
-                  <Table
-                    rowKey="id"
-                    loading={borrowerLoading}
-                    columns={borrowerColumns}
-                    dataSource={borrowers}
-                    pagination={{ pageSize: 10 }}
+                  ) : null
+                }
+              >
+                <div className="flex gap-2 mb-3">
+                  <Input.Search
+                    allowClear
+                    placeholder={t("searchBorrowersPlaceholder")}
+                    onSearch={(value) => {
+                      setBorrowerSearch(value);
+                      loadBorrowers(value);
+                    }}
                   />
-                </Card>
-              </Space>
+                  <Button onClick={() => loadBorrowers()}>
+                    {t("applyFilters")}
+                  </Button>
+                </div>
+                <Table
+                  rowKey="id"
+                  loading={borrowerLoading}
+                  columns={borrowerColumns}
+                  dataSource={borrowers}
+                  pagination={{ pageSize: 10 }}
+                  scroll={{ x: "max-content" }}
+                  locale={{ emptyText: <Empty description={t("noData")} /> }}
+                />
+              </Card>
             ),
           },
 
@@ -845,130 +786,262 @@ export const Lending = () => {
             key: "incidents",
             label: t("bookIncidentsTabTitle"),
             children: (
-              <Space
-                direction="vertical"
-                size="large"
-                style={{ width: "100%" }}
-              >
-                <Card title={t("recordIncidentTitle")}>
-                  <Form
-                    form={incidentForm}
-                    layout="vertical"
-                    initialValues={{ incident_date: dayjs() }}
+              <Card
+                className="rounded-2xl border-slate-100 shadow-sm"
+                title={t("bookIncidentsTabTitle")}
+                extra={
+                  <Button
+                    type="primary"
+                    onClick={() => {
+                      incidentForm.resetFields();
+                      incidentForm.setFieldValue("incident_date", dayjs());
+                      setIncidentCopies([]);
+                      setIncidentModalOpen(true);
+                    }}
                   >
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                      <Form.Item
-                        name="section_id"
-                        label={t("section")}
-                        rules={[
-                          { required: true, message: t("selectSection") },
-                        ]}
-                      >
-                        <Select
-                          showSearch
-                          optionFilterProp="label"
-                          options={sectionOptions}
-                          onChange={(value) => {
-                            incidentForm.setFieldValue(
-                              "book_copy_id",
-                              undefined,
-                            );
-                            loadIncidentCopies(value || undefined);
-                          }}
-                        />
-                      </Form.Item>
-                      <Form.Item
-                        name="book_copy_id"
-                        label={t("bookCopyTitle")}
-                        rules={[
-                          { required: true, message: t("selectBookCopyTitle") },
-                        ]}
-                      >
-                        <Select
-                          showSearch
-                          optionFilterProp="label"
-                          options={incidentCopyOptions}
-                          loading={incidentCopyLoading}
-                          disabled={!watchedIncidentSectionId}
-                        />
-                      </Form.Item>
-                      <Form.Item
-                        name="incident_type"
-                        label={t("incidentTypeTitle")}
-                        rules={[
-                          {
-                            required: true,
-                            message: t("selectIncidentTypeTitle"),
-                          },
-                        ]}
-                      >
-                        <Select options={incidentTypeOptions} />
-                      </Form.Item>
-                      <Form.Item
-                        name="incident_date"
-                        label={t("incidentDateTitle")}
-                      >
-                        <DatePicker style={{ width: "100%" }} />
-                      </Form.Item>
-                      <Form.Item
-                        name="action_taken"
-                        label={t("actionTakenTitle")}
-                      >
-                        <Input />
-                      </Form.Item>
-                    </div>
-                    <Form.Item name="description" label={t("description")}>
-                      <Input.TextArea rows={2} />
-                    </Form.Item>
-                    <Button type="primary" onClick={submitIncident}>
-                      {t("recordIncidentTitle")}
-                    </Button>
-                  </Form>
-                </Card>
-
-                <Card title={t("bookIncidentsTabTitle")}>
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-2 mb-3">
-                    <Select
-                      allowClear
-                      placeholder={t("incidentTypeTitle")}
-                      value={incidentTypeFilter}
-                      onChange={(value) => {
-                        setIncidentTypeFilter(value);
-                        loadIncidents({ incident_type: value });
-                      }}
-                      options={incidentTypeOptions}
-                    />
-                    <Select
-                      allowClear
-                      placeholder={t("status")}
-                      value={incidentResolvedFilter}
-                      onChange={(value) => {
-                        setIncidentResolvedFilter(value);
-                        loadIncidents({ resolved: value });
-                      }}
-                      options={[
-                        { value: "false", label: t("openTitle") },
-                        { value: "true", label: t("resolvedTitle") },
-                      ]}
-                    />
-                    <Button onClick={() => loadIncidents()}>
-                      {t("applyFilters")}
-                    </Button>
-                  </div>
-
-                  <Table
-                    rowKey="id"
-                    loading={incidentLoading}
-                    columns={incidentColumns}
-                    dataSource={incidents}
-                    pagination={{ pageSize: 10 }}
+                    {t("recordIncidentTitle")}
+                  </Button>
+                }
+              >
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-2 mb-3">
+                  <Select
+                    allowClear
+                    placeholder={t("incidentTypeTitle")}
+                    value={incidentTypeFilter}
+                    onChange={(value) => {
+                      setIncidentTypeFilter(value);
+                      loadIncidents({ incident_type: value });
+                    }}
+                    options={incidentTypeOptions}
                   />
-                </Card>
-              </Space>
+                  <Select
+                    allowClear
+                    placeholder={t("status")}
+                    value={incidentResolvedFilter}
+                    onChange={(value) => {
+                      setIncidentResolvedFilter(value);
+                      loadIncidents({ resolved: value });
+                    }}
+                    options={[
+                      { value: "false", label: t("openTitle") },
+                      { value: "true", label: t("resolvedTitle") },
+                    ]}
+                  />
+                  <Button onClick={() => loadIncidents()}>{t("applyFilters")}</Button>
+                </div>
+                <Table
+                  rowKey="id"
+                  loading={incidentLoading}
+                  columns={incidentColumns}
+                  dataSource={incidents}
+                  pagination={{ pageSize: 10 }}
+                  scroll={{ x: "max-content" }}
+                  locale={{ emptyText: <Empty description={t("noData")} /> }}
+                />
+              </Card>
             ),
           },
         ]}
       />
+
+      <Modal
+        title={t("createLoanTitle")}
+        open={loanModalOpen}
+        onOk={submitLoan}
+        onCancel={() => {
+          setLoanModalOpen(false);
+          loanForm.resetFields();
+          setLoanCopies([]);
+        }}
+        okText={t("save")}
+        cancelText={t("cancel")}
+        width={600}
+      >
+        <Form form={loanForm} layout="vertical">
+          <Form.Item
+            name="borrower_id"
+            label={t("borrowerTitle")}
+            rules={[{ required: true, message: t("selectBorrowerTitle") }]}
+          >
+            <Select showSearch optionFilterProp="label" options={borrowerOptions} />
+          </Form.Item>
+          <Form.Item
+            name="section_id"
+            label={t("section")}
+            rules={[{ required: true, message: t("selectSection") }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={sectionOptions}
+              onChange={(value) => {
+                loanForm.setFieldValue("book_copy_id", undefined);
+                void loadLoanCopies(value || undefined);
+              }}
+            />
+          </Form.Item>
+          <Form.Item
+            name="book_copy_id"
+            label={t("bookCopyTitle")}
+            rules={[{ required: true, message: t("selectBookCopyTitle") }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={loanCopyOptions}
+              loading={loanCopyLoading}
+              disabled={!watchedLoanSectionId}
+              notFoundContent={t("printCodeSearchHint")}
+            />
+          </Form.Item>
+          <div className="grid grid-cols-2 gap-3">
+            <Form.Item name="issue_date" label={t("issueDateTitle")}>
+              <DatePicker
+                style={{ width: "100%" }}
+                inputReadOnly
+                format={(value) =>
+                  formatEthiopianDateFromGregorian(
+                    value.year(),
+                    value.month() + 1,
+                    value.date(),
+                  )
+                }
+              />
+            </Form.Item>
+            <Form.Item name="due_date" label={t("dueDateTitle")}>
+              <DatePicker
+                style={{ width: "100%" }}
+                inputReadOnly
+                format={(value) =>
+                  formatEthiopianDateFromGregorian(
+                    value.year(),
+                    value.month() + 1,
+                    value.date(),
+                  )
+                }
+              />
+            </Form.Item>
+          </div>
+          <Form.Item name="notes" label={t("notes")}>
+            <Input.TextArea rows={2} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={t("recordIncidentTitle")}
+        open={incidentModalOpen}
+        onOk={submitIncident}
+        onCancel={() => {
+          setIncidentModalOpen(false);
+          incidentForm.resetFields();
+          setIncidentCopies([]);
+        }}
+        okText={t("save")}
+        cancelText={t("cancel")}
+        width={600}
+      >
+        <Form form={incidentForm} layout="vertical">
+          <Form.Item
+            name="section_id"
+            label={t("section")}
+            rules={[{ required: true, message: t("selectSection") }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={sectionOptions}
+              onChange={(value) => {
+                incidentForm.setFieldValue("book_copy_id", undefined);
+                loadIncidentCopies(value || undefined);
+              }}
+            />
+          </Form.Item>
+          <Form.Item
+            name="book_copy_id"
+            label={t("bookCopyTitle")}
+            rules={[{ required: true, message: t("selectBookCopyTitle") }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={incidentCopyOptions}
+              loading={incidentCopyLoading}
+              disabled={!watchedIncidentSectionId}
+            />
+          </Form.Item>
+          <div className="grid grid-cols-2 gap-3">
+            <Form.Item
+              name="incident_type"
+              label={t("incidentTypeTitle")}
+              rules={[{ required: true, message: t("selectIncidentTypeTitle") }]}
+            >
+              <Select options={incidentTypeOptions} />
+            </Form.Item>
+            <Form.Item name="incident_date" label={t("incidentDateTitle")}>
+              <DatePicker style={{ width: "100%" }} />
+            </Form.Item>
+          </div>
+          <Form.Item name="action_taken" label={t("actionTakenTitle")}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="description" label={t("description")}>
+            <Input.TextArea rows={2} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={t("registerBorrowerTitle")}
+        open={borrowerModalOpen}
+        onOk={submitBorrower}
+        onCancel={() => {
+          setBorrowerModalOpen(false);
+          borrowerForm.resetFields();
+        }}
+        okText={t("save")}
+        cancelText={t("cancel")}
+      >
+        <Form form={borrowerForm} layout="vertical">
+          <Form.Item
+            name="full_name"
+            label={t("fullName")}
+            rules={[{ required: true, message: t("enterFullName") }]}
+          >
+            <Input />
+          </Form.Item>
+          <Form.Item name="phone" label={t("phoneTitle")}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="email" label={t("email")}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="address" label={t("addressTitle")}>
+            <Input />
+          </Form.Item>
+          <div className="grid grid-cols-2 gap-3">
+            <Form.Item
+              name="is_authorized"
+              label={t("authorizedTitle")}
+              valuePropName="checked"
+              initialValue
+            >
+              <Switch />
+            </Form.Item>
+            <Form.Item
+              name="is_active"
+              label={t("active")}
+              valuePropName="checked"
+              initialValue
+            >
+              <Switch />
+            </Form.Item>
+          </div>
+          <Form.Item name="notes" label={t("notes")}>
+            <Input.TextArea rows={2} />
+          </Form.Item>
+        </Form>
+      </Modal>
 
       <Modal
         title={t("resolveIncidentTitle")}
