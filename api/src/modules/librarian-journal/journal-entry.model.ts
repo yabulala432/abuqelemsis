@@ -80,7 +80,6 @@ export default (sequelize: Sequelize): typeof LibrarianJournalEntry => {
         onUpdate: "CASCADE",
         onDelete: "SET NULL",
       },
-...
       user_id: {
         type: DataTypes.UUID,
         allowNull: false,
