@@ -638,7 +638,7 @@ export const apiService = {
   },
 
   async createAttendanceLog(payload: {
-    template_id: string;
+    template_id?: string;
     slot_id: string;
     service_date: string;
     user_id?: string;
