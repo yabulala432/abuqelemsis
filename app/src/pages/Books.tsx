@@ -534,9 +534,7 @@ export const Books = () => {
       : [];
 
     const fallbackEntry =
-      record.donor_name ||
-      record.price !== null ||
-      record.received_by
+      record.donor_name || record.price !== null || record.received_by
         ? [
             {
               donor_name: record.donor_name,
@@ -853,7 +851,7 @@ export const Books = () => {
       width: 260,
       render: (value, record) => (
         <div className="flex min-w-[240px] flex-col">
-          <span className="font-medium text-slate-950">{value}</span>
+          <span className="font-medium">{value}</span>
           {record.author && (
             <span className="text-xs text-slate-500">{record.author}</span>
           )}
