@@ -394,7 +394,6 @@ export const LibrarianJournal = () => {
 
   useEffect(() => {
     if (!selectedSlot) return;
-    attendanceLogForm.setFieldsValue({ template_id: selectedSlot.template_id });
   }, [selectedSlot, attendanceLogForm]);
 
   const openAttendanceLogModal = () => {
@@ -419,7 +418,6 @@ export const LibrarianJournal = () => {
     const serviceDate = dayjs(log.service_date);
     attendanceLogForm.setFieldsValue({
       service_date: serviceDate,
-      template_id: log.template_id,
       slot_id: log.slot_id,
       arrival_time: log.arrival_time ? dayjs(log.arrival_time) : null,
       leave_time: log.leave_time ? dayjs(log.leave_time) : null,
@@ -465,7 +463,6 @@ export const LibrarianJournal = () => {
           ? values.user_ids
           : undefined;
         await apiService.createAttendanceLog({
-          template_id: values.template_id,
           slot_id: values.slot_id,
           service_date: values.service_date.format("YYYY-MM-DD"),
           user_ids: selectedUserIds,
@@ -2322,10 +2319,6 @@ export const LibrarianJournal = () => {
               />
             </Form.Item>
           </div>
-          <Form.Item name="template_id" hidden rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-
           {!editingAttendanceLog && (
             <Form.Item name="user_ids" label={t("assignedTo")} className="mb-4">
               <Select

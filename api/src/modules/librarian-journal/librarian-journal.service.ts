@@ -960,9 +960,10 @@ export class LibrarianJournalService {
         transaction,
       });
 
-      if (!slot || slot.template_id !== payload.template_id) {
-        throw new Error("Invalid slot/template selection");
+      if (!slot) {
+        throw new Error("Invalid slot selection");
       }
+      const templateId = slot.template_id;
 
       let userIds: string[] = [];
       if (Array.isArray(payload.user_ids) && payload.user_ids.length) {
@@ -999,7 +1000,7 @@ export class LibrarianJournalService {
 
       const logs = await LibrarianAttendanceLog.bulkCreate(
         uniqueUserIds.map((user_id) => ({
-          template_id: payload.template_id,
+          template_id: templateId,
           slot_id: payload.slot_id,
           user_id,
           service_date: payload.service_date,
