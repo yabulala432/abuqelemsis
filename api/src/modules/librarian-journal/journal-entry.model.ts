@@ -1,8 +1,8 @@
 import { Sequelize, Model, DataTypes, Optional } from "sequelize";
-
 interface JournalEntryAttributes {
   id: string;
   template_id: string;
+  slot_id?: string | null;
   user_id: string;
   service_date: string;
   shift_start?: string | null;
@@ -14,7 +14,7 @@ interface JournalEntryAttributes {
 interface JournalEntryCreationAttributes
   extends Optional<
     JournalEntryAttributes,
-    "id" | "shift_start" | "shift_end" | "notes" | "field_values"
+    "id" | "slot_id" | "shift_start" | "shift_end" | "notes" | "field_values"
   > {}
 
 export class LibrarianJournalEntry
@@ -23,6 +23,7 @@ export class LibrarianJournalEntry
 {
   public id!: string;
   public template_id!: string;
+  public slot_id?: string | null;
   public user_id!: string;
   public service_date!: string;
   public shift_start?: string | null;
@@ -37,6 +38,11 @@ export class LibrarianJournalEntry
     this.belongsTo(models.LibrarianJournalTemplate, {
       foreignKey: "template_id",
       as: "template",
+    });
+
+    this.belongsTo(models.LibrarianAttendanceSlot, {
+      foreignKey: "slot_id",
+      as: "slot",
     });
 
     this.belongsTo(models.User, {
@@ -63,6 +69,16 @@ export default (sequelize: Sequelize): typeof LibrarianJournalEntry => {
         },
         onUpdate: "CASCADE",
         onDelete: "RESTRICT",
+      },
+      slot_id: {
+        type: DataTypes.UUID,
+        allowNull: true,
+        references: {
+          model: "librarian_attendance_slots",
+          key: "id",
+        },
+        onUpdate: "CASCADE",
+        onDelete: "SET NULL",
       },
       user_id: {
         type: DataTypes.UUID,

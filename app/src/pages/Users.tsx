@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import {
   Table,
@@ -11,8 +11,12 @@ import {
   message,
   Tag,
   Switch,
+  Pagination,
+  Card,
+  Empty,
+  Typography,
 } from 'antd';
-import { PlusOutlined, DeleteOutlined, KeyOutlined } from '@ant-design/icons';
+import { PlusOutlined, DeleteOutlined, KeyOutlined, UserOutlined, MailOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import type { TablePaginationConfig } from 'antd/es/table/interface';
 import { apiService } from '../services/api.service';
@@ -129,12 +133,14 @@ export const Users = () => {
       title: t('fullName'),
       dataIndex: 'full_name',
       key: 'full_name',
+      render: (value) => <span className="font-medium text-slate-950">{value}</span>,
       sorter: (a, b) => a.full_name.localeCompare(b.full_name),
     },
     {
       title: t('email'),
       dataIndex: 'email',
       key: 'email',
+      render: (value) => <span className="text-slate-600">{value}</span>,
     },
     {
       title: t('role'),
@@ -150,10 +156,21 @@ export const Users = () => {
       title: t('status'),
       dataIndex: 'is_active',
       key: 'is_active',
-      render: (isActive: boolean) => (
-        <Tag color={isActive ? 'green' : 'default'}>
-          {isActive ? t('active') : t('inactive')}
-        </Tag>
+      render: (isActive: boolean, record) => (
+        <Space>
+           <Switch
+            size="small"
+            checked={record.is_active}
+            onChange={() => handleStatusToggle(record.id, record.is_active)}
+            disabled={
+              (isAdmin && (record.role === 'SUPER_ADMIN' || record.role === 'ADMIN')) ||
+              (isSuperAdmin && record.id === currentUser?.id)
+            }
+          />
+          <Tag color={isActive ? 'green' : 'default'}>
+            {isActive ? t('active') : t('inactive')}
+          </Tag>
+        </Space>
       ),
     },
     {
@@ -166,20 +183,13 @@ export const Users = () => {
     {
       title: t('actions'),
       key: 'actions',
+      width: 120,
       render: (_, record) => (
         <Space>
-          <Switch
-            checked={record.is_active}
-            onChange={() => handleStatusToggle(record.id, record.is_active)}
-            disabled={
-              (isAdmin && (record.role === 'SUPER_ADMIN' || record.role === 'ADMIN')) ||
-              (isSuperAdmin && record.id === currentUser?.id)
-            }
-            checkedChildren={t('active')}
-            unCheckedChildren={t('inactive')}
-          />
           {(isSuperAdmin || isAdmin) && (
             <Button
+              type="text"
+              size="small"
               icon={<KeyOutlined />}
               onClick={() => {
                 Modal.confirm({
@@ -197,6 +207,8 @@ export const Users = () => {
           )}
           {(isSuperAdmin || isAdmin) && (
             <Button
+              type="text"
+              size="small"
               danger
               icon={<DeleteOutlined />}
               onClick={() => {
@@ -220,29 +232,170 @@ export const Users = () => {
   ];
 
   return (
-    <div>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">{t('usersTitle')}</h1>
-        {isSuperAdmin && (
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-            {t('addUser')}
-          </Button>
-        )}
+    <div className="space-y-5">
+      <div className="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-800 p-4 sm:p-6 text-white shadow-sm">
+        <div className="flex flex-col gap-3 sm:gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <div className="mb-2 sm:mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-0.5 sm:px-3 sm:py-1 text-xs sm:text-sm text-emerald-50 ring-1 ring-white/15">
+              <UserOutlined />
+              {t('userManagement')}
+            </div>
+            <h1 className="mb-1 sm:mb-2 text-2xl sm:text-3xl font-bold tracking-tight">
+              {t('usersTitle')}
+            </h1>
+            <p className="mb-0 max-w-3xl text-xs sm:text-sm leading-5 sm:leading-6 text-emerald-50/90">
+              {t('usersHelper')}
+            </p>
+          </div>
+          {isSuperAdmin && (
+            <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd} size="small" className="sm:size-default">
+              {t('addUser')}
+            </Button>
+          )}
+        </div>
       </div>
 
-      <Table
-        columns={columns}
-        dataSource={users}
-        rowKey="id"
-        loading={loading}
-        pagination={{
-          current: page,
-          pageSize,
-          total,
-          showSizeChanger: true,
-        }}
-        onChange={handleTableChange}
-      />
+      <Card className="rounded-2xl border-slate-100 shadow-sm">
+        {/* Mobile Card View */}
+        <div className="block lg:hidden space-y-3">
+          {loading ? (
+            <Card className="rounded-xl">
+              <Empty description={t('loading')} />
+            </Card>
+          ) : users.length === 0 ? (
+            <Card className="rounded-xl">
+              <Empty description={t('noData')} />
+            </Card>
+          ) : (
+            <>
+              {users.map((user) => (
+                <Card key={user.id} className="rounded-xl shadow-sm hover:shadow-md transition-shadow">
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <Tag color={user.role === 'SUPER_ADMIN' ? 'red' : user.role === 'ADMIN' ? 'blue' : 'gold'} className="text-xs">
+                            {roleLabel(user.role)}
+                          </Tag>
+                          <Tag color={user.is_active ? 'green' : 'default'} className="text-xs">
+                            {user.is_active ? t('active') : t('inactive')}
+                          </Tag>
+                        </div>
+                        <h3 className="font-semibold text-base text-slate-950 mb-0.5 truncate">
+                          {user.full_name}
+                        </h3>
+                        <p className="text-xs text-slate-500 mb-0 truncate flex items-center gap-1">
+                          <MailOutlined className="text-[10px]" /> {user.email}
+                        </p>
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <Switch
+                          size="small"
+                          checked={user.is_active}
+                          onChange={() => handleStatusToggle(user.id, user.is_active)}
+                          disabled={
+                            (isAdmin && (user.role === 'SUPER_ADMIN' || user.role === 'ADMIN')) ||
+                            (isSuperAdmin && user.id === currentUser?.id)
+                          }
+                        />
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                      <span className="text-[10px] text-slate-400">
+                        {t('createdAt')}: {dayjs(user.created_at).format('MMM DD, YYYY')}
+                      </span>
+                      <Space size="small">
+                        {(isSuperAdmin || isAdmin) && (
+                          <Button
+                            size="small"
+                            icon={<KeyOutlined />}
+                            disabled={
+                              (isAdmin && (user.role === 'SUPER_ADMIN' || user.role === 'ADMIN')) ||
+                              user.id === currentUser?.id
+                            }
+                            onClick={() => {
+                              Modal.confirm({
+                                title: t('resetPasswordConfirm'),
+                                okText: t('yes'),
+                                cancelText: t('no'),
+                                onOk: () => handleResetPassword(user.id),
+                              });
+                            }}
+                          >
+                            {t('reset')}
+                          </Button>
+                        )}
+                        {(isSuperAdmin || isAdmin) && (
+                          <Button
+                            size="small"
+                            danger
+                            icon={<DeleteOutlined />}
+                            disabled={
+                              (isAdmin && (user.role === 'SUPER_ADMIN' || user.role === 'ADMIN')) ||
+                              user.id === currentUser?.id
+                            }
+                            onClick={() => {
+                              Modal.confirm({
+                                title: t('deleteUserConfirm'),
+                                okText: t('yes'),
+                                okType: 'danger',
+                                cancelText: t('no'),
+                                onOk: () => handleDeleteUser(user.id),
+                              });
+                            }}
+                          >
+                            {t('delete')}
+                          </Button>
+                        )}
+                      </Space>
+                    </div>
+                  </div>
+                </Card>
+              ))}
+              <div className="flex justify-center pt-6 pb-2">
+                <Pagination
+                  size="small"
+                  current={page}
+                  pageSize={pageSize}
+                  total={total}
+                  showSizeChanger={false}
+                  onChange={(p) => {
+                    setPage(p);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  responsive
+                />
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Desktop Table View */}
+        <div className="hidden lg:block">
+        <Table
+          columns={columns}
+          dataSource={users}
+          rowKey="id"
+          loading={loading}
+          size="small"
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: true,
+            showQuickJumper: true,
+            position: ["bottomCenter"],
+            showTotal: (total) => (
+              <span className="text-xs sm:text-sm font-medium text-slate-500">
+                {t("total")}: {total} {t("usersTitle")}
+              </span>
+            ),
+          }}
+          onChange={handleTableChange}
+        />
+        </div>
+      </Card>
 
       <Modal
         title={t('addUser')}

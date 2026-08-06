@@ -6,12 +6,13 @@ interface BookCopyAttributes {
   id: string;
   copy_label?: string | null;
   copy_number?: number | null;
+  published_year?: string | null;
   status: CopyStatus;
   book_id: string;
 }
 
 interface BookCopyCreationAttributes
-  extends Optional<BookCopyAttributes, "id" | "status" | "copy_label" | "copy_number"> {}
+  extends Optional<BookCopyAttributes, "id" | "status" | "copy_label" | "copy_number" | "published_year"> {}
 
 export class BookCopy
   extends Model<BookCopyAttributes, BookCopyCreationAttributes>
@@ -20,6 +21,7 @@ export class BookCopy
   public id!: string;
   public copy_label?: string | null;
   public copy_number?: number | null;
+  public published_year?: string | null;
   public status!: CopyStatus;
   public book_id!: string;
 
@@ -45,6 +47,10 @@ export default (sequelize: Sequelize): typeof BookCopy => {
       },
       copy_number: {
         type: DataTypes.INTEGER,
+        allowNull: true,
+      },
+      published_year: {
+        type: DataTypes.STRING(50),
         allowNull: true,
       },
       status: {
