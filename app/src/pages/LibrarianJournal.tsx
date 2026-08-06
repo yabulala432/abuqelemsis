@@ -100,12 +100,12 @@ const ChoiceField = ({
   );
 
   return (
-    <div className="group rounded-2xl border border-slate-100 bg-slate-50/50 p-4 transition-all hover:bg-slate-50 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900/40 dark:hover:bg-slate-900/60">
+    <div className="group rounded-2xl border border-slate-100 bg-white p-4 transition-all hover:bg-white hover:shadow-sm dark:border-slate-800 dark:bg-green-900/40 dark:hover:bg-green-900/60">
       <div className="flex items-center justify-between mb-4">
-        <span className="text-[13px] font-bold text-slate-600 uppercase tracking-wider dark:text-slate-400">
+        <span className="text-[13px] font-bold  uppercase tracking-wider text-white">
           {translateLabel(field.label)}
         </span>
-        <div className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-100 dark:bg-emerald-950/30 dark:text-emerald-400 dark:ring-emerald-900/50">
+        <div className="flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-100 dark:bg-emerald-950/30 dark:text-emerald-400 dark:ring-emerald-900/50">
           <span className="opacity-60">{totalLabel}:</span>
           <span>{total}</span>
         </div>
@@ -116,7 +116,7 @@ const ChoiceField = ({
           return (
             <div
               key={`${field.id}-${option}`}
-              className="flex flex-col items-center gap-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200/60 transition-all hover:ring-emerald-300 dark:bg-slate-800 dark:ring-slate-700 dark:hover:ring-emerald-500/50"
+              className="flex flex-col items-center gap-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200/60 transition-all hover:ring-emerald-300 dark:bg-gray-100 dark:ring-slate-700 dark:hover:ring-emerald-500/50"
             >
               <span className="text-[12px] text-slate-500 font-semibold text-center leading-tight dark:text-slate-400">
                 {translateOption(option)}
@@ -134,8 +134,8 @@ const ChoiceField = ({
                   <InputNumber
                     min={0}
                     size="small"
-                    className="w-10 text-center font-bold text-slate-700 dark:text-slate-200"
-                    bordered={false}
+                    className="w-10 text-center font-bold text-gray-900"
+                    bordered={true}
                     controls={false}
                   />
                 </Form.Item>
@@ -1864,7 +1864,7 @@ export const LibrarianJournal = () => {
                             if (!visible.length) return null;
                             return (
                               <div key={field.id} className="text-xs">
-                                <div className="font-medium text-slate-700 mb-1">
+                                <div className="font-medium text-slate-100 mb-1">
                                   {translateJournalFieldLabel(field.label)}
                                 </div>
                                 <div className="flex flex-wrap gap-1">
@@ -2371,7 +2371,7 @@ export const LibrarianJournal = () => {
 
       <Modal
         title={
-          <div className="flex items-center gap-2 text-emerald-800">
+          <div className="flex items-center gap-2">
             <FileTextOutlined />
             <span>
               {editingJournalEntry
@@ -2449,7 +2449,7 @@ export const LibrarianJournal = () => {
             />
           </Form.Item>
 
-          {journalFields.some((f) => f.field_type === "NUMBER") && (
+          {/* {journalFields.some((f) => f.field_type === "NUMBER") && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 mb-2">
               {journalFields
                 .filter((field) => field.field_type === "NUMBER")
@@ -2465,7 +2465,7 @@ export const LibrarianJournal = () => {
                   </Form.Item>
                 ))}
             </div>
-          )}
+          )} */}
 
           {(() => {
             const choiceFields = journalFields.filter(

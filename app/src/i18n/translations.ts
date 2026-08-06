@@ -169,7 +169,7 @@ export const translations = {
     resolvedAtTitle: "Resolved At",
     resolutionNotesTitle: "Resolution Notes",
     contactInfoTitle: "Contact Info",
-
+    receivedDate: "Received Date",
     dateTitle: "Date",
     notesFeedTabTitle: "Notes Feed",
     notesFeedHelper:
@@ -208,6 +208,7 @@ export const translations = {
     price: "Price",
     ageRange: "Age Range",
     receivedBy: "Received By",
+    receivedDate: "Received Date",
     month: "Month",
     year: "Year",
     designIllustration: "Design / Illustration",
@@ -572,6 +573,7 @@ export const translations = {
     journalByLibrarianTitle: "በላይብረሪያን መሰረት የተገመቱ ተጠቃሚዎች",
     journalChartCdnNote: "ግራፎች በ ECharts CDN ይጫናሉ።",
 
+    receivedDate: "የተቀበሉበት ቀን",
     lendingTitle: "የመዋስ አስተዳደር",
     lendingHelper: "የመጽሐፍ ውሰቶችን ይከታተሉ፣ ተዋሾችን ያስተዳድሩ፣ እና የመጽሐፍ ክስተቶችን ይመዝግቡ።",
     borrowersTabTitle: "ተዋሾች",

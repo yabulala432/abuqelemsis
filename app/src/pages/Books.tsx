@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import dayjs from "dayjs";
 import {
   Table,
   Button,
@@ -19,6 +20,7 @@ import {
   Tag,
   Tooltip,
   Pagination,
+  DatePicker,
 } from "antd";
 import {
   PlusOutlined,
@@ -62,15 +64,11 @@ type PrintableBookCopy = BookCopy & {
     title: string;
     author?: string | null;
     publisher?: string | null;
-    published_year?: string | null;
   } | null;
 };
 
 type PrintSourceBook =
-  | Pick<
-      BookWithRelations,
-      "id" | "code" | "title" | "author" | "publisher" | "published_year"
-    >
+  | Pick<BookWithRelations, "id" | "code" | "title" | "author" | "publisher">
   | BookWithRelations;
 
 type PrintItem = {
@@ -123,7 +121,7 @@ const renderCard = (item: PrintItem) => {
       <div class="row"><span>ስም:</span><strong>${safeText(item.book.title)}</strong></div>
       <div class="row"><span>ደራሲ:</span><strong>${safeText(item.book.author || "-")}</strong></div>
       <div class="row"><span>አሳታሚ:</span><strong>${safeText(item.book.publisher || "-")}</strong></div>
-      <div class="row"><span>የታተመበት ዓ.ም</span><strong>${safeText(item.book.published_year || "-")}</strong></div>
+      <div class="row"><span>የታተመበት ዓመት:</span><strong>${safeText(item.copy?.published_year || "-")}</strong></div>
       <div class="row"><span>ቅጂ:</span><strong>${safeText(item.copyLabel)}</strong></div>
     </article>
   `;
@@ -136,7 +134,7 @@ const renderPocket = (item: PrintItem) => {
       <div class="row"><span>ስም:</span><strong>${safeText(item.book.title)}</strong></div>
       <div class="row"><span>ደራሲ:</span><strong>${safeText(item.book.author || "-")}</strong></div>
       <div class="row"><span>አሳታሚ:</span><strong>${safeText(item.book.publisher || "-")}</strong></div>
-      <div class="row"><span>የታተመበት ዓ.ም</span><strong>${safeText(item.book.published_year || "-")}</strong></div>
+      <div class="row"><span>የታተመበት ዓመት:</span><strong>${safeText(item.copy?.published_year || "-")}</strong></div>
       <div class="row"><span>ቅጂ:</span><strong>${safeText(item.copyLabel)}</strong></div>
     </article>
   `;
@@ -340,8 +338,7 @@ export const Books = () => {
         donor_name?: string | null;
         price?: number | null;
         received_by?: string | null;
-        received_month?: string | null;
-        received_year?: string | null;
+        published_year?: string | null;
       }>
     | undefined;
   const currentUser = authService.getCurrentUser();
@@ -430,7 +427,6 @@ export const Books = () => {
             title: book.title,
             author: book.author,
             publisher: book.publisher,
-            published_year: book.published_year,
           },
         })),
       );
@@ -508,7 +504,11 @@ export const Books = () => {
     setEditingBook(null);
     form.resetFields();
     form.setFieldsValue({
-      acquisition_entries: [{}],
+      acquisition_entries: [
+        {
+          received_date: dayjs(),
+        },
+      ],
     });
     setModalVisible(true);
   };
@@ -523,11 +523,11 @@ export const Books = () => {
                 ? null
                 : Number(entry.price),
             received_by: entry?.received_by ? String(entry.received_by) : null,
-            received_month: entry?.received_month
-              ? String(entry.received_month)
+            received_date: entry?.received_date
+              ? dayjs(String(entry.received_date))
               : null,
-            received_year: entry?.received_year
-              ? String(entry.received_year)
+            published_year: entry?.published_year
+              ? String(entry.published_year)
               : null,
           }),
         )
@@ -536,9 +536,7 @@ export const Books = () => {
     const fallbackEntry =
       record.donor_name ||
       record.price !== null ||
-      record.received_by ||
-      record.received_month ||
-      record.received_year
+      record.received_by
         ? [
             {
               donor_name: record.donor_name,
@@ -547,8 +545,6 @@ export const Books = () => {
                   ? Number(record.price)
                   : null,
               received_by: record.received_by,
-              received_month: record.received_month,
-              received_year: record.received_year,
             },
           ]
         : [];
@@ -586,8 +582,10 @@ export const Books = () => {
             donor_name: entry?.donor_name || null,
             price: entry?.price ?? null,
             received_by: entry?.received_by || null,
-            received_month: entry?.received_month || null,
-            received_year: entry?.received_year || null,
+            received_date: entry?.received_date
+              ? dayjs(entry.received_date).format("YYYY-MM-DD")
+              : null,
+            published_year: entry?.published_year || null,
           }))
         : [];
       const firstEntry = acquisition[0] || {};
@@ -599,13 +597,10 @@ export const Books = () => {
         title: values.title,
         author: values.author || null,
         publisher: values.publisher || null,
-        published_year: values.published_year || null,
         translator: values.translator || null,
         donor_name: firstEntry.donor_name ?? null,
         price: firstEntry.price ?? null,
         received_by: firstEntry.received_by ?? null,
-        received_month: firstEntry.received_month ?? null,
-        received_year: firstEntry.received_year ?? null,
         acquisition_entries: acquisition,
         design_illustration: values.design_illustration || null,
         age_range: values.age_range || null,
@@ -727,7 +722,6 @@ export const Books = () => {
               title: copy.book?.title || "",
               author: copy.book?.author || null,
               publisher: copy.book?.publisher || null,
-              published_year: copy.book?.published_year || null,
             } as PrintSourceBook,
             copy,
             copyLabel:
@@ -1469,12 +1463,6 @@ export const Books = () => {
               <Form.Item name="publisher" label={t("publisher")}>
                 <Input />
               </Form.Item>
-              <Form.Item name="published_year" label={t("publishedYear")}>
-                <Input />
-              </Form.Item>
-              <Form.Item name="translator" label={t("translator")}>
-                <Input />
-              </Form.Item>
 
               <Form.Item name="age_range" label={t("ageRange")}>
                 <Input />
@@ -1534,22 +1522,22 @@ export const Books = () => {
                       </Form.Item>
                       <Form.Item
                         {...field}
+                        name={[field.name, "published_year"]}
+                        label={t("publishedYear")}
+                      >
+                        <Input />
+                      </Form.Item>
+                      <Form.Item
+                        {...field}
+                        name={[field.name, "received_date"]}
+                        label={t("receivedDate")}
+                      >
+                        <DatePicker format="YYYY-MM-DD" className="w-full" />
+                      </Form.Item>
+                      <Form.Item
+                        {...field}
                         name={[field.name, "received_by"]}
                         label={t("receivedBy")}
-                      >
-                        <Input />
-                      </Form.Item>
-                      <Form.Item
-                        {...field}
-                        name={[field.name, "received_month"]}
-                        label={t("month")}
-                      >
-                        <Input />
-                      </Form.Item>
-                      <Form.Item
-                        {...field}
-                        name={[field.name, "received_year"]}
-                        label={t("year")}
                       >
                         <Input />
                       </Form.Item>
@@ -1568,7 +1556,7 @@ export const Books = () => {
                   <Button
                     type="dashed"
                     icon={<PlusOutlined />}
-                    onClick={() => add({})}
+                    onClick={() => add({ received_date: dayjs() })}
                   >
                     {t("addBook")}
                   </Button>

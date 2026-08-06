@@ -4,8 +4,8 @@ export interface BookAcquisitionEntry {
   donor_name?: string | null;
   price?: number | null;
   received_by?: string | null;
-  received_month?: string | null;
-  received_year?: string | null;
+  received_date?: string | null;
+  published_year?: string | null;
 }
 
 interface BookAttributes {
@@ -16,13 +16,10 @@ interface BookAttributes {
   author?: string | null;
   author_norm?: string | null;
   publisher?: string | null;
-  published_year?: string | null;
   translator?: string | null;
   donor_name?: string | null;
   price?: number | null;
   received_by?: string | null;
-  received_month?: string | null;
-  received_year?: string | null;
   acquisition_entries?: BookAcquisitionEntry[] | null;
   design_illustration?: string | null;
   age_range?: string | null;
@@ -30,24 +27,20 @@ interface BookAttributes {
   section_id: string;
 }
 
-interface BookCreationAttributes
-  extends Optional<
-    BookAttributes,
-    | "id"
-    | "author"
-    | "publisher"
-    | "published_year"
-    | "translator"
-    | "donor_name"
-    | "price"
-    | "received_by"
-    | "received_month"
-    | "received_year"
-    | "acquisition_entries"
-    | "design_illustration"
-    | "age_range"
-    | "total_copies"
-  > {}
+interface BookCreationAttributes extends Optional<
+  BookAttributes,
+  | "id"
+  | "author"
+  | "publisher"
+  | "translator"
+  | "donor_name"
+  | "price"
+  | "received_by"
+  | "acquisition_entries"
+  | "design_illustration"
+  | "age_range"
+  | "total_copies"
+> {}
 
 export class Book
   extends Model<BookAttributes, BookCreationAttributes>
@@ -60,13 +53,10 @@ export class Book
   public author?: string | null;
   public author_norm?: string | null;
   public publisher?: string | null;
-  public published_year?: string | null;
   public translator?: string | null;
   public donor_name?: string | null;
   public price?: number | null;
   public received_by?: string | null;
-  public received_month?: string | null;
-  public received_year?: string | null;
   public acquisition_entries?: BookAcquisitionEntry[] | null;
   public design_illustration?: string | null;
   public age_range?: string | null;
@@ -125,10 +115,6 @@ export default (sequelize: Sequelize): typeof Book => {
         type: DataTypes.STRING(255),
         allowNull: true,
       },
-      published_year: {
-        type: DataTypes.STRING(50),
-        allowNull: true,
-      },
       translator: {
         type: DataTypes.STRING(255),
         allowNull: true,
@@ -143,14 +129,6 @@ export default (sequelize: Sequelize): typeof Book => {
       },
       received_by: {
         type: DataTypes.STRING(255),
-        allowNull: true,
-      },
-      received_month: {
-        type: DataTypes.STRING(50),
-        allowNull: true,
-      },
-      received_year: {
-        type: DataTypes.STRING(50),
         allowNull: true,
       },
       acquisition_entries: {
@@ -195,7 +173,7 @@ export default (sequelize: Sequelize): typeof Book => {
           fields: ["code", "title", "section_id"],
         },
       ],
-    }
+    },
   );
 
   return Book;

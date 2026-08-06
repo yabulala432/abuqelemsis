@@ -39,8 +39,6 @@ const MAIN_DATA_HEADERS = [
   "የለገሰው ሰው ስም",
   "ዋጋ",
   "የተረከበው ሰው ስም",
-  "የተረከቡበት ወር",
-  "የተረከቡበት ዓመት",
   "ይዘት",
   "ዲዛይን/ሥዕል",
   "እድሜ",
@@ -50,8 +48,13 @@ type ImportAcquisitionEntry = {
   donor_name: string | null;
   price: number | null;
   received_by: string | null;
-  received_month: string | null;
-  received_year: string | null;
+  received_date: string | null;
+  published_year: string | null;
+};
+
+type ImportCopyDraft = {
+  label: string | null;
+  published_year: string | null;
 };
 
 type MainDataImportDraft = {
@@ -66,11 +69,9 @@ type MainDataImportDraft = {
   donor_name: string | null;
   price: number | null;
   received_by: string | null;
-  received_month: string | null;
-  received_year: string | null;
   design_illustration: string | null;
   age_range: string | null;
-  copy_labels: Array<string | null>;
+  copy_drafts: ImportCopyDraft[];
   content_names: Set<string>;
   acquisition_entries: ImportAcquisitionEntry[];
 };
@@ -181,16 +182,14 @@ const acquisitionSignature = (entry: ImportAcquisitionEntry) =>
     entry.donor_name || "",
     entry.price == null ? "" : String(entry.price),
     entry.received_by || "",
-    entry.received_month || "",
-    entry.received_year || "",
+    entry.received_date || "",
   ].join("|");
 
 const isEmptyAcquisitionEntry = (entry: ImportAcquisitionEntry) =>
   !entry.donor_name &&
   entry.price == null &&
   !entry.received_by &&
-  !entry.received_month &&
-  !entry.received_year;
+  !entry.received_date;
 
 const compactAcquisitionEntries = (entries: ImportAcquisitionEntry[]) =>
   entries.filter((entry) => !isEmptyAcquisitionEntry(entry));
@@ -260,8 +259,6 @@ const parseMainDataImportWorkbook = (fileBuffer: Buffer) => {
     const donorIdx = findHeaderIndex(headerRow, ["የለገሰውሰውስም"]);
     const priceIdx = findHeaderIndex(headerRow, ["ዋጋ"]);
     const receivedByIdx = findHeaderIndex(headerRow, ["የተረከበውሰውስም"]);
-    const receivedMonthIdx = findHeaderIndex(headerRow, ["የተረከቡበትወር"]);
-    const receivedYearIdx = findHeaderIndex(headerRow, ["የተረከቡበትዓመት"]);
     const contentIdx = findHeaderIndex(headerRow, ["ይዘት"]);
     const designIdx = findHeaderIndex(headerRow, ["ዲዛይን", "ሥዕል"]);
     const ageIdx = findHeaderIndex(headerRow, ["እድሜ"]);
@@ -303,18 +300,10 @@ const parseMainDataImportWorkbook = (fileBuffer: Buffer) => {
           price: priceIdx === -1 ? null : sanitizePrice(row[priceIdx]),
           received_by:
             receivedByIdx === -1 ? null : sanitizeText(row[receivedByIdx], 255),
-          received_month:
-            receivedMonthIdx === -1
-              ? null
-              : sanitizeText(row[receivedMonthIdx], 50),
-          received_year:
-            receivedYearIdx === -1
-              ? null
-              : sanitizeText(row[receivedYearIdx], 50),
           design_illustration:
             designIdx === -1 ? null : sanitizeText(row[designIdx], 255),
           age_range: ageIdx === -1 ? null : sanitizeText(row[ageIdx], 50),
-          copy_labels: [],
+          copy_drafts: [],
           content_names: new Set<string>(),
           acquisition_entries: [],
         };
@@ -340,8 +329,13 @@ const parseMainDataImportWorkbook = (fileBuffer: Buffer) => {
         draft.age_range = sanitizeText(row[ageIdx], 50);
       }
 
+      // Each row = one copy; capture per-row published_year alongside the copy label
+      const rowPublishedYear =
+        publishedYearIdx === -1
+          ? null
+          : sanitizeText(row[publishedYearIdx], 50);
       const copyLabel = copyIdx === -1 ? null : sanitizeText(row[copyIdx], 50);
-      draft.copy_labels.push(copyLabel);
+      draft.copy_drafts.push({ label: copyLabel, published_year: rowPublishedYear });
 
       if (contentIdx !== -1) {
         const contentNames = parseContents(sanitizeText(row[contentIdx], 1200));
@@ -353,14 +347,8 @@ const parseMainDataImportWorkbook = (fileBuffer: Buffer) => {
         price: priceIdx === -1 ? null : sanitizePrice(row[priceIdx]),
         received_by:
           receivedByIdx === -1 ? null : sanitizeText(row[receivedByIdx], 255),
-        received_month:
-          receivedMonthIdx === -1
-            ? null
-            : sanitizeText(row[receivedMonthIdx], 50),
-        received_year:
-          receivedYearIdx === -1
-            ? null
-            : sanitizeText(row[receivedYearIdx], 50),
+        received_date: null,
+        published_year: rowPublishedYear,
       };
 
       if (!isEmptyAcquisitionEntry(acquisitionEntry)) {
@@ -384,8 +372,8 @@ const normalizeAcquisitionEntries = (entries: unknown) => {
       donor_name: sanitizeText(row.donor_name, 255),
       price: sanitizePrice(row.price),
       received_by: sanitizeText(row.received_by, 255),
-      received_month: sanitizeText(row.received_month, 50),
-      received_year: sanitizeText(row.received_year, 50),
+      received_date: sanitizeText(row.received_date, 50),
+      published_year: sanitizeText(row.published_year, 50),
     };
   });
 };
@@ -396,17 +384,13 @@ const firstAcquisitionValues = (entries: any[]) => {
     donor_name: first.donor_name ?? null,
     price: first.price ?? null,
     received_by: first.received_by ?? null,
-    received_month: first.received_month ?? null,
-    received_year: first.received_year ?? null,
   };
 };
 
 const hasLegacyAcquisitionFields = (data: Record<string, unknown>) =>
   "donor_name" in data ||
   "price" in data ||
-  "received_by" in data ||
-  "received_month" in data ||
-  "received_year" in data;
+  "received_by" in data;
 
 type SortDirection = "ASC" | "DESC";
 
@@ -714,6 +698,23 @@ export class BookService extends BaseService<Book> {
           acquisition_entries: acquisitionEntries,
           total_copies: acquisitionEntries.length || 1,
         });
+
+        // Sync published_year from acquisition_entries to book_copies
+        const existingCopies = await BookCopy.findAll({
+          where: { book_id: book.id },
+          order: [["copy_number", "ASC"], ["created_at", "ASC"]],
+          transaction,
+        });
+
+        await Promise.all(
+          acquisitionEntries.map((entry: any, index: number) => {
+            const copy = existingCopies[index];
+            if (copy && entry.published_year !== undefined) {
+              return copy.update({ published_year: entry.published_year }, { transaction });
+            }
+            return Promise.resolve();
+          }),
+        );
       }
 
       await book.update(bookData, { transaction });
@@ -759,15 +760,47 @@ export class BookService extends BaseService<Book> {
     if (include_copies) {
       include.push({
         association: "copies",
-        attributes: ["id", "copy_label", "copy_number", "status", "book_id"],
+        attributes: ["id", "copy_label", "copy_number", "status", "book_id", "published_year"],
+      });
+    } else {
+      // Always include copies with published_year for acquisition_entries merging
+      include.push({
+        association: "copies",
+        attributes: ["id", "published_year"],
       });
     }
 
-    return Book.findAll({
+    const books = await Book.findAll({
       where,
       include,
       order: buildBookOrder(sort_by, sort_order),
     });
+
+    // Merge published_year from copies into acquisition_entries
+    books.forEach((book: any) => {
+      const copies = book.copies || [];
+      const acquisitionEntries = Array.isArray(book.acquisition_entries)
+        ? book.acquisition_entries
+        : [];
+
+      if (copies.length && acquisitionEntries.length) {
+        const mergedEntries = acquisitionEntries.map((entry: any, index: number) => {
+          const copy = copies[index];
+          return {
+            ...entry,
+            published_year: entry.published_year ?? copy?.published_year ?? null,
+          };
+        });
+        book.setDataValue("acquisition_entries", mergedEntries);
+      }
+
+      // Remove copies from response if not explicitly requested
+      if (!include_copies) {
+        book.setDataValue("copies", undefined);
+      }
+    });
+
+    return books;
   }
 
   async findAllPaginated(page: number, limit: number, filters: any = {}) {
@@ -815,12 +848,6 @@ export class BookService extends BaseService<Book> {
         attributes: ["id", "name", "sheet_index", "description"],
       },
     ];
-    if (include_copies) {
-      bookInclude.push({
-        association: "copies",
-        attributes: ["id", "copy_label", "copy_number", "status", "book_id"],
-      });
-    }
 
     const { rows, count } = await Book.findAndCountAll({
       where,
@@ -833,6 +860,30 @@ export class BookService extends BaseService<Book> {
     });
 
     const bookIds = rows.map((row: any) => row.id);
+
+    // Fetch copies separately (like contents)
+    if (bookIds.length) {
+      const copyAttributes = include_copies
+        ? ["id", "copy_label", "copy_number", "status", "book_id", "published_year"]
+        : ["id", "published_year"];
+
+      const booksWithCopies = await Book.findAll({
+        where: { id: bookIds },
+        include: [
+          {
+            association: "copies",
+            attributes: copyAttributes,
+          },
+        ],
+      });
+      const copiesById = new Map(
+        booksWithCopies.map((book: any) => [book.id, book.copies || []]),
+      );
+      rows.forEach((row: any) => {
+        row.setDataValue("copies", copiesById.get(row.id) || []);
+      });
+    }
+
     if (bookIds.length) {
       const booksWithContents = await Book.findAll({
         where: { id: bookIds },
@@ -861,6 +912,30 @@ export class BookService extends BaseService<Book> {
         }
       });
     }
+
+    // Merge published_year from copies into acquisition_entries
+    rows.forEach((row: any) => {
+      const copies = row.copies || [];
+      const acquisitionEntries = Array.isArray(row.acquisition_entries)
+        ? row.acquisition_entries
+        : [];
+
+      if (copies.length && acquisitionEntries.length) {
+        const mergedEntries = acquisitionEntries.map((entry: any, index: number) => {
+          const copy = copies[index];
+          return {
+            ...entry,
+            published_year: entry.published_year ?? copy?.published_year ?? null,
+          };
+        });
+        row.setDataValue("acquisition_entries", mergedEntries);
+      }
+
+      // Remove copies from response if not explicitly requested
+      if (!include_copies) {
+        row.setDataValue("copies", undefined);
+      }
+    });
 
     return { rows, count };
   }
@@ -970,8 +1045,6 @@ export class BookService extends BaseService<Book> {
             donor_name: draft.donor_name,
             price: draft.price,
             received_by: draft.received_by,
-            received_month: draft.received_month,
-            received_year: draft.received_year,
           };
 
           book = await Book.create(
@@ -982,18 +1055,15 @@ export class BookService extends BaseService<Book> {
               author: draft.author,
               author_norm: normalizeEthiopicEquivalentsNullable(draft.author),
               publisher: draft.publisher,
-              published_year: draft.published_year,
               translator: draft.translator,
               donor_name: fallbackEntry.donor_name ?? null,
               price: fallbackEntry.price ?? null,
               received_by: fallbackEntry.received_by ?? null,
-              received_month: fallbackEntry.received_month ?? null,
-              received_year: fallbackEntry.received_year ?? null,
               acquisition_entries: normalizedIncomingEntries,
               design_illustration: draft.design_illustration,
               age_range: draft.age_range,
               total_copies: Math.max(
-                draft.copy_labels.length,
+                draft.copy_drafts.length,
                 normalizedIncomingEntries.length,
                 1,
               ),
@@ -1022,24 +1092,18 @@ export class BookService extends BaseService<Book> {
                   : (book.author_norm ??
                     normalizeEthiopicEquivalentsNullable(book.author)),
               publisher: draft.publisher ?? book.publisher ?? null,
-              published_year:
-                draft.published_year ?? book.published_year ?? null,
               translator: draft.translator ?? book.translator ?? null,
               donor_name: fallbackEntry?.donor_name ?? book.donor_name ?? null,
               price: fallbackEntry?.price ?? book.price ?? null,
               received_by:
                 fallbackEntry?.received_by ?? book.received_by ?? null,
-              received_month:
-                fallbackEntry?.received_month ?? book.received_month ?? null,
-              received_year:
-                fallbackEntry?.received_year ?? book.received_year ?? null,
               acquisition_entries: mergedEntries,
               design_illustration:
                 draft.design_illustration ?? book.design_illustration ?? null,
               age_range: draft.age_range ?? book.age_range ?? null,
               total_copies: Math.max(
                 Number(book.total_copies || 0),
-                draft.copy_labels.length,
+                draft.copy_drafts.length,
                 mergedEntries.length,
                 1,
               ),
@@ -1102,10 +1166,11 @@ export class BookService extends BaseService<Book> {
           book_id: string;
           copy_label: string;
           copy_number: number | null;
+          published_year: string | null;
         }> = [];
 
-        draft.copy_labels.forEach((labelValue) => {
-          const label = sanitizeText(labelValue, 50);
+        draft.copy_drafts.forEach((copyDraft) => {
+          const label = sanitizeText(copyDraft.label, 50);
           if (!label) return;
 
           const normalized = normalizeCopyLabel(label);
@@ -1121,11 +1186,12 @@ export class BookService extends BaseService<Book> {
             book_id: currentBook.id,
             copy_label: label,
             copy_number: parsedCopyNumber,
+            published_year: copyDraft.published_year,
           });
         });
 
         const targetCopyCount = Math.max(
-          draft.copy_labels.length,
+          draft.copy_drafts.length,
           normalizedIncomingEntries.length,
           1,
         );
@@ -1143,6 +1209,7 @@ export class BookService extends BaseService<Book> {
             book_id: currentBook.id,
             copy_label: generatedLabel,
             copy_number: maxCopyNumber,
+            published_year: draft.published_year,
           });
           copyCountAfterImport += 1;
         }
@@ -1188,7 +1255,7 @@ export class BookService extends BaseService<Book> {
         },
         {
           association: "copies",
-          attributes: ["copy_label", "copy_number"],
+          attributes: ["copy_label", "copy_number", "published_year"],
         },
       ],
       order: [
@@ -1254,14 +1321,12 @@ export class BookService extends BaseService<Book> {
             toCellValue(book.title),
             toCellValue(book.author),
             toCellValue(book.publisher),
-            toCellValue(book.published_year),
+            toCellValue(copy?.published_year ?? null),
             toCellValue(book.translator),
             toCellValue(copyLabel),
             toCellValue(entry.donor_name ?? book.donor_name),
             toCellValue(entry.price ?? book.price),
             toCellValue(entry.received_by ?? book.received_by),
-            toCellValue(entry.received_month ?? book.received_month),
-            toCellValue(entry.received_year ?? book.received_year),
             toCellValue(contentNames),
             toCellValue(book.design_illustration),
             toCellValue(book.age_range),
