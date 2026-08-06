@@ -44,6 +44,15 @@ const toGregorianDate = (
 
 const zeroPad = (num: number): string => String(num).padStart(2, "0");
 
+const ETHIOPIC_UNITS = ["", "፩", "፪", "፫", "፬", "፭", "፮", "፯", "፰", "፱"];
+const ETHIOPIC_TENS = ["", "፲", "፳", "፴", "፵", "፶", "፷", "፸", "፹", "፺"];
+
+/** Convert a number (1-99) to Ethiopic numerals, e.g. 15 -> ፲፭. */
+export const toEthiopicNumeral = (num: number): string => {
+  if (num < 1 || num > 99) return String(num);
+  return `${ETHIOPIC_TENS[Math.floor(num / 10)]}${ETHIOPIC_UNITS[num % 10]}`;
+};
+
 export const formatEtDate = (
   date: Moment,
   format: "MMMM DD/YYYY" | "MMMM YYYY" | "YYYY" | "DD MMMM YYYY",
@@ -122,9 +131,13 @@ const DualDatePicker: React.FC<DualDatePickerProps> = ({
   );
 
   // Keep the internal date aligned with the controlled `value` (e.g. form
-  // resets clear the field externally).
+  // resets clear the field externally). Skip when the date didn't actually
+  // change (getValueProps produces a fresh moment on every parent render).
   useEffect(() => {
-    setInternalDate(value ?? null);
+    setInternalDate((prev) => {
+      if (value && prev && prev.isSame(value, "day")) return prev;
+      return value ?? null;
+    });
   }, [value]);
 
   // Re-align the panel views to the current value whenever it changes.
@@ -225,16 +238,17 @@ const DualDatePicker: React.FC<DualDatePickerProps> = ({
   };
 
   // When the panel closes right after we pick a date through the custom
-  // panels, antd v6 flushes its own (never-updated) internal value as `null`
-  // through the inner DatePicker's `onChange`. That would wipe the value we
-  // just committed, so suppress it briefly.
-  const suppressFlushNullRef = useRef(false);
+  // panels, antd v6 flushes its own (never-updated) internal value through
+  // the inner DatePicker's `onChange` — usually `null`, but on re-picks it
+  // can be the stale previous date. All real commits flow through
+  // `commitDate` directly, so suppress antd-generated changes briefly.
+  const suppressFlushRef = useRef(false);
 
   const commitDate = (date: Moment | null) => {
     if (date) {
-      suppressFlushNullRef.current = true;
+      suppressFlushRef.current = true;
       window.setTimeout(() => {
-        suppressFlushNullRef.current = false;
+        suppressFlushRef.current = false;
       }, 300);
     }
 
@@ -259,7 +273,7 @@ const DualDatePicker: React.FC<DualDatePickerProps> = ({
   };
 
   const handleGregorianChange = (date: Dayjs | null) => {
-    if (!date && suppressFlushNullRef.current) {
+    if (suppressFlushRef.current) {
       return;
     }
     commitDate(toMoment(date));
@@ -342,7 +356,9 @@ const DualDatePicker: React.FC<DualDatePickerProps> = ({
                 }
               }}
             >
-              <div className="ant-picker-cell-inner">{d || ""}</div>
+              <div className="ant-picker-cell-inner">
+                {d ? toEthiopicNumeral(d) : ""}
+              </div>
             </td>
           );
         })}
