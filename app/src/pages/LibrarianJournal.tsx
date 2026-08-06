@@ -3,7 +3,6 @@ import {
   Badge,
   Button,
   Card,
-  DatePicker,
   Empty,
   Form,
   Input,
@@ -34,6 +33,8 @@ import {
   WarningOutlined,
 } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
+import moment from "moment";
+import DualDatePicker from "../components/DualDatePicker";
 import type { ColumnsType } from "antd/es/table";
 import { apiService } from "../services/api.service";
 import type {
@@ -51,10 +52,7 @@ import type {
 import { useAppSettings } from "../contexts/AppSettingsContext";
 import { authService } from "../services/auth.service";
 import type { TranslationKey } from "../i18n/translations";
-import {
-  formatEthiopianDateFromGregorian,
-  formatEthiopianDateFromIso,
-} from "../utils/ethiopianDate";
+import { formatEthiopianDateFromIso } from "../utils/ethiopianDate";
 
 type UnifiedNote = {
   id: string;
@@ -1146,35 +1144,19 @@ export const LibrarianJournal = () => {
     <div className="mb-4 rounded-2xl border border-slate-200 p-3 dark:border-slate-800">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-1 flex-wrap gap-2">
-          <DatePicker
-            placeholder={t("fromDate")}
-            value={fromValue ? dayjs(fromValue) : null}
+          <DualDatePicker
+            value={fromValue ? moment(fromValue) : undefined}
             onChange={(value) =>
               setFromValue(value ? value.format("YYYY-MM-DD") : undefined)
             }
-            inputReadOnly
-            format={(value) =>
-              formatEthiopianDateFromGregorian(
-                value.year(),
-                value.month() + 1,
-                value.date(),
-              )
-            }
+            allowClear
           />
-          <DatePicker
-            placeholder={t("toDate")}
-            value={toValue ? dayjs(toValue) : null}
+          <DualDatePicker
+            value={toValue ? moment(toValue) : undefined}
             onChange={(value) =>
               setToValue(value ? value.format("YYYY-MM-DD") : undefined)
             }
-            inputReadOnly
-            format={(value) =>
-              formatEthiopianDateFromGregorian(
-                value.year(),
-                value.month() + 1,
-                value.date(),
-              )
-            }
+            allowClear
           />
           {extra}
         </div>
@@ -2193,18 +2175,12 @@ export const LibrarianJournal = () => {
             name="incident_date"
             label={t("incidentDateTitle")}
             rules={[{ required: true }]}
+            getValueProps={(v) => ({
+              value: v ? moment(v.format("YYYY-MM-DD")) : undefined,
+            })}
+            normalize={(v) => (v ? dayjs(v.format("YYYY-MM-DD")) : v)}
           >
-            <DatePicker
-              className="w-full"
-              inputReadOnly
-              format={(value) =>
-                formatEthiopianDateFromGregorian(
-                  value.year(),
-                  value.month() + 1,
-                  value.date(),
-                )
-              }
-            />
+            <DualDatePicker className="w-full" />
           </Form.Item>
           <Form.Item
             name="section_id"
@@ -2287,17 +2263,13 @@ export const LibrarianJournal = () => {
               label={t("countDate")}
               rules={[{ required: true }]}
               className="mb-4"
+              getValueProps={(v) => ({
+                value: v ? moment(v.format("YYYY-MM-DD")) : undefined,
+              })}
+              normalize={(v) => (v ? dayjs(v.format("YYYY-MM-DD")) : v)}
             >
-              <DatePicker
+              <DualDatePicker
                 className="w-full"
-                inputReadOnly
-                format={(value) =>
-                  formatEthiopianDateFromGregorian(
-                    value.year(),
-                    value.month() + 1,
-                    value.date(),
-                  )
-                }
                 disabled={!!editingAttendanceLog}
               />
             </Form.Item>
@@ -2407,18 +2379,17 @@ export const LibrarianJournal = () => {
               label={t("countDate")}
               rules={[{ required: true }]}
               className="mb-4"
+              getValueProps={(v) => ({
+                value: v ? moment(v.format("YYYY-MM-DD")) : undefined,
+              })}
+              normalize={(v) => (v ? dayjs(v.format("YYYY-MM-DD")) : v)}
             >
-              <DatePicker
+              <DualDatePicker
                 className="w-full"
-                inputReadOnly
-                onChange={handleJournalDateChange}
-                format={(value) =>
-                  formatEthiopianDateFromGregorian(
-                    value.year(),
-                    value.month() + 1,
-                    value.date(),
-                  )
-                }
+                onChange={(mv) => {
+                  const dv = mv ? dayjs(mv.format("YYYY-MM-DD")) : null;
+                  handleJournalDateChange(dv);
+                }}
               />
             </Form.Item>
             <Form.Item

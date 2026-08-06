@@ -30,6 +30,8 @@ import {
   SearchOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
+import moment from "moment";
+import DualDatePicker from "../components/DualDatePicker";
 import type { ColumnsType } from "antd/es/table";
 import { apiService } from "../services/api.service";
 import { authService } from "../services/auth.service";
@@ -40,7 +42,6 @@ import type {
   Section,
 } from "../types/entities";
 import { useAppSettings } from "../contexts/AppSettingsContext";
-import { formatEthiopianDateFromGregorian } from "../utils/ethiopianDate";
 
 const incidentColors: Record<string, string> = {
   DAMAGED: "orange",
@@ -1328,31 +1329,25 @@ export const Lending = () => {
             />
           </Form.Item>
           <div className="grid grid-cols-2 gap-3">
-            <Form.Item name="issue_date" label={t("issueDateTitle")}>
-              <DatePicker
-                style={{ width: "100%" }}
-                inputReadOnly
-                format={(value) =>
-                  formatEthiopianDateFromGregorian(
-                    value.year(),
-                    value.month() + 1,
-                    value.date(),
-                  )
-                }
-              />
+            <Form.Item
+              name="issue_date"
+              label={t("issueDateTitle")}
+              getValueProps={(v) => ({
+                value: v ? moment(v.format("YYYY-MM-DD")) : undefined,
+              })}
+              normalize={(v) => (v ? dayjs(v.format("YYYY-MM-DD")) : v)}
+            >
+              <DualDatePicker style={{ width: "100%" }} />
             </Form.Item>
-            <Form.Item name="due_date" label={t("dueDateTitle")}>
-              <DatePicker
-                style={{ width: "100%" }}
-                inputReadOnly
-                format={(value) =>
-                  formatEthiopianDateFromGregorian(
-                    value.year(),
-                    value.month() + 1,
-                    value.date(),
-                  )
-                }
-              />
+            <Form.Item
+              name="due_date"
+              label={t("dueDateTitle")}
+              getValueProps={(v) => ({
+                value: v ? moment(v.format("YYYY-MM-DD")) : undefined,
+              })}
+              normalize={(v) => (v ? dayjs(v.format("YYYY-MM-DD")) : v)}
+            >
+              <DualDatePicker style={{ width: "100%" }} />
             </Form.Item>
           </div>
           <Form.Item name="notes" label={t("notes")}>
@@ -1413,8 +1408,15 @@ export const Lending = () => {
             >
               <Select options={incidentTypeOptions} />
             </Form.Item>
-            <Form.Item name="incident_date" label={t("incidentDateTitle")}>
-              <DatePicker style={{ width: "100%" }} />
+            <Form.Item
+              name="incident_date"
+              label={t("incidentDateTitle")}
+              getValueProps={(v) => ({
+                value: v ? moment(v.format("YYYY-MM-DD")) : undefined,
+              })}
+              normalize={(v) => (v ? dayjs(v.format("YYYY-MM-DD")) : v)}
+            >
+              <DualDatePicker style={{ width: "100%" }} />
             </Form.Item>
           </div>
           <Form.Item name="action_taken" label={t("actionTakenTitle")}>

@@ -1,6 +1,7 @@
 import { DatePicker, Select, Space } from "antd";
 import { isLeapEthiopicYear, toEthiopic, toGregorian } from "ethiopic-js";
-import moment, { Moment } from "moment";
+import dayjs, { type Dayjs } from "dayjs";
+import moment, { type Moment } from "moment";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
 export const ETHIOPIAN_MONTHS = [
@@ -19,21 +20,15 @@ export const ETHIOPIAN_MONTHS = [
   "ጳጉሜ",
 ];
 
-const ETHIOPIAN_WEEKDAYS = [
-  "እሑድ",
-  "ሰኞ",
-  "ማክሰኞ",
-  "ረቡዕ",
-  "ሐሙስ",
-  "አርብ",
-  "ቅዳሜ",
-];
+const ETHIOPIAN_WEEKDAYS = ["እሑድ", "ሰኞ", "ማክሰኞ", "ረቡዕ", "ሐሙስ", "አርብ", "ቅዳሜ"];
+
+const GREGORIAN_WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
 export const toEthiopianDate = (gregorianDate: Moment) => {
   const [year, month, day] = toEthiopic(
     gregorianDate.year(),
     gregorianDate.month() + 1,
-    gregorianDate.date()
+    gregorianDate.date(),
   );
   return { year, month, day };
 };
@@ -41,18 +36,17 @@ export const toEthiopianDate = (gregorianDate: Moment) => {
 const toGregorianDate = (
   etYear: number,
   etMonth: number,
-  etDay: number
+  etDay: number,
 ): Moment => {
   const [year, month, day] = toGregorian(etYear, etMonth, etDay);
   return moment(`${year}-${month}-${day}`, "YYYY-MM-DD");
 };
 
-const zeroPad = (num: any): string =>
-  String(num).padStart(2, "0");
+const zeroPad = (num: number): string => String(num).padStart(2, "0");
 
 export const formatEtDate = (
   date: Moment,
-  format: "MMMM DD/YYYY" | "MMMM YYYY" | "YYYY" | "DD MMMM YYYY"
+  format: "MMMM DD/YYYY" | "MMMM YYYY" | "YYYY" | "DD MMMM YYYY",
 ): string => {
   const { day, month, year } = toEthiopianDate(date);
 
@@ -83,6 +77,13 @@ interface DualDatePickerProps {
 
 type DisplayType = "GC" | "ETH";
 
+/** antd v6 pickers are dayjs-based; convert at the boundary. */
+const toDayjs = (date: Moment | null | undefined): Dayjs | null =>
+  date ? dayjs(date.format("YYYY-MM-DD")) : null;
+
+const toMoment = (date: Dayjs | null | undefined): Moment | null =>
+  date ? moment(date.format("YYYY-MM-DD")) : null;
+
 const DualDatePicker: React.FC<DualDatePickerProps> = ({
   onChange,
   value,
@@ -94,7 +95,7 @@ const DualDatePicker: React.FC<DualDatePickerProps> = ({
   className,
 }) => {
   const ethPanelRef = useRef<HTMLDivElement>(null);
-  const datePanelRef = useRef<any>(null);
+  const datePanelRef = useRef<HTMLDivElement>(null);
 
   const [internalDate, setInternalDate] = useState<Moment | null>(null);
   const currentDate = value !== undefined ? value : internalDate;
@@ -102,15 +103,43 @@ const DualDatePicker: React.FC<DualDatePickerProps> = ({
   const [type, setType] = useState<DisplayType>("GC");
   const [open, setOpen] = useState(false);
 
-  const ethiopianCurrentDate = useMemo(() => currentDate ? toEthiopianDate(currentDate) : null, [currentDate]);
+  const ethiopianCurrentDate = useMemo(
+    () => (currentDate ? toEthiopianDate(currentDate) : null),
+    [currentDate],
+  );
   const ethiopianToday = useMemo(() => toEthiopianDate(moment()), []);
+  const gregorianToday = useMemo(() => moment(), []);
 
-  const [displayedYear, setDisplayedYear] = useState<number>(
-    ethiopianCurrentDate ? ethiopianCurrentDate.year : ethiopianToday.year
+  // ---- Panel view state (both calendars are kept in sync) ----
+  const [ethYear, setEthYear] = useState<number>(
+    ethiopianCurrentDate ? ethiopianCurrentDate.year : ethiopianToday.year,
   );
-  const [displayedMonth, setDisplayedMonth] = useState<number>(
-    ethiopianCurrentDate ? ethiopianCurrentDate.month : ethiopianToday.month
+  const [ethMonth, setEthMonth] = useState<number>(
+    ethiopianCurrentDate ? ethiopianCurrentDate.month : ethiopianToday.month,
   );
+  const [gcDisplayed, setGcDisplayed] = useState<Moment>(() =>
+    (currentDate ? currentDate.clone() : moment()).startOf("month"),
+  );
+
+  // Keep the internal date aligned with the controlled `value` (e.g. form
+  // resets clear the field externally).
+  useEffect(() => {
+    setInternalDate(value ?? null);
+  }, [value]);
+
+  // Re-align the panel views to the current value whenever it changes.
+  useEffect(() => {
+    if (!currentDate || open) return;
+    const et = toEthiopianDate(currentDate);
+    setEthYear(et.year);
+    setEthMonth(et.month);
+    setGcDisplayed(currentDate.clone().startOf("month"));
+  }, [currentDate, open]);
+
+  useEffect(() => {
+    if (!calendar) return;
+    setType(calendar === "ETHIOPIAN" ? "ETH" : "GC");
+  }, [calendar]);
 
   useEffect(() => {
     if (!open) return;
@@ -118,26 +147,12 @@ const DualDatePicker: React.FC<DualDatePickerProps> = ({
     const handleClickOutside = (event: MouseEvent) => {
       const ethPanel = ethPanelRef.current;
       const datePanel = datePanelRef.current;
-
       const datePickerPanel = document.querySelector(".ant-picker-dropdown");
 
       if (
-        datePanel &&
-        datePanel.contains(event.target as Node)
-      ) {
-        return;
-      }
-
-      if (
-        ethPanel &&
-        ethPanel.contains(event.target as Node)
-      ) {
-        return;
-      }
-
-      if (
-        datePickerPanel &&
-        datePickerPanel.contains(event.target as Node)
+        (datePanel && datePanel.contains(event.target as Node)) ||
+        (ethPanel && ethPanel.contains(event.target as Node)) ||
+        (datePickerPanel && datePickerPanel.contains(event.target as Node))
       ) {
         return;
       }
@@ -151,74 +166,136 @@ const DualDatePicker: React.FC<DualDatePickerProps> = ({
     };
   }, [open]);
 
-  useEffect(() => {
-    if (!calendar) return;
-    setType(calendar === "ETHIOPIAN" ? "ETH" : "GC");
-  }, [calendar]);
-
-  useEffect(() => {
-    if (ethiopianCurrentDate) {
-      setDisplayedYear(ethiopianCurrentDate.year);
-      setDisplayedMonth(ethiopianCurrentDate.month);
-    }
-  }, [ethiopianCurrentDate]);
-
-  const format = (date: Moment | null) => {
-    if (type === "ETH") {
-      if (!date) return "ቀን ይምረጡ";
-      return formatEtDate(date, "MMMM DD/YYYY");
-    }
-    if (!date) return "Select Date";
-    return date.format("MMM DD/YYYY");
+  // ---- Panel navigation (each change re-syncs the other calendar) ----
+  // Use the midpoint of the GC month so GC navigation round-trips cleanly
+  // and both panels always show overlapping months.
+  const syncEthFromGC = (gcMonth: Moment) => {
+    const et = toEthiopianDate(gcMonth.clone().date(15));
+    setEthYear(et.year);
+    setEthMonth(et.month);
   };
 
-  const handleGregorianChange = (date: Moment | null) => {
+  const syncGCFromEth = (year: number, month: number) => {
+    const firstOfEthMonth = toGregorianDate(year, month, 1);
+    setGcDisplayed(firstOfEthMonth.clone().startOf("month"));
+  };
+
+  const changeEthMonth = (delta: number) => {
+    let year = ethYear;
+    let month = ethMonth + delta;
+    if (month < 1) {
+      month += 13;
+      year -= 1;
+    } else if (month > 13) {
+      month -= 13;
+      year += 1;
+    }
+    setEthYear(year);
+    setEthMonth(month);
+    syncGCFromEth(year, month);
+  };
+
+  const changeEthYear = (delta: number) => {
+    const year = ethYear + delta;
+    setEthYear(year);
+    syncGCFromEth(year, ethMonth);
+  };
+
+  const changeGCMonth = (delta: number) => {
+    const next = gcDisplayed.clone().add(delta, "month").startOf("month");
+    setGcDisplayed(next);
+    syncEthFromGC(next);
+  };
+
+  const changeGCYear = (delta: number) => {
+    const next = gcDisplayed.clone().add(delta, "year").startOf("month");
+    setGcDisplayed(next);
+    syncEthFromGC(next);
+  };
+
+  // ---- Value / format ----
+  const format = (date: Moment | Dayjs | null) => {
+    const m = date ? moment(date.format("YYYY-MM-DD")) : null;
+    if (type === "ETH") {
+      if (!m) return "ቀን ይምረጡ";
+      return formatEtDate(m, "MMMM DD/YYYY");
+    }
+    if (!m) return "Select Date";
+    return m.format("MMM DD/YYYY");
+  };
+
+  // When the panel closes right after we pick a date through the custom
+  // panels, antd v6 flushes its own (never-updated) internal value as `null`
+  // through the inner DatePicker's `onChange`. That would wipe the value we
+  // just committed, so suppress it briefly.
+  const suppressFlushNullRef = useRef(false);
+
+  const commitDate = (date: Moment | null) => {
+    if (date) {
+      suppressFlushNullRef.current = true;
+      window.setTimeout(() => {
+        suppressFlushNullRef.current = false;
+      }, 300);
+    }
+
     if (onChange) {
       onChange(date);
     }
 
-    if (value === undefined) {
-      setInternalDate(date);
-    }
+    // Keep the internal date in sync so the inner picker always reflects the
+    // committed value (it also survives parent value resets).
+    setInternalDate(date);
 
     if (date) {
-      const et = toEthiopic(date.year(), date.month() + 1, date.date());
-      setDisplayedYear(et[0]);
-      setDisplayedMonth(et[1]);
+      const et = toEthiopianDate(date);
+      setEthYear(et.year);
+      setEthMonth(et.month);
+      setGcDisplayed(date.clone().startOf("month"));
     }
 
-    setOpen(false);
+    // Defer closing so the parent value can propagate back to the inner
+    // picker before antd runs its close-flush (avoids a stale null submit).
+    window.setTimeout(() => setOpen(false), 0);
   };
 
+  const handleGregorianChange = (date: Dayjs | null) => {
+    if (!date && suppressFlushNullRef.current) {
+      return;
+    }
+    commitDate(toMoment(date));
+  };
+
+  const handleEthiopianSelection = (day: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const newDate = toGregorianDate(ethYear, ethMonth, day);
+    commitDate(newDate);
+    if (onSelect) onSelect(newDate);
+  };
+
+  const handleGregorianSelection = (day: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const newDate = gcDisplayed.clone().date(day);
+    commitDate(newDate);
+    if (onSelect) onSelect(newDate);
+  };
+
+  // ---- Ethiopian calendar grid ----
   const getMonthDays = (year: number, month: number) => {
     if (month === 13) return isLeapEthiopicYear(year) ? 6 : 5;
     return 30;
   };
 
-  const handleDateSelection = (
-    newYear: number,
-    newMonth: number,
-    newDay: number,
-    e: React.MouseEvent
-  ) => {
-    e.stopPropagation();
-    const newDate = toGregorianDate(newYear, newMonth, newDay);
-    handleGregorianChange(newDate);
-    onSelect && onSelect(newDate);
-  };
-
-  const firstDayOfMonth = useMemo(() => toGregorianDate(displayedYear, displayedMonth, 1), [displayedYear, displayedMonth]);
+  const firstDayOfMonth = useMemo(
+    () => toGregorianDate(ethYear, ethMonth, 1),
+    [ethYear, ethMonth],
+  );
 
   const ethiopianWeeks = useMemo(() => {
-    const daysInMonth = getMonthDays(displayedYear, displayedMonth);
+    const daysInMonth = getMonthDays(ethYear, ethMonth);
     const firstWeekday = firstDayOfMonth.day();
 
     const weeks: number[][] = [];
     let currentWeek: number[] = Array(7).fill(0);
-
-    for (let i = 0; i < firstWeekday; i++) {
-      currentWeek[i] = 0;
-    }
 
     for (let day = 1; day <= daysInMonth; day++) {
       const position = (firstWeekday + day - 1) % 7;
@@ -234,7 +311,7 @@ const DualDatePicker: React.FC<DualDatePickerProps> = ({
     }
 
     return weeks;
-  }, [displayedYear, displayedMonth, firstDayOfMonth]);
+  }, [ethYear, ethMonth, firstDayOfMonth]);
 
   const renderEthiopianDateCells = () => {
     return ethiopianWeeks.map((week, index) => (
@@ -243,13 +320,13 @@ const DualDatePicker: React.FC<DualDatePickerProps> = ({
           const isToday =
             d !== 0 &&
             d === ethiopianToday.day &&
-            displayedMonth === ethiopianToday.month &&
-            displayedYear === ethiopianToday.year;
+            ethMonth === ethiopianToday.month &&
+            ethYear === ethiopianToday.year;
           const isSelected =
             ethiopianCurrentDate &&
             d === ethiopianCurrentDate.day &&
-            displayedMonth === ethiopianCurrentDate.month &&
-            displayedYear === ethiopianCurrentDate.year;
+            ethMonth === ethiopianCurrentDate.month &&
+            ethYear === ethiopianCurrentDate.year;
           const isMonthDate = d > 0;
 
           return (
@@ -261,7 +338,7 @@ const DualDatePicker: React.FC<DualDatePickerProps> = ({
                 ${isToday ? "ant-picker-cell-today" : ""}`}
               onClick={(e) => {
                 if (d !== 0) {
-                  handleDateSelection(displayedYear, displayedMonth, d, e);
+                  handleEthiopianSelection(d, e);
                 }
               }}
             >
@@ -273,112 +350,222 @@ const DualDatePicker: React.FC<DualDatePickerProps> = ({
     ));
   };
 
-  const customizePanelNode = (panelNode: React.ReactNode) => {
-    const ethPanelNode = (
-      <div
-        className="ant-picker-panel"
-        tabIndex={-1}
-        onMouseDown={e => e.stopPropagation()}
-      >
-        <div className="ant-picker-date-panel">
-          <div className="ant-picker-header">
-            <button
-              tabIndex={-1}
-              onClick={(e) => {
-                e.stopPropagation();
-                setDisplayedYear((prev) => prev - 1);
-              }}
-              className="ant-picker-header-super-prev-btn"
-            >
-              <span className="ant-picker-super-prev-icon" />
-            </button>
+  // ---- Gregorian calendar grid ----
+  const gregorianWeeks = useMemo(() => {
+    // gcDisplayed is always the start of a Gregorian month
+    const daysInMonth = gcDisplayed.daysInMonth();
+    const firstWeekday = gcDisplayed.day();
 
-            <button
-              tabIndex={-1}
+    const weeks: number[][] = [];
+    let currentWeek: number[] = Array(7).fill(0);
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const position = (firstWeekday + day - 1) % 7;
+      currentWeek[position] = day;
+      if (position === 6 || day === daysInMonth) {
+        weeks.push([...currentWeek]);
+        currentWeek = Array(7).fill(0);
+      }
+    }
+
+    if (currentWeek.some((d) => d !== 0)) {
+      weeks.push([...currentWeek]);
+    }
+
+    return weeks;
+  }, [gcDisplayed]);
+
+  const renderGregorianDateCells = () => {
+    return gregorianWeeks.map((week, index) => (
+      <tr key={index}>
+        {week.map((d, i) => {
+          const cellDate = d > 0 ? gcDisplayed.clone().date(d) : null;
+          const isToday = cellDate ? cellDate.isSame(gregorianToday, "day") : false;
+          const isSelected =
+            currentDate && cellDate ? currentDate.isSame(cellDate, "day") : false;
+          const isMonthDate = d > 0;
+
+          return (
+            <td
+              key={i}
+              className={`ant-picker-cell
+                ${isMonthDate ? "ant-picker-cell-in-view" : "ant-picker-cell-disabled"}
+                ${isSelected ? "ant-picker-cell-selected" : ""}
+                ${isToday ? "ant-picker-cell-today" : ""}`}
               onClick={(e) => {
-                e.stopPropagation();
-                if (displayedMonth === 1) {
-                  setDisplayedMonth(13);
-                  setDisplayedYear((prev) => prev - 1);
-                } else {
-                  setDisplayedMonth((prev) => prev - 1);
+                if (d !== 0) {
+                  handleGregorianSelection(d, e);
                 }
               }}
-              className="ant-picker-header-prev-btn"
             >
-              <span className="ant-picker-prev-icon" />
-            </button>
+              <div className="ant-picker-cell-inner">{d || ""}</div>
+            </td>
+          );
+        })}
+      </tr>
+    ));
+  };
 
-            <div className="ant-picker-header-view">
-              {`${ETHIOPIAN_MONTHS[displayedMonth - 1]} ${displayedYear}`}
-            </div>
+  const ethiopianPanelNode = (
+    <div
+      className="ant-picker-panel"
+      tabIndex={-1}
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      <div className="ant-picker-date-panel">
+        <div className="ant-picker-header">
+          <button
+            tabIndex={-1}
+            onClick={(e) => {
+              e.stopPropagation();
+              changeEthYear(-1);
+            }}
+            className="ant-picker-header-super-prev-btn"
+          >
+            <span className="ant-picker-super-prev-icon" />
+          </button>
 
-            <button
-              tabIndex={-1}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (displayedMonth === 13) {
-                  setDisplayedMonth(1);
-                  setDisplayedYear((prev) => prev + 1);
-                } else {
-                  setDisplayedMonth((prev) => prev + 1);
-                }
-              }}
-              className="ant-picker-header-next-btn"
-            >
-              <span className="ant-picker-next-icon" />
-            </button>
+          <button
+            tabIndex={-1}
+            onClick={(e) => {
+              e.stopPropagation();
+              changeEthMonth(-1);
+            }}
+            className="ant-picker-header-prev-btn"
+          >
+            <span className="ant-picker-prev-icon" />
+          </button>
 
-            <button
-              tabIndex={-1}
-              onClick={(e) => {
-                e.stopPropagation();
-                setDisplayedYear((prev) => prev + 1);
-              }}
-              className="ant-picker-header-super-next-btn"
-            >
-              <span className="ant-picker-super-next-icon" />
-            </button>
+          <div className="ant-picker-header-view">
+            {`${ETHIOPIAN_MONTHS[ethMonth - 1]} ${ethYear}`}
           </div>
 
-          <div className="ant-picker-body">
-            <table className="ant-picker-content">
-              <thead>
-                <tr>
-                  {ETHIOPIAN_WEEKDAYS.map((weekday) => (
-                    <th key={weekday} className="ant-picker-cell">
-                      {weekday.slice(0, 2)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>{renderEthiopianDateCells()}</tbody>
-            </table>
-          </div>
+          <button
+            tabIndex={-1}
+            onClick={(e) => {
+              e.stopPropagation();
+              changeEthMonth(1);
+            }}
+            className="ant-picker-header-next-btn"
+          >
+            <span className="ant-picker-next-icon" />
+          </button>
+
+          <button
+            tabIndex={-1}
+            onClick={(e) => {
+              e.stopPropagation();
+              changeEthYear(1);
+            }}
+            className="ant-picker-header-super-next-btn"
+          >
+            <span className="ant-picker-super-next-icon" />
+          </button>
+        </div>
+
+        <div className="ant-picker-body">
+          <table className="ant-picker-content">
+            <thead>
+              <tr>
+                {ETHIOPIAN_WEEKDAYS.map((weekday) => (
+                  <th key={weekday} className="ant-picker-cell">
+                    {weekday.slice(0, 2)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>{renderEthiopianDateCells()}</tbody>
+          </table>
         </div>
       </div>
-    );
+    </div>
+  );
 
-    return (
-      <div style={{ display: "flex", }}>
-        <div ref={ethPanelRef}>{ethPanelNode}</div>
-        <div ref={datePanelRef}>{panelNode}</div>
+  const gregorianPanelNode = (
+    <div
+      className="ant-picker-panel"
+      tabIndex={-1}
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      <div className="ant-picker-date-panel">
+        <div className="ant-picker-header">
+          <button
+            tabIndex={-1}
+            onClick={(e) => {
+              e.stopPropagation();
+              changeGCYear(-1);
+            }}
+            className="ant-picker-header-super-prev-btn"
+          >
+            <span className="ant-picker-super-prev-icon" />
+          </button>
+
+          <button
+            tabIndex={-1}
+            onClick={(e) => {
+              e.stopPropagation();
+              changeGCMonth(-1);
+            }}
+            className="ant-picker-header-prev-btn"
+          >
+            <span className="ant-picker-prev-icon" />
+          </button>
+
+          <div className="ant-picker-header-view">
+            {gcDisplayed.format("MMMM YYYY")}
+          </div>
+
+          <button
+            tabIndex={-1}
+            onClick={(e) => {
+              e.stopPropagation();
+              changeGCMonth(1);
+            }}
+            className="ant-picker-header-next-btn"
+          >
+            <span className="ant-picker-next-icon" />
+          </button>
+
+          <button
+            tabIndex={-1}
+            onClick={(e) => {
+              e.stopPropagation();
+              changeGCYear(1);
+            }}
+            className="ant-picker-header-super-next-btn"
+          >
+            <span className="ant-picker-super-next-icon" />
+          </button>
+        </div>
+
+        <div className="ant-picker-body">
+          <table className="ant-picker-content">
+            <thead>
+              <tr>
+                {GREGORIAN_WEEKDAYS.map((weekday) => (
+                  <th key={weekday} className="ant-picker-cell">
+                    {weekday}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>{renderGregorianDateCells()}</tbody>
+          </table>
+        </div>
       </div>
-    );
-  };
+    </div>
+  );
 
   return (
     <Space
       style={{ border: "1px solid #d9d9d9", borderRadius: 10, ...style }}
       className={className}
     >
-      <Select size="small"
-        bordered={false}
+      <Select
+        size="small"
+        variant="borderless"
         value={type}
         onChange={(value: DisplayType) => {
-          console.log("Type changed to:", value);
-        }}
-        onSelect={(value) => {
           setType(value);
         }}
         disabled={!!calendar}
@@ -386,32 +573,26 @@ const DualDatePicker: React.FC<DualDatePickerProps> = ({
         menuItemSelectedIcon={false}
       />
 
-      <DatePicker size="small"
+      <DatePicker
+        size="small"
         disabled={disabled}
         allowClear={allowClear}
         picker="date"
-        bordered={false}
-        value={currentDate}
+        variant="borderless"
+        value={toDayjs(currentDate)}
+        format={format}
+        placeholder={type === "ETH" ? "ቀን ይምረጡ" : "Select Date"}
+        open={open}
+        onOpenChange={setOpen}
         onChange={(date) => {
-          console.log("Date changed:", date);
           handleGregorianChange(date);
         }}
-        onSelect={onSelect}
-        format={format}
-        panelRender={customizePanelNode}
-        open={open}
-        onOpenChange={(isOpen) => {
-          if (isOpen)
-            setOpen(isOpen);
-        }}
-        onPanelChange={(date) => {
-          console.log("Panel changed to:", date ? date.format("YYYY-MM-DD") : null);
-          if (date) {
-            const et = toEthiopianDate(date);
-            setDisplayedYear(et.year);
-            setDisplayedMonth(et.month);
-          }
-        }}
+        panelRender={() => (
+          <div style={{ display: "flex" }}>
+            <div ref={ethPanelRef}>{ethiopianPanelNode}</div>
+            <div ref={datePanelRef}>{gregorianPanelNode}</div>
+          </div>
+        )}
       />
     </Space>
   );

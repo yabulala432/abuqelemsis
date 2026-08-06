@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import dayjs from "dayjs";
+import moment from "moment";
+import DualDatePicker from "../components/DualDatePicker";
 import {
   Table,
   Button,
@@ -20,7 +22,6 @@ import {
   Tag,
   Tooltip,
   Pagination,
-  DatePicker,
 } from "antd";
 import {
   PlusOutlined,
@@ -1529,8 +1530,12 @@ export const Books = () => {
                         {...field}
                         name={[field.name, "received_date"]}
                         label={t("receivedDate")}
+                        getValueProps={(v) => ({
+                          value: v ? moment(v.format("YYYY-MM-DD")) : undefined,
+                        })}
+                        normalize={(v) => (v ? dayjs(v.format("YYYY-MM-DD")) : v)}
                       >
-                        <DatePicker format="YYYY-MM-DD" className="w-full" />
+                        <DualDatePicker className="w-full" />
                       </Form.Item>
                       <Form.Item
                         {...field}
