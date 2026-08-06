@@ -41,17 +41,41 @@ import type {
   TablePaginationConfig,
 } from "antd/es/table/interface";
 import { apiService } from "../services/api.service";
-import type { BookWithRelations, Content, Section } from "../types/entities";
+import type {
+  BookCopy,
+  BookWithRelations,
+  Content,
+  Section,
+} from "../types/entities";
 import type { Database } from "../types/database";
 import { authService } from "../services/auth.service";
 import { useAppSettings } from "../contexts/AppSettingsContext";
 
 type PrintTemplateType = "CARD" | "POCKET";
 type PrintScope = "CURRENT_PAGE" | "ALL_FILTERED" | "SELECTED_BOOKS";
-type PrintMode = "BOOKS" | "COPIES";
+type PrintMode = "ALL_COPIES" | "SELECTED_COPIES";
+
+type PrintableBookCopy = BookCopy & {
+  book?: {
+    id: string;
+    code: string;
+    title: string;
+    author?: string | null;
+    publisher?: string | null;
+    published_year?: string | null;
+  } | null;
+};
+
+type PrintSourceBook =
+  | Pick<
+      BookWithRelations,
+      "id" | "code" | "title" | "author" | "publisher" | "published_year"
+    >
+  | BookWithRelations;
 
 type PrintItem = {
-  book: BookWithRelations;
+  book: PrintSourceBook;
+  copy?: PrintableBookCopy;
   copyLabel: string;
 };
 
@@ -76,22 +100,18 @@ const chunkItems = <T,>(items: T[], size: number): T[][] => {
   return chunks;
 };
 
-const toPrintItems = (
-  books: BookWithRelations[],
-  mode: PrintMode,
-): PrintItem[] => {
-  if (mode === "BOOKS") {
-    return books.map((book) => ({
-      book,
-      copyLabel: "Main",
-    }));
-  }
-
+const toPrintItems = (books: BookWithRelations[]): PrintItem[] => {
   return books.flatMap((book) => {
-    const copies = Math.max(1, Number(book.total_copies || 0));
-    return Array.from({ length: copies }).map((_, index) => ({
+    if (!book.copies || !book.copies.length) {
+      return [];
+    }
+
+    return book.copies.map((copy) => ({
       book,
-      copyLabel: `Copy ${index + 1}`,
+      copy,
+      copyLabel:
+        copy.copy_label ||
+        (copy.copy_number != null ? `Copy ${copy.copy_number}` : "Copy"),
     }));
   });
 };
@@ -104,6 +124,7 @@ const renderCard = (item: PrintItem) => {
       <div class="row"><span>ደራሲ:</span><strong>${safeText(item.book.author || "-")}</strong></div>
       <div class="row"><span>አሳታሚ:</span><strong>${safeText(item.book.publisher || "-")}</strong></div>
       <div class="row"><span>የታተመበት ዓ.ም</span><strong>${safeText(item.book.published_year || "-")}</strong></div>
+      <div class="row"><span>ቅጂ:</span><strong>${safeText(item.copyLabel)}</strong></div>
     </article>
   `;
 };
@@ -111,11 +132,12 @@ const renderCard = (item: PrintItem) => {
 const renderPocket = (item: PrintItem) => {
   return `
     <article class="slot pocket">
-     <div class="row"><span>ኮድ:</span><strong>${safeText(item.book.code)}</strong></div>
+      <div class="row"><span>ኮድ:</span><strong>${safeText(item.book.code)}</strong></div>
       <div class="row"><span>ስም:</span><strong>${safeText(item.book.title)}</strong></div>
       <div class="row"><span>ደራሲ:</span><strong>${safeText(item.book.author || "-")}</strong></div>
       <div class="row"><span>አሳታሚ:</span><strong>${safeText(item.book.publisher || "-")}</strong></div>
       <div class="row"><span>የታተመበት ዓ.ም</span><strong>${safeText(item.book.published_year || "-")}</strong></div>
+      <div class="row"><span>ቅጂ:</span><strong>${safeText(item.copyLabel)}</strong></div>
     </article>
   `;
 };
@@ -285,19 +307,28 @@ export const Books = () => {
   const [printingMaterials, setPrintingMaterials] = useState(false);
   const [printTemplateType, setPrintTemplateType] =
     useState<PrintTemplateType>("CARD");
-  const [printScope, setPrintScope] = useState<PrintScope>("ALL_FILTERED");
-  const [printMode, setPrintMode] = useState<PrintMode>("COPIES");
+  const [printScope, setPrintScope] = useState<PrintScope>("SELECTED_BOOKS");
+  const [printMode, setPrintMode] = useState<PrintMode>("ALL_COPIES");
   const [printSectionId, setPrintSectionId] = useState<string | undefined>(
     undefined,
   );
   const [selectablePrintBooks, setSelectablePrintBooks] = useState<
     BookWithRelations[]
   >([]);
+  const [selectablePrintCopies, setSelectablePrintCopies] = useState<
+    PrintableBookCopy[]
+  >([]);
   const [selectedPrintBookIds, setSelectedPrintBookIds] = useState<string[]>(
     [],
   );
   const [selectedPrintBooksById, setSelectedPrintBooksById] = useState<
     Record<string, BookWithRelations>
+  >({});
+  const [selectedPrintCopyIds, setSelectedPrintCopyIds] = useState<string[]>(
+    [],
+  );
+  const [selectedPrintCopiesById, setSelectedPrintCopiesById] = useState<
+    Record<string, PrintableBookCopy>
   >({});
   const [loadingSelectablePrintBooks, setLoadingSelectablePrintBooks] =
     useState(false);
@@ -368,6 +399,7 @@ export const Books = () => {
   const handleLoadSelectablePrintBooks = async (sectionId?: string) => {
     if (!sectionId) {
       setSelectablePrintBooks([]);
+      setSelectablePrintCopies([]);
       return;
     }
 
@@ -377,6 +409,7 @@ export const Books = () => {
         section_id: sectionId,
         sort_by: "code",
         sort_order: "asc",
+        include_copies: "true",
       });
 
       setSelectablePrintBooks(result);
@@ -384,6 +417,28 @@ export const Books = () => {
         const next = { ...previous };
         result.forEach((book) => {
           next[book.id] = book;
+        });
+        return next;
+      });
+
+      const copies = result.flatMap((book) =>
+        (book.copies || []).map((copy) => ({
+          ...copy,
+          book: {
+            id: book.id,
+            code: book.code,
+            title: book.title,
+            author: book.author,
+            publisher: book.publisher,
+            published_year: book.published_year,
+          },
+        })),
+      );
+      setSelectablePrintCopies(copies);
+      setSelectedPrintCopiesById((previous) => {
+        const next = { ...previous };
+        copies.forEach((copy) => {
+          next[copy.id] = copy;
         });
         return next;
       });
@@ -409,6 +464,22 @@ export const Books = () => {
       label: `${book.code} - ${book.title}${book.author ? ` (${book.author})` : ""}`,
     }));
   }, [selectablePrintBooks, selectedPrintBookIds, selectedPrintBooksById]);
+
+  const selectablePrintCopyOptions = useMemo(() => {
+    const optionMap = new Map<string, PrintableBookCopy>();
+    selectablePrintCopies.forEach((copy) => optionMap.set(copy.id, copy));
+    selectedPrintCopyIds.forEach((id) => {
+      const selectedCopy = selectedPrintCopiesById[id];
+      if (selectedCopy) {
+        optionMap.set(id, selectedCopy);
+      }
+    });
+
+    return Array.from(optionMap.values()).map((copy) => ({
+      value: copy.id,
+      label: `${copy.book?.code || "-"} - ${copy.book?.title || "-"}${copy.copy_label ? ` (${copy.copy_label})` : ""}`,
+    }));
+  }, [selectablePrintCopies, selectedPrintCopyIds, selectedPrintCopiesById]);
 
   const generateNextCode = async (sectionId: string) => {
     setLoadingNextCode(true);
@@ -628,13 +699,66 @@ export const Books = () => {
     try {
       let sourceBooks: BookWithRelations[] = [];
       if (printScope === "CURRENT_PAGE") {
-        sourceBooks = books;
+        const result = await apiService.getBooksPaged(page, pageSize, {
+          search: searchText || undefined,
+          section_id: sectionFilter || undefined,
+          content_id: contentFilter || undefined,
+          sort_by: sortBy,
+          sort_order: sortOrder,
+          include_copies: "true",
+        });
+        sourceBooks = result.data;
       } else if (printScope === "SELECTED_BOOKS") {
+        if (printMode === "SELECTED_COPIES") {
+          if (!selectedPrintCopyIds.length) {
+            printWindow.close();
+            message.warning(t("selectBookCopyTitle"));
+            return;
+          }
+
+          const selectedCopies = selectedPrintCopyIds
+            .map((id) => selectedPrintCopiesById[id])
+            .filter((copy): copy is PrintableBookCopy => Boolean(copy));
+
+          const printItems = selectedCopies.map((copy) => ({
+            book: {
+              id: copy.book?.id || "",
+              code: copy.book?.code || "",
+              title: copy.book?.title || "",
+              author: copy.book?.author || null,
+              publisher: copy.book?.publisher || null,
+              published_year: copy.book?.published_year || null,
+            } as PrintSourceBook,
+            copy,
+            copyLabel:
+              copy.copy_label ||
+              (copy.copy_number != null ? `Copy ${copy.copy_number}` : "Copy"),
+          }));
+
+          if (!printItems.length) {
+            printWindow.close();
+            message.warning(t("printNoBooks"));
+            return;
+          }
+
+          const html = buildPrintableHtml(printItems, printTemplateType);
+          printWindow.document.open();
+          printWindow.document.write(html);
+          printWindow.document.close();
+          setPrintModalOpen(false);
+          window.setTimeout(() => {
+            printWindow.focus();
+            printWindow.print();
+          }, 250);
+          return;
+        }
+
         if (!selectedPrintBookIds.length) {
           printWindow.close();
           message.warning(t("printSelectedBooksRequired"));
           return;
         }
+
         sourceBooks = selectedPrintBookIds
           .map((id) => selectedPrintBooksById[id])
           .filter((book): book is BookWithRelations => Boolean(book));
@@ -645,10 +769,11 @@ export const Books = () => {
           content_id: contentFilter || undefined,
           sort_by: sortBy,
           sort_order: sortOrder,
+          include_copies: "true",
         });
       }
 
-      const printItems = toPrintItems(sourceBooks, printMode);
+      const printItems = toPrintItems(sourceBooks);
       if (!printItems.length) {
         printWindow.close();
         message.warning(t("printNoBooks"));
@@ -944,14 +1069,35 @@ export const Books = () => {
             </p>
           </div>
           <Space wrap size="small" className="w-full sm:w-auto">
-            <Button icon={<ReloadOutlined />} onClick={loadData} loading={loading} ghost size="small" className="sm:size-default">
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={loadData}
+              loading={loading}
+              ghost
+              size="small"
+              className="sm:size-default"
+            >
               <span className="hidden sm:inline">{t("refresh")}</span>
             </Button>
-            <Button icon={<PrinterOutlined />} onClick={() => setPrintModalOpen(true)} ghost size="small" className="sm:size-default">
-              <span className="hidden sm:inline">{t("printBookMaterials")}</span>
+            <Button
+              icon={<PrinterOutlined />}
+              onClick={() => setPrintModalOpen(true)}
+              ghost
+              size="small"
+              className="sm:size-default"
+            >
+              <span className="hidden sm:inline">
+                {t("printBookMaterials")}
+              </span>
             </Button>
             {!isLibrarian && (
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd} size="small" className="sm:size-default">
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={handleAdd}
+                size="small"
+                className="sm:size-default"
+              >
                 {t("addBook")}
               </Button>
             )}
@@ -961,13 +1107,23 @@ export const Books = () => {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Card className="rounded-2xl border-slate-100">
-          <Statistic title={t("totalBooks")} value={total} prefix={<BookOutlined />} />
+          <Statistic
+            title={t("totalBooks")}
+            value={total}
+            prefix={<BookOutlined />}
+          />
         </Card>
         <Card className="rounded-2xl border-slate-100">
-          <Statistic title={t("visibleNow")} value={booksSummary.visibleBooks} />
+          <Statistic
+            title={t("visibleNow")}
+            value={booksSummary.visibleBooks}
+          />
         </Card>
         <Card className="rounded-2xl border-slate-100">
-          <Statistic title={t("visibleCopies")} value={booksSummary.visibleCopies} />
+          <Statistic
+            title={t("visibleCopies")}
+            value={booksSummary.visibleCopies}
+          />
         </Card>
         <Card className="rounded-2xl border-slate-100">
           <Statistic
@@ -1051,7 +1207,12 @@ export const Books = () => {
           </Space>
         </div>
         <div className="mb-3 sm:mb-4 flex flex-wrap items-center gap-1.5 sm:gap-2">
-          <Tag icon={<FilterOutlined />} color={searchText || sectionFilter || contentFilter ? "green" : "default"}>
+          <Tag
+            icon={<FilterOutlined />}
+            color={
+              searchText || sectionFilter || contentFilter ? "green" : "default"
+            }
+          >
             {searchText || sectionFilter || contentFilter
               ? t("filtersActive")
               : t("allBooks")}
@@ -1084,21 +1245,30 @@ export const Books = () => {
             </Card>
           ) : (
             books.map((book) => (
-              <Card key={book.id} className="rounded-xl shadow-sm hover:shadow-md transition-shadow">
+              <Card
+                key={book.id}
+                className="rounded-xl shadow-sm hover:shadow-md transition-shadow"
+              >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
-                        <Tag color="green" className="text-xs">{book.code}</Tag>
+                        <Tag color="green" className="text-xs">
+                          {book.code}
+                        </Tag>
                         {book.section && (
-                          <Tag color="cyan" className="text-xs">{book.section.name}</Tag>
+                          <Tag color="cyan" className="text-xs">
+                            {book.section.name}
+                          </Tag>
                         )}
                       </div>
                       <h3 className="font-semibold text-base text-slate-950 mb-0.5 line-clamp-2">
                         {book.title}
                       </h3>
                       {book.author && (
-                        <p className="text-xs text-slate-500 mb-0">{book.author}</p>
+                        <p className="text-xs text-slate-500 mb-0">
+                          {book.author}
+                        </p>
                       )}
                     </div>
                     {!isLibrarian && (
@@ -1130,7 +1300,11 @@ export const Books = () => {
                         }}
                         trigger={["click"]}
                       >
-                        <Button type="text" size="small" icon={<MoreOutlined />} />
+                        <Button
+                          type="text"
+                          size="small"
+                          icon={<MoreOutlined />}
+                        />
                       </Dropdown>
                     )}
                   </div>
@@ -1138,19 +1312,26 @@ export const Books = () => {
                   {book.contents && book.contents.length > 0 && (
                     <div className="flex flex-wrap gap-1">
                       {book.contents.slice(0, 2).map((content) => (
-                        <Tag key={content.id} icon={<TagsOutlined />} className="text-xs">
+                        <Tag
+                          key={content.id}
+                          icon={<TagsOutlined />}
+                          className="text-xs"
+                        >
                           {content.name}
                         </Tag>
                       ))}
                       {book.contents.length > 2 && (
-                        <Tag className="text-xs">+{book.contents.length - 2}</Tag>
+                        <Tag className="text-xs">
+                          +{book.contents.length - 2}
+                        </Tag>
                       )}
                     </div>
                   )}
 
                   <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                     <span className="text-xs text-slate-500">
-                      {t("totalCopiesColumn")}: <strong>{book.total_copies || 0}</strong>
+                      {t("totalCopiesColumn")}:{" "}
+                      <strong>{book.total_copies || 0}</strong>
                     </span>
                     <div className="flex flex-wrap gap-1 justify-end">
                       {book.availability && (
@@ -1186,7 +1367,7 @@ export const Books = () => {
                 showSizeChanger={false}
                 onChange={(p) => {
                   setPage(p);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
                 responsive
               />
@@ -1196,29 +1377,29 @@ export const Books = () => {
 
         {/* Desktop Table View */}
         <div className="hidden lg:block">
-        <Table
-          columns={columns}
-          dataSource={books}
-          rowKey="id"
-          loading={loading}
-          size="small"
-          pagination={{
-            current: page,
-            pageSize,
-            total,
-            showSizeChanger: true,
-            showQuickJumper: true,
-            position: ["bottomCenter"],
-            showTotal: (total) => (
-              <span className="text-xs sm:text-sm font-medium text-slate-500">
-                {t("total")}: {total} {t("books")}
-              </span>
-            ),
-          }}
-          onChange={handleTableChange}
-          scroll={{ x: "max-content" }}
-          locale={{ emptyText: <Empty description={t("noData")} /> }}
-        />
+          <Table
+            columns={columns}
+            dataSource={books}
+            rowKey="id"
+            loading={loading}
+            size="small"
+            pagination={{
+              current: page,
+              pageSize,
+              total,
+              showSizeChanger: true,
+              showQuickJumper: true,
+              position: ["bottomCenter"],
+              showTotal: (total) => (
+                <span className="text-xs sm:text-sm font-medium text-slate-500">
+                  {t("total")}: {total} {t("books")}
+                </span>
+              ),
+            }}
+            onChange={handleTableChange}
+            scroll={{ x: "max-content" }}
+            locale={{ emptyText: <Empty description={t("noData")} /> }}
+          />
         </div>
       </Card>
 
@@ -1427,12 +1608,12 @@ export const Books = () => {
               value={printScope}
               onChange={(event) => setPrintScope(event.target.value)}
             >
-              <Radio.Button value="ALL_FILTERED">
+              {/* <Radio.Button value="ALL_FILTERED">
                 {t("printScopeFiltered")}
               </Radio.Button>
               <Radio.Button value="CURRENT_PAGE">
                 {t("printScopeCurrentPage")}
-              </Radio.Button>
+              </Radio.Button> */}
               <Radio.Button value="SELECTED_BOOKS">
                 {t("printScopeSelectedBooks")}
               </Radio.Button>
@@ -1491,23 +1672,61 @@ export const Books = () => {
                 notFoundContent={t("printCodeSearchHint")}
                 style={{ width: "100%" }}
               />
+              {printMode === "SELECTED_COPIES" && (
+                <div className="mt-4">
+                  <div className="mb-1 font-medium">
+                    {t("selectBookCopyTitle")}
+                  </div>
+                  <Select
+                    mode="multiple"
+                    showSearch
+                    optionFilterProp="label"
+                    placeholder={t("selectBookCopyTitle")}
+                    value={selectedPrintCopyIds}
+                    onChange={(value) => {
+                      setSelectedPrintCopyIds(value);
+                      setSelectedPrintCopiesById((previous) => {
+                        const next = { ...previous };
+                        selectablePrintCopies.forEach((copy) => {
+                          if (value.includes(copy.id)) {
+                            next[copy.id] = copy;
+                          }
+                        });
+                        Object.keys(next).forEach((id) => {
+                          if (!value.includes(id)) {
+                            delete next[id];
+                          }
+                        });
+                        return next;
+                      });
+                    }}
+                    loading={loadingSelectablePrintBooks}
+                    disabled={!printSectionId || !selectablePrintCopies.length}
+                    options={selectablePrintCopyOptions}
+                    notFoundContent={t("printCodeSearchHint")}
+                    style={{ width: "100%" }}
+                  />
+                </div>
+              )}
             </div>
           )}
 
-          <div>
-            <div className="mb-1 font-medium">{t("printGranularity")}</div>
-            <Radio.Group
-              value={printMode}
-              onChange={(event) => setPrintMode(event.target.value)}
-            >
-              <Radio.Button value="COPIES">
-                {t("printGranularityCopies")}
-              </Radio.Button>
-              <Radio.Button value="BOOKS">
-                {t("printGranularityBooks")}
-              </Radio.Button>
-            </Radio.Group>
-          </div>
+          {printScope === "SELECTED_BOOKS" && (
+            <div>
+              <div className="mb-1 font-medium">{t("printGranularity")}</div>
+              <Radio.Group
+                value={printMode}
+                onChange={(event) => setPrintMode(event.target.value)}
+              >
+                <Radio.Button value="ALL_COPIES">
+                  {t("printGranularityAllCopies")}
+                </Radio.Button>
+                <Radio.Button value="SELECTED_COPIES">
+                  {t("printGranularityCopies")}
+                </Radio.Button>
+              </Radio.Group>
+            </div>
+          )}
         </div>
       </Modal>
     </div>

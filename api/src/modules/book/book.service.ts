@@ -291,18 +291,28 @@ const parseMainDataImportWorkbook = (fileBuffer: Buffer) => {
           code,
           title,
           author: authorIdx === -1 ? null : sanitizeText(row[authorIdx], 255),
-          publisher: publisherIdx === -1 ? null : sanitizeText(row[publisherIdx], 255),
+          publisher:
+            publisherIdx === -1 ? null : sanitizeText(row[publisherIdx], 255),
           published_year:
-            publishedYearIdx === -1 ? null : sanitizeText(row[publishedYearIdx], 50),
-          translator: translatorIdx === -1 ? null : sanitizeText(row[translatorIdx], 255),
+            publishedYearIdx === -1
+              ? null
+              : sanitizeText(row[publishedYearIdx], 50),
+          translator:
+            translatorIdx === -1 ? null : sanitizeText(row[translatorIdx], 255),
           donor_name: donorIdx === -1 ? null : sanitizeText(row[donorIdx], 255),
           price: priceIdx === -1 ? null : sanitizePrice(row[priceIdx]),
-          received_by: receivedByIdx === -1 ? null : sanitizeText(row[receivedByIdx], 255),
+          received_by:
+            receivedByIdx === -1 ? null : sanitizeText(row[receivedByIdx], 255),
           received_month:
-            receivedMonthIdx === -1 ? null : sanitizeText(row[receivedMonthIdx], 50),
+            receivedMonthIdx === -1
+              ? null
+              : sanitizeText(row[receivedMonthIdx], 50),
           received_year:
-            receivedYearIdx === -1 ? null : sanitizeText(row[receivedYearIdx], 50),
-          design_illustration: designIdx === -1 ? null : sanitizeText(row[designIdx], 255),
+            receivedYearIdx === -1
+              ? null
+              : sanitizeText(row[receivedYearIdx], 50),
+          design_illustration:
+            designIdx === -1 ? null : sanitizeText(row[designIdx], 255),
           age_range: ageIdx === -1 ? null : sanitizeText(row[ageIdx], 50),
           copy_labels: [],
           content_names: new Set<string>(),
@@ -341,11 +351,16 @@ const parseMainDataImportWorkbook = (fileBuffer: Buffer) => {
       const acquisitionEntry: ImportAcquisitionEntry = {
         donor_name: donorIdx === -1 ? null : sanitizeText(row[donorIdx], 255),
         price: priceIdx === -1 ? null : sanitizePrice(row[priceIdx]),
-        received_by: receivedByIdx === -1 ? null : sanitizeText(row[receivedByIdx], 255),
+        received_by:
+          receivedByIdx === -1 ? null : sanitizeText(row[receivedByIdx], 255),
         received_month:
-          receivedMonthIdx === -1 ? null : sanitizeText(row[receivedMonthIdx], 50),
+          receivedMonthIdx === -1
+            ? null
+            : sanitizeText(row[receivedMonthIdx], 50),
         received_year:
-          receivedYearIdx === -1 ? null : sanitizeText(row[receivedYearIdx], 50),
+          receivedYearIdx === -1
+            ? null
+            : sanitizeText(row[receivedYearIdx], 50),
       };
 
       if (!isEmptyAcquisitionEntry(acquisitionEntry)) {
@@ -467,63 +482,82 @@ export class BookService extends BaseService<Book> {
     const uniqueIds = [...new Set(bookIds.filter(Boolean))];
     if (!uniqueIds.length) return result;
 
-    const [copyCountRows, borrowedRows, holdRows, incidentRows] = await Promise.all([
-      BookCopy.findAll({
-        attributes: ["book_id", "status", [fn("COUNT", col("id")), "count"]],
-        where: { book_id: { [Op.in]: uniqueIds } },
-        group: ["book_id", "status"],
-        raw: true,
-      }) as unknown as Promise<Array<{ book_id: string; status: string; count: string | number }>>,
-      BookLoan.findAll({
-        attributes: [[col("book_copy.book_id"), "book_id"], [fn("COUNT", col("BookLoan.id")), "count"]],
-        where: { status: "BORROWED", returned_at: null },
-        include: [
-          {
-            association: "book_copy",
-            attributes: [],
-            required: true,
-            where: { book_id: { [Op.in]: uniqueIds } },
-          },
-        ],
-        group: [col("book_copy.book_id")],
-        raw: true,
-      }) as unknown as Promise<Array<{ book_id: string; count: string | number }>>,
-      BookIncident.findAll({
-        attributes: [
-          [col("book_copy.book_id"), "book_id"],
-          [fn("COUNT", literal('DISTINCT "BookIncident"."book_copy_id"')), "count"],
-        ],
-        where: { resolved: false },
-        include: [
-          {
-            association: "book_copy",
-            attributes: [],
-            required: true,
-            where: { book_id: { [Op.in]: uniqueIds }, status: "AVAILABLE" },
-          },
-        ],
-        group: [col("book_copy.book_id")],
-        raw: true,
-      }) as unknown as Promise<Array<{ book_id: string; count: string | number }>>,
-      BookIncident.findAll({
-        attributes: [
-          [col("book_copy.book_id"), "book_id"],
-          "incident_type",
-          [fn("COUNT", col("BookIncident.id")), "count"],
-        ],
-        where: { resolved: false },
-        include: [
-          {
-            association: "book_copy",
-            attributes: [],
-            required: true,
-            where: { book_id: { [Op.in]: uniqueIds } },
-          },
-        ],
-        group: [col("book_copy.book_id"), "incident_type"],
-        raw: true,
-      }) as unknown as Promise<Array<{ book_id: string; incident_type: string; count: string | number }>>,
-    ]);
+    const [copyCountRows, borrowedRows, holdRows, incidentRows] =
+      await Promise.all([
+        BookCopy.findAll({
+          attributes: ["book_id", "status", [fn("COUNT", col("id")), "count"]],
+          where: { book_id: { [Op.in]: uniqueIds } },
+          group: ["book_id", "status"],
+          raw: true,
+        }) as unknown as Promise<
+          Array<{ book_id: string; status: string; count: string | number }>
+        >,
+        BookLoan.findAll({
+          attributes: [
+            [col("book_copy.book_id"), "book_id"],
+            [fn("COUNT", col("BookLoan.id")), "count"],
+          ],
+          where: { status: "BORROWED", returned_at: null },
+          include: [
+            {
+              association: "book_copy",
+              attributes: [],
+              required: true,
+              where: { book_id: { [Op.in]: uniqueIds } },
+            },
+          ],
+          group: [col("book_copy.book_id")],
+          raw: true,
+        }) as unknown as Promise<
+          Array<{ book_id: string; count: string | number }>
+        >,
+        BookIncident.findAll({
+          attributes: [
+            [col("book_copy.book_id"), "book_id"],
+            [
+              fn("COUNT", literal('DISTINCT "BookIncident"."book_copy_id"')),
+              "count",
+            ],
+          ],
+          where: { resolved: false },
+          include: [
+            {
+              association: "book_copy",
+              attributes: [],
+              required: true,
+              where: { book_id: { [Op.in]: uniqueIds }, status: "AVAILABLE" },
+            },
+          ],
+          group: [col("book_copy.book_id")],
+          raw: true,
+        }) as unknown as Promise<
+          Array<{ book_id: string; count: string | number }>
+        >,
+        BookIncident.findAll({
+          attributes: [
+            [col("book_copy.book_id"), "book_id"],
+            "incident_type",
+            [fn("COUNT", col("BookIncident.id")), "count"],
+          ],
+          where: { resolved: false },
+          include: [
+            {
+              association: "book_copy",
+              attributes: [],
+              required: true,
+              where: { book_id: { [Op.in]: uniqueIds } },
+            },
+          ],
+          group: [col("book_copy.book_id"), "incident_type"],
+          raw: true,
+        }) as unknown as Promise<
+          Array<{
+            book_id: string;
+            incident_type: string;
+            count: string | number;
+          }>
+        >,
+      ]);
 
     const copyCountsByBook = new Map<string, Record<string, number>>();
     copyCountRows.forEach((row) => {
@@ -532,7 +566,8 @@ export class BookService extends BaseService<Book> {
       const count = Number(row.count || 0);
       if (!bookId || !status) return;
       const existing = copyCountsByBook.get(bookId) || {};
-      existing[status] = (existing[status] || 0) + (Number.isFinite(count) ? count : 0);
+      existing[status] =
+        (existing[status] || 0) + (Number.isFinite(count) ? count : 0);
       copyCountsByBook.set(bookId, existing);
     });
 
@@ -552,7 +587,10 @@ export class BookService extends BaseService<Book> {
       holdByBook.set(bookId, Number.isFinite(count) ? count : 0);
     });
 
-    const incidentsByBook = new Map<string, { total: number; by_type: Record<string, number> }>();
+    const incidentsByBook = new Map<
+      string,
+      { total: number; by_type: Record<string, number> }
+    >();
     incidentRows.forEach((row) => {
       const bookId = row.book_id;
       if (!bookId) return;
@@ -570,11 +608,17 @@ export class BookService extends BaseService<Book> {
       const physicalAvailable = statusCounts.AVAILABLE || 0;
       const damaged = statusCounts.DAMAGED || 0;
       const missing = statusCounts.LOST || 0;
-      const totalCopies = Object.values(statusCounts).reduce((sum, value) => sum + (Number(value) || 0), 0);
+      const totalCopies = Object.values(statusCounts).reduce(
+        (sum, value) => sum + (Number(value) || 0),
+        0,
+      );
 
       const borrowed = borrowedByBook.get(bookId) || 0;
       const onHold = holdByBook.get(bookId) || 0;
-      const incidents = incidentsByBook.get(bookId) || { total: 0, by_type: {} };
+      const incidents = incidentsByBook.get(bookId) || {
+        total: 0,
+        by_type: {},
+      };
 
       const availableNow = Math.max(0, physicalAvailable - borrowed - onHold);
 
@@ -657,7 +701,8 @@ export class BookService extends BaseService<Book> {
       if (!book) return null;
 
       const shouldRefreshAcquisitions =
-        "acquisition_entries" in bookData || hasLegacyAcquisitionFields(bookData);
+        "acquisition_entries" in bookData ||
+        hasLegacyAcquisitionFields(bookData);
 
       if (shouldRefreshAcquisitions) {
         const acquisitionEntries = Array.isArray(bookData.acquisition_entries)
@@ -688,7 +733,8 @@ export class BookService extends BaseService<Book> {
   }
 
   async findAll(filters: any = {}) {
-    const { search, content_id, sort_by, sort_order, ...rest } = filters;
+    const { search, content_id, include_copies, sort_by, sort_order, ...rest } =
+      filters;
     const where: any = { ...rest };
     const rawSearch = search == null ? null : String(search).trim();
     if (rawSearch) {
@@ -710,6 +756,12 @@ export class BookService extends BaseService<Book> {
         required: true,
       };
     }
+    if (include_copies) {
+      include.push({
+        association: "copies",
+        attributes: ["id", "copy_label", "copy_number", "status", "book_id"],
+      });
+    }
 
     return Book.findAll({
       where,
@@ -720,7 +772,8 @@ export class BookService extends BaseService<Book> {
 
   async findAllPaginated(page: number, limit: number, filters: any = {}) {
     const offset = (page - 1) * limit;
-    const { search, content_id, sort_by, sort_order, ...rest } = filters;
+    const { search, content_id, include_copies, sort_by, sort_order, ...rest } =
+      filters;
     const where: any = { ...rest };
     const rawSearch = search == null ? null : String(search).trim();
     if (rawSearch) {
@@ -756,16 +809,24 @@ export class BookService extends BaseService<Book> {
       where.id = { [Op.in]: contentIds };
     }
 
+    const bookInclude = [
+      {
+        association: "section",
+        attributes: ["id", "name", "sheet_index", "description"],
+      },
+    ];
+    if (include_copies) {
+      bookInclude.push({
+        association: "copies",
+        attributes: ["id", "copy_label", "copy_number", "status", "book_id"],
+      });
+    }
+
     const { rows, count } = await Book.findAndCountAll({
       where,
       offset,
       limit,
-      include: [
-        {
-          association: "section",
-          attributes: ["id", "name", "sheet_index", "description"],
-        },
-      ],
+      include: bookInclude,
       distinct: true,
       subQuery: false,
       order: buildBookOrder(sort_by, sort_order),
@@ -808,7 +869,9 @@ export class BookService extends BaseService<Book> {
     return Book.findByPk(id, { include: baseBookInclude });
   }
 
-  async importMainDataWorkbook(fileBuffer: Buffer): Promise<MainDataImportSummary> {
+  async importMainDataWorkbook(
+    fileBuffer: Buffer,
+  ): Promise<MainDataImportSummary> {
     if (!Buffer.isBuffer(fileBuffer) || fileBuffer.length === 0) {
       throw new BadRequestError("Please upload a non-empty Excel file.");
     }
@@ -840,10 +903,16 @@ export class BookService extends BaseService<Book> {
       const contentRows = await Content.findAll({ transaction });
 
       const sectionMap = new Map(
-        sectionRows.map((section) => [section.name.trim().toLowerCase(), section]),
+        sectionRows.map((section) => [
+          section.name.trim().toLowerCase(),
+          section,
+        ]),
       );
       const contentMap = new Map(
-        contentRows.map((content) => [content.name.trim().toLowerCase(), content]),
+        contentRows.map((content) => [
+          content.name.trim().toLowerCase(),
+          content,
+        ]),
       );
 
       for (const draft of parsed.drafts) {
@@ -891,7 +960,9 @@ export class BookService extends BaseService<Book> {
         });
 
         const normalizedIncomingEntries = compactAcquisitionEntries(
-          normalizeAcquisitionEntries(draft.acquisition_entries) as ImportAcquisitionEntry[],
+          normalizeAcquisitionEntries(
+            draft.acquisition_entries,
+          ) as ImportAcquisitionEntry[],
         );
 
         if (!book) {
@@ -934,7 +1005,9 @@ export class BookService extends BaseService<Book> {
         } else {
           const mergedEntries = mergeAcquisitionEntries(
             compactAcquisitionEntries(
-              normalizeAcquisitionEntries((book as any).acquisition_entries) as ImportAcquisitionEntry[],
+              normalizeAcquisitionEntries(
+                (book as any).acquisition_entries,
+              ) as ImportAcquisitionEntry[],
             ),
             normalizedIncomingEntries,
           );
@@ -946,15 +1019,20 @@ export class BookService extends BaseService<Book> {
               author_norm:
                 draft.author !== null && draft.author !== undefined
                   ? normalizeEthiopicEquivalentsNullable(draft.author)
-                  : book.author_norm ?? normalizeEthiopicEquivalentsNullable(book.author),
+                  : (book.author_norm ??
+                    normalizeEthiopicEquivalentsNullable(book.author)),
               publisher: draft.publisher ?? book.publisher ?? null,
-              published_year: draft.published_year ?? book.published_year ?? null,
+              published_year:
+                draft.published_year ?? book.published_year ?? null,
               translator: draft.translator ?? book.translator ?? null,
               donor_name: fallbackEntry?.donor_name ?? book.donor_name ?? null,
               price: fallbackEntry?.price ?? book.price ?? null,
-              received_by: fallbackEntry?.received_by ?? book.received_by ?? null,
-              received_month: fallbackEntry?.received_month ?? book.received_month ?? null,
-              received_year: fallbackEntry?.received_year ?? book.received_year ?? null,
+              received_by:
+                fallbackEntry?.received_by ?? book.received_by ?? null,
+              received_month:
+                fallbackEntry?.received_month ?? book.received_month ?? null,
+              received_year:
+                fallbackEntry?.received_year ?? book.received_year ?? null,
               acquisition_entries: mergedEntries,
               design_illustration:
                 draft.design_illustration ?? book.design_illustration ?? null,
@@ -1015,7 +1093,8 @@ export class BookService extends BaseService<Book> {
             .filter((label): label is string => Boolean(label)),
         );
         let maxCopyNumber = existingCopies.reduce((max, copy) => {
-          const value = copy.copy_number ?? parseCopyNumber(copy.copy_label || null) ?? 0;
+          const value =
+            copy.copy_number ?? parseCopyNumber(copy.copy_label || null) ?? 0;
           return value > max ? value : max;
         }, 0);
 
@@ -1050,7 +1129,8 @@ export class BookService extends BaseService<Book> {
           normalizedIncomingEntries.length,
           1,
         );
-        let copyCountAfterImport = existingCopies.length + copiesToCreate.length;
+        let copyCountAfterImport =
+          existingCopies.length + copiesToCreate.length;
 
         while (copyCountAfterImport < targetCopyCount) {
           maxCopyNumber += 1;
@@ -1072,7 +1152,8 @@ export class BookService extends BaseService<Book> {
           summary.copies_created += copiesToCreate.length;
         }
 
-        const effectiveCopyCount = existingCopies.length + copiesToCreate.length;
+        const effectiveCopyCount =
+          existingCopies.length + copiesToCreate.length;
         const expectedTotalCopies = Math.max(
           Number(currentBook.total_copies || 0),
           targetCopyCount,
@@ -1148,7 +1229,9 @@ export class BookService extends BaseService<Book> {
           .join("፣ ");
 
         const copies =
-          Array.isArray(book.copies) && book.copies.length ? [...book.copies] : [];
+          Array.isArray(book.copies) && book.copies.length
+            ? [...book.copies]
+            : [];
         const acquisitionEntries = Array.isArray(book.acquisition_entries)
           ? book.acquisition_entries
           : [];

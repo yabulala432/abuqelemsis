@@ -1,26 +1,36 @@
-import type { Database } from './database';
+import type { Database } from "./database";
 
-export type User = Database['public']['Tables']['users']['Row'];
-export type Section = Database['public']['Tables']['sections']['Row'];
-export type Content = Database['public']['Tables']['contents']['Row'];
-export type Book = Database['public']['Tables']['books']['Row'];
-export type BookContent = Database['public']['Tables']['book_contents']['Row'];
-export type BookCopy = Database['public']['Tables']['book_copies']['Row'];
-export type InventoryCount = Database['public']['Tables']['inventory_counts']['Row'];
-export type InventoryCountItem = Database['public']['Tables']['inventory_count_items']['Row'];
-export type LibrarianAttendanceTemplate = Database['public']['Tables']['librarian_attendance_templates']['Row'];
-export type LibrarianAttendanceSlot = Database['public']['Tables']['librarian_attendance_slots']['Row'];
-export type LibrarianAttendanceLog = Database['public']['Tables']['librarian_attendance_logs']['Row'];
-export type LibrarianJournalTemplate = Database['public']['Tables']['librarian_journal_templates']['Row'];
-export type LibrarianJournalField = Database['public']['Tables']['librarian_journal_fields']['Row'];
-export type LibrarianJournalEntry = Database['public']['Tables']['librarian_journal_entries']['Row'];
-export type Borrower = Database['public']['Tables']['borrowers']['Row'];
-export type BookLoan = Database['public']['Tables']['book_loans']['Row'];
-export type BookIncident = Database['public']['Tables']['book_incidents']['Row'];
+export type User = Database["public"]["Tables"]["users"]["Row"];
+export type Section = Database["public"]["Tables"]["sections"]["Row"];
+export type Content = Database["public"]["Tables"]["contents"]["Row"];
+export type Book = Database["public"]["Tables"]["books"]["Row"];
+export type BookContent = Database["public"]["Tables"]["book_contents"]["Row"];
+export type BookCopy = Database["public"]["Tables"]["book_copies"]["Row"];
+export type InventoryCount =
+  Database["public"]["Tables"]["inventory_counts"]["Row"];
+export type InventoryCountItem =
+  Database["public"]["Tables"]["inventory_count_items"]["Row"];
+export type LibrarianAttendanceTemplate =
+  Database["public"]["Tables"]["librarian_attendance_templates"]["Row"];
+export type LibrarianAttendanceSlot =
+  Database["public"]["Tables"]["librarian_attendance_slots"]["Row"];
+export type LibrarianAttendanceLog =
+  Database["public"]["Tables"]["librarian_attendance_logs"]["Row"];
+export type LibrarianJournalTemplate =
+  Database["public"]["Tables"]["librarian_journal_templates"]["Row"];
+export type LibrarianJournalField =
+  Database["public"]["Tables"]["librarian_journal_fields"]["Row"];
+export type LibrarianJournalEntry =
+  Database["public"]["Tables"]["librarian_journal_entries"]["Row"];
+export type Borrower = Database["public"]["Tables"]["borrowers"]["Row"];
+export type BookLoan = Database["public"]["Tables"]["book_loans"]["Row"];
+export type BookIncident =
+  Database["public"]["Tables"]["book_incidents"]["Row"];
 
 export interface BookWithRelations extends Book {
   section?: Section | null;
   contents?: Content[];
+  copies?: BookCopy[];
   availability?: {
     total_copies: number;
     physical_available_copies: number;
@@ -43,8 +53,11 @@ export interface InventoryCountItemWithBook extends InventoryCountItem {
 }
 
 export interface LibrarianAttendanceSlotWithUser extends LibrarianAttendanceSlot {
-  assigned_user?: Pick<User, 'id' | 'full_name' | 'email' | 'role'> | null;
-  template?: Pick<LibrarianAttendanceTemplate, 'id' | 'name' | 'description' | 'is_active'> | null;
+  assigned_user?: Pick<User, "id" | "full_name" | "email" | "role"> | null;
+  template?: Pick<
+    LibrarianAttendanceTemplate,
+    "id" | "name" | "description" | "is_active"
+  > | null;
 }
 
 export interface LibrarianAttendanceTemplateWithSlots extends LibrarianAttendanceTemplate {
@@ -52,9 +65,12 @@ export interface LibrarianAttendanceTemplateWithSlots extends LibrarianAttendanc
 }
 
 export interface LibrarianAttendanceLogWithRelations extends LibrarianAttendanceLog {
-  user?: Pick<User, 'id' | 'full_name' | 'email'> | null;
-  slot?: Pick<LibrarianAttendanceSlot, 'id' | 'day_of_week' | 'start_time' | 'end_time' | 'label'> | null;
-  template?: Pick<LibrarianAttendanceTemplate, 'id' | 'name'> | null;
+  user?: Pick<User, "id" | "full_name" | "email"> | null;
+  slot?: Pick<
+    LibrarianAttendanceSlot,
+    "id" | "day_of_week" | "start_time" | "end_time" | "label"
+  > | null;
+  template?: Pick<LibrarianAttendanceTemplate, "id" | "name"> | null;
 }
 
 export interface LibrarianJournalTemplateWithFields extends LibrarianJournalTemplate {
@@ -74,7 +90,7 @@ export interface LibrarianJournalDefinition {
     template_id: string;
     key: string;
     label: string;
-    field_type: LibrarianJournalField['field_type'];
+    field_type: LibrarianJournalField["field_type"];
     options?: string[] | null;
     required: boolean;
     sort_order: number;
@@ -82,8 +98,8 @@ export interface LibrarianJournalDefinition {
 }
 
 export interface LibrarianJournalEntryWithRelations extends LibrarianJournalEntry {
-  user?: Pick<User, 'id' | 'full_name' | 'email'> | null;
-  template?: Pick<LibrarianJournalTemplate, 'id' | 'name'> | null;
+  user?: Pick<User, "id" | "full_name" | "email"> | null;
+  template?: Pick<LibrarianJournalTemplate, "id" | "name"> | null;
 }
 
 export interface DashboardStats {
@@ -98,27 +114,44 @@ export interface DashboardStats {
 }
 
 export interface BorrowerWithRegistrar extends Borrower {
-  registered_by_user?: Pick<User, 'id' | 'full_name' | 'email'> | null;
+  registered_by_user?: Pick<User, "id" | "full_name" | "email"> | null;
 }
 
 export interface BookLoanWithRelations extends BookLoan {
-  borrower?: Pick<Borrower, 'id' | 'full_name' | 'phone' | 'email' | 'is_authorized' | 'is_active'> | null;
-  book_copy?: (Pick<BookCopy, 'id' | 'copy_label' | 'copy_number' | 'status' | 'book_id'> & {
-    book?: (Pick<Book, 'id' | 'code' | 'title' | 'author' | 'section_id'> & {
-      section?: Pick<Section, 'id' | 'name'> | null;
-    }) | null;
-  }) | null;
-  issued_by_user?: Pick<User, 'id' | 'full_name' | 'email'> | null;
-  returned_by_user?: Pick<User, 'id' | 'full_name' | 'email'> | null;
+  borrower?: Pick<
+    Borrower,
+    "id" | "full_name" | "phone" | "email" | "is_authorized" | "is_active"
+  > | null;
+  book_copy?:
+    | (Pick<
+        BookCopy,
+        "id" | "copy_label" | "copy_number" | "status" | "book_id"
+      > & {
+        book?:
+          | (Pick<Book, "id" | "code" | "title" | "author" | "section_id"> & {
+              section?: Pick<Section, "id" | "name"> | null;
+            })
+          | null;
+      })
+    | null;
+  issued_by_user?: Pick<User, "id" | "full_name" | "email"> | null;
+  returned_by_user?: Pick<User, "id" | "full_name" | "email"> | null;
 }
 
 export interface BookIncidentWithRelations extends BookIncident {
-  book_copy?: (Pick<BookCopy, 'id' | 'copy_label' | 'copy_number' | 'status' | 'book_id'> & {
-    book?: (Pick<Book, 'id' | 'code' | 'title' | 'author' | 'section_id'> & {
-      section?: Pick<Section, 'id' | 'name'> | null;
-    }) | null;
-  }) | null;
-  reported_by_user?: Pick<User, 'id' | 'full_name' | 'email'> | null;
+  book_copy?:
+    | (Pick<
+        BookCopy,
+        "id" | "copy_label" | "copy_number" | "status" | "book_id"
+      > & {
+        book?:
+          | (Pick<Book, "id" | "code" | "title" | "author" | "section_id"> & {
+              section?: Pick<Section, "id" | "name"> | null;
+            })
+          | null;
+      })
+    | null;
+  reported_by_user?: Pick<User, "id" | "full_name" | "email"> | null;
 }
 
 export interface DashboardAnalytics {
