@@ -14,7 +14,7 @@ from difflib import SequenceMatcher
 # ----------------------------
 
 CATEGORY_FILE  = "ይዘት.xlsx"
-INVENTORY_FILE = "final_መጽሐፍት.xlsx"
+INVENTORY_FILE = "final_መጻሕፍት.xlsx"
 
 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 OUTPUT_FILE = f"second_merged_FINAL_{timestamp}.xlsx"

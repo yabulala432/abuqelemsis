@@ -11,7 +11,7 @@ from datetime import datetime
 # ----------------------------
 
 CATEGORY_FILE  = "ይዘት_የመጨረሻ.xlsx"
-INVENTORY_FILE = "final_መጽሐፍት.xlsx"
+INVENTORY_FILE = "final_መጻሕፍት.xlsx"
 
 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 OUTPUT_FILE = f"merged_with_categories_{timestamp}.xlsx"
