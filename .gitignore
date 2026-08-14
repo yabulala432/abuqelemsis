@@ -3,3 +3,5 @@ node_modules
 /logs/*
 # /python-scripts/*
 dist/*
+.vercel
+.env*.local

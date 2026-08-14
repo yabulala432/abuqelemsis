@@ -186,6 +186,17 @@ export class LendingService {
         throw new Error("This book copy is already borrowed");
       }
 
+      const unresolvedIncidents = await BookIncident.count({
+        where: {
+          book_copy_id: payload.book_copy_id,
+          resolved: false,
+        },
+        transaction,
+      });
+      if (unresolvedIncidents > 0) {
+        throw new Error("This book copy has an unresolved incident and is on hold");
+      }
+
       const issueDate = toDateOnly(payload.issue_date);
       const dueDate = payload.due_date && /^\d{4}-\d{2}-\d{2}$/.test(payload.due_date)
         ? payload.due_date
@@ -360,12 +371,20 @@ export class LendingService {
 
     const borrowedCopyIds = openLoans.map((loan) => loan.book_copy_id);
 
+    const incidentHoldCopies = await BookIncident.findAll({
+      where: { resolved: false },
+      attributes: ["book_copy_id"],
+      group: ["book_copy_id"],
+    });
+    const incidentHoldCopyIds = incidentHoldCopies.map((row: any) => row.book_copy_id).filter(Boolean);
+
     const where: Record<string, any> = {
       status: "AVAILABLE",
     };
 
-    if (borrowedCopyIds.length) {
-      where.id = { [Op.notIn]: borrowedCopyIds };
+    const excludeIds = [...new Set([...borrowedCopyIds, ...incidentHoldCopyIds])];
+    if (excludeIds.length) {
+      where.id = { [Op.notIn]: excludeIds };
     }
 
     return BookCopy.findAll({

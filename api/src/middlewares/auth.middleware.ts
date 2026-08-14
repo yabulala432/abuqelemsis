@@ -72,6 +72,39 @@ export const superUserOnly = async (
   }
 };
 
+export const requireRoles =
+  (...roles: Array<AuthPayload["role"]>) =>
+  async (req: CustomRequest, res: Response, next: NextFunction) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "User not authenticated" });
+      }
+
+      const user_id = req.user.id;
+      const user = await User.findByPk(user_id);
+
+      if (!user) return res.status(404).json({ message: "User not found" });
+
+      if (!user.is_active) {
+        return res.status(403).json({ message: "Account is inactive" });
+      }
+
+      if (!roles.includes(user.role as AuthPayload["role"])) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      req.user = {
+        ...(req.user as AuthPayload),
+        role: user.role as AuthPayload["role"],
+        is_active: user.is_active,
+      };
+
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+
 export const authorize =
   (_action: string, _resource: string) =>
   async (req: CustomRequest, res: Response, next: NextFunction) => {

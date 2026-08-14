@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import dayjs from "dayjs";
+import moment from "moment";
+import DualDatePicker from "../components/DualDatePicker";
 import {
   Table,
   Button,
+  Card,
+  Empty,
   Modal,
   Form,
   Input,
@@ -12,6 +17,11 @@ import {
   Dropdown,
   Divider,
   Radio,
+  Space,
+  Statistic,
+  Tag,
+  Tooltip,
+  Pagination,
 } from "antd";
 import {
   PlusOutlined,
@@ -23,6 +33,10 @@ import {
   UploadOutlined,
   PrinterOutlined,
   MinusCircleOutlined,
+  BookOutlined,
+  FilterOutlined,
+  ReloadOutlined,
+  TagsOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import type {
@@ -30,17 +44,37 @@ import type {
   TablePaginationConfig,
 } from "antd/es/table/interface";
 import { apiService } from "../services/api.service";
-import type { BookWithRelations, Content, Section } from "../types/entities";
+import type {
+  BookCopy,
+  BookWithRelations,
+  Content,
+  Section,
+} from "../types/entities";
 import type { Database } from "../types/database";
 import { authService } from "../services/auth.service";
 import { useAppSettings } from "../contexts/AppSettingsContext";
 
 type PrintTemplateType = "CARD" | "POCKET";
 type PrintScope = "CURRENT_PAGE" | "ALL_FILTERED" | "SELECTED_BOOKS";
-type PrintMode = "BOOKS" | "COPIES";
+type PrintMode = "ALL_COPIES" | "SELECTED_COPIES";
+
+type PrintableBookCopy = BookCopy & {
+  book?: {
+    id: string;
+    code: string;
+    title: string;
+    author?: string | null;
+    publisher?: string | null;
+  } | null;
+};
+
+type PrintSourceBook =
+  | Pick<BookWithRelations, "id" | "code" | "title" | "author" | "publisher">
+  | BookWithRelations;
 
 type PrintItem = {
-  book: BookWithRelations;
+  book: PrintSourceBook;
+  copy?: PrintableBookCopy;
   copyLabel: string;
 };
 
@@ -65,22 +99,18 @@ const chunkItems = <T,>(items: T[], size: number): T[][] => {
   return chunks;
 };
 
-const toPrintItems = (
-  books: BookWithRelations[],
-  mode: PrintMode,
-): PrintItem[] => {
-  if (mode === "BOOKS") {
-    return books.map((book) => ({
-      book,
-      copyLabel: "Main",
-    }));
-  }
-
+const toPrintItems = (books: BookWithRelations[]): PrintItem[] => {
   return books.flatMap((book) => {
-    const copies = Math.max(1, Number(book.total_copies || 0));
-    return Array.from({ length: copies }).map((_, index) => ({
+    if (!book.copies || !book.copies.length) {
+      return [];
+    }
+
+    return book.copies.map((copy) => ({
       book,
-      copyLabel: `Copy ${index + 1}`,
+      copy,
+      copyLabel:
+        copy.copy_label ||
+        (copy.copy_number != null ? `Copy ${copy.copy_number}` : "Copy"),
     }));
   });
 };
@@ -92,7 +122,8 @@ const renderCard = (item: PrintItem) => {
       <div class="row"><span>ስም:</span><strong>${safeText(item.book.title)}</strong></div>
       <div class="row"><span>ደራሲ:</span><strong>${safeText(item.book.author || "-")}</strong></div>
       <div class="row"><span>አሳታሚ:</span><strong>${safeText(item.book.publisher || "-")}</strong></div>
-      <div class="row"><span>የታተመበት ዓ.ም</span><strong>${safeText(item.book.published_year || "-")}</strong></div>
+      <div class="row"><span>የታተመበት ዓመት:</span><strong>${safeText(item.copy?.published_year || "-")}</strong></div>
+      <div class="row"><span>ቅጂ:</span><strong>${safeText(item.copyLabel)}</strong></div>
     </article>
   `;
 };
@@ -100,11 +131,12 @@ const renderCard = (item: PrintItem) => {
 const renderPocket = (item: PrintItem) => {
   return `
     <article class="slot pocket">
-     <div class="row"><span>ኮድ:</span><strong>${safeText(item.book.code)}</strong></div>
+      <div class="row"><span>ኮድ:</span><strong>${safeText(item.book.code)}</strong></div>
       <div class="row"><span>ስም:</span><strong>${safeText(item.book.title)}</strong></div>
       <div class="row"><span>ደራሲ:</span><strong>${safeText(item.book.author || "-")}</strong></div>
       <div class="row"><span>አሳታሚ:</span><strong>${safeText(item.book.publisher || "-")}</strong></div>
-      <div class="row"><span>የታተመበት ዓ.ም</span><strong>${safeText(item.book.published_year || "-")}</strong></div>
+      <div class="row"><span>የታተመበት ዓመት:</span><strong>${safeText(item.copy?.published_year || "-")}</strong></div>
+      <div class="row"><span>ቅጂ:</span><strong>${safeText(item.copyLabel)}</strong></div>
     </article>
   `;
 };
@@ -274,13 +306,16 @@ export const Books = () => {
   const [printingMaterials, setPrintingMaterials] = useState(false);
   const [printTemplateType, setPrintTemplateType] =
     useState<PrintTemplateType>("CARD");
-  const [printScope, setPrintScope] = useState<PrintScope>("ALL_FILTERED");
-  const [printMode, setPrintMode] = useState<PrintMode>("COPIES");
+  const [printScope, setPrintScope] = useState<PrintScope>("SELECTED_BOOKS");
+  const [printMode, setPrintMode] = useState<PrintMode>("ALL_COPIES");
   const [printSectionId, setPrintSectionId] = useState<string | undefined>(
     undefined,
   );
   const [selectablePrintBooks, setSelectablePrintBooks] = useState<
     BookWithRelations[]
+  >([]);
+  const [selectablePrintCopies, setSelectablePrintCopies] = useState<
+    PrintableBookCopy[]
   >([]);
   const [selectedPrintBookIds, setSelectedPrintBookIds] = useState<string[]>(
     [],
@@ -288,8 +323,15 @@ export const Books = () => {
   const [selectedPrintBooksById, setSelectedPrintBooksById] = useState<
     Record<string, BookWithRelations>
   >({});
+  const [selectedPrintCopyIds, setSelectedPrintCopyIds] = useState<string[]>(
+    [],
+  );
+  const [selectedPrintCopiesById, setSelectedPrintCopiesById] = useState<
+    Record<string, PrintableBookCopy>
+  >({});
   const [loadingSelectablePrintBooks, setLoadingSelectablePrintBooks] =
     useState(false);
+  const [loadingNextCode, setLoadingNextCode] = useState(false);
   const importFileInputRef = useRef<HTMLInputElement>(null);
   const [form] = Form.useForm();
   const acquisitionEntries = Form.useWatch("acquisition_entries", form) as
@@ -297,8 +339,7 @@ export const Books = () => {
         donor_name?: string | null;
         price?: number | null;
         received_by?: string | null;
-        received_month?: string | null;
-        received_year?: string | null;
+        published_year?: string | null;
       }>
     | undefined;
   const currentUser = authService.getCurrentUser();
@@ -356,6 +397,7 @@ export const Books = () => {
   const handleLoadSelectablePrintBooks = async (sectionId?: string) => {
     if (!sectionId) {
       setSelectablePrintBooks([]);
+      setSelectablePrintCopies([]);
       return;
     }
 
@@ -365,6 +407,7 @@ export const Books = () => {
         section_id: sectionId,
         sort_by: "code",
         sort_order: "asc",
+        include_copies: "true",
       });
 
       setSelectablePrintBooks(result);
@@ -372,6 +415,27 @@ export const Books = () => {
         const next = { ...previous };
         result.forEach((book) => {
           next[book.id] = book;
+        });
+        return next;
+      });
+
+      const copies = result.flatMap((book) =>
+        (book.copies || []).map((copy) => ({
+          ...copy,
+          book: {
+            id: book.id,
+            code: book.code,
+            title: book.title,
+            author: book.author,
+            publisher: book.publisher,
+          },
+        })),
+      );
+      setSelectablePrintCopies(copies);
+      setSelectedPrintCopiesById((previous) => {
+        const next = { ...previous };
+        copies.forEach((copy) => {
+          next[copy.id] = copy;
         });
         return next;
       });
@@ -398,11 +462,54 @@ export const Books = () => {
     }));
   }, [selectablePrintBooks, selectedPrintBookIds, selectedPrintBooksById]);
 
+  const selectablePrintCopyOptions = useMemo(() => {
+    const optionMap = new Map<string, PrintableBookCopy>();
+    selectablePrintCopies.forEach((copy) => optionMap.set(copy.id, copy));
+    selectedPrintCopyIds.forEach((id) => {
+      const selectedCopy = selectedPrintCopiesById[id];
+      if (selectedCopy) {
+        optionMap.set(id, selectedCopy);
+      }
+    });
+
+    return Array.from(optionMap.values()).map((copy) => ({
+      value: copy.id,
+      label: `${copy.book?.code || "-"} - ${copy.book?.title || "-"}${copy.copy_label ? ` (${copy.copy_label})` : ""}`,
+    }));
+  }, [selectablePrintCopies, selectedPrintCopyIds, selectedPrintCopiesById]);
+
+  const generateNextCode = async (sectionId: string) => {
+    setLoadingNextCode(true);
+    try {
+      const books = await apiService.getBooks({
+        section_id: sectionId,
+        sort_by: "code",
+        sort_order: "desc",
+      });
+      if (!books.length) return;
+      const lastCode = books[0].code;
+      // Parse the last numeric segment and increment it
+      const match = lastCode.match(/^(.*?)(\d+)(\D*)$/);
+      if (!match) return;
+      const [, prefix, numStr, suffix] = match;
+      const next = String(Number(numStr) + 1).padStart(numStr.length, "0");
+      form.setFieldValue("code", `${prefix}${next}${suffix}`);
+    } catch {
+      // silently ignore — user can type manually
+    } finally {
+      setLoadingNextCode(false);
+    }
+  };
+
   const handleAdd = () => {
     setEditingBook(null);
     form.resetFields();
     form.setFieldsValue({
-      acquisition_entries: [{}],
+      acquisition_entries: [
+        {
+          received_date: dayjs(),
+        },
+      ],
     });
     setModalVisible(true);
   };
@@ -417,22 +524,18 @@ export const Books = () => {
                 ? null
                 : Number(entry.price),
             received_by: entry?.received_by ? String(entry.received_by) : null,
-            received_month: entry?.received_month
-              ? String(entry.received_month)
+            received_date: entry?.received_date
+              ? dayjs(String(entry.received_date))
               : null,
-            received_year: entry?.received_year
-              ? String(entry.received_year)
+            published_year: entry?.published_year
+              ? String(entry.published_year)
               : null,
           }),
         )
       : [];
 
     const fallbackEntry =
-      record.donor_name ||
-      record.price !== null ||
-      record.received_by ||
-      record.received_month ||
-      record.received_year
+      record.donor_name || record.price !== null || record.received_by
         ? [
             {
               donor_name: record.donor_name,
@@ -441,8 +544,6 @@ export const Books = () => {
                   ? Number(record.price)
                   : null,
               received_by: record.received_by,
-              received_month: record.received_month,
-              received_year: record.received_year,
             },
           ]
         : [];
@@ -480,8 +581,10 @@ export const Books = () => {
             donor_name: entry?.donor_name || null,
             price: entry?.price ?? null,
             received_by: entry?.received_by || null,
-            received_month: entry?.received_month || null,
-            received_year: entry?.received_year || null,
+            received_date: entry?.received_date
+              ? dayjs(entry.received_date).format("YYYY-MM-DD")
+              : null,
+            published_year: entry?.published_year || null,
           }))
         : [];
       const firstEntry = acquisition[0] || {};
@@ -493,13 +596,10 @@ export const Books = () => {
         title: values.title,
         author: values.author || null,
         publisher: values.publisher || null,
-        published_year: values.published_year || null,
         translator: values.translator || null,
         donor_name: firstEntry.donor_name ?? null,
         price: firstEntry.price ?? null,
         received_by: firstEntry.received_by ?? null,
-        received_month: firstEntry.received_month ?? null,
-        received_year: firstEntry.received_year ?? null,
         acquisition_entries: acquisition,
         design_illustration: values.design_illustration || null,
         age_range: values.age_range || null,
@@ -593,13 +693,65 @@ export const Books = () => {
     try {
       let sourceBooks: BookWithRelations[] = [];
       if (printScope === "CURRENT_PAGE") {
-        sourceBooks = books;
+        const result = await apiService.getBooksPaged(page, pageSize, {
+          search: searchText || undefined,
+          section_id: sectionFilter || undefined,
+          content_id: contentFilter || undefined,
+          sort_by: sortBy,
+          sort_order: sortOrder,
+          include_copies: "true",
+        });
+        sourceBooks = result.data;
       } else if (printScope === "SELECTED_BOOKS") {
+        if (printMode === "SELECTED_COPIES") {
+          if (!selectedPrintCopyIds.length) {
+            printWindow.close();
+            message.warning(t("selectBookCopyTitle"));
+            return;
+          }
+
+          const selectedCopies = selectedPrintCopyIds
+            .map((id) => selectedPrintCopiesById[id])
+            .filter((copy): copy is PrintableBookCopy => Boolean(copy));
+
+          const printItems = selectedCopies.map((copy) => ({
+            book: {
+              id: copy.book?.id || "",
+              code: copy.book?.code || "",
+              title: copy.book?.title || "",
+              author: copy.book?.author || null,
+              publisher: copy.book?.publisher || null,
+            } as PrintSourceBook,
+            copy,
+            copyLabel:
+              copy.copy_label ||
+              (copy.copy_number != null ? `Copy ${copy.copy_number}` : "Copy"),
+          }));
+
+          if (!printItems.length) {
+            printWindow.close();
+            message.warning(t("printNoBooks"));
+            return;
+          }
+
+          const html = buildPrintableHtml(printItems, printTemplateType);
+          printWindow.document.open();
+          printWindow.document.write(html);
+          printWindow.document.close();
+          setPrintModalOpen(false);
+          window.setTimeout(() => {
+            printWindow.focus();
+            printWindow.print();
+          }, 250);
+          return;
+        }
+
         if (!selectedPrintBookIds.length) {
           printWindow.close();
           message.warning(t("printSelectedBooksRequired"));
           return;
         }
+
         sourceBooks = selectedPrintBookIds
           .map((id) => selectedPrintBooksById[id])
           .filter((book): book is BookWithRelations => Boolean(book));
@@ -610,10 +762,11 @@ export const Books = () => {
           content_id: contentFilter || undefined,
           sort_by: sortBy,
           sort_order: sortOrder,
+          include_copies: "true",
         });
       }
 
-      const printItems = toPrintItems(sourceBooks, printMode);
+      const printItems = toPrintItems(sourceBooks);
       if (!printItems.length) {
         printWindow.close();
         message.warning(t("printNoBooks"));
@@ -644,6 +797,32 @@ export const Books = () => {
     return map;
   }, [sections]);
 
+  const booksSummary = useMemo(() => {
+    const visibleCopies = books.reduce(
+      (sum, book) => sum + Number(book.total_copies || 0),
+      0,
+    );
+    const availableNow = books.reduce(
+      (sum, book) => sum + Number(book.availability?.available_now || 0),
+      0,
+    );
+    const flaggedCopies = books.reduce(
+      (sum, book) =>
+        sum +
+        Number(book.availability?.borrowed_copies || 0) +
+        Number(book.availability?.on_hold_copies || 0) +
+        Number(book.availability?.unresolved_incidents || 0),
+      0,
+    );
+
+    return {
+      visibleBooks: books.length,
+      visibleCopies,
+      availableNow,
+      flaggedCopies,
+    };
+  }, [books]);
+
   const columns: ColumnsType<BookWithRelations> = [
     {
       title: t("code"),
@@ -657,6 +836,7 @@ export const Books = () => {
             : "ascend"
           : null,
       width: 140,
+      render: (value) => <Tag color="green">{value}</Tag>,
     },
     {
       title: t("title"),
@@ -670,6 +850,14 @@ export const Books = () => {
             : "ascend"
           : null,
       width: 260,
+      render: (value, record) => (
+        <div className="flex min-w-[240px] flex-col">
+          <span className="font-medium">{value}</span>
+          {record.author && (
+            <span className="text-xs text-slate-500">{record.author}</span>
+          )}
+        </div>
+      ),
     },
     {
       title: t("section"),
@@ -683,16 +871,40 @@ export const Books = () => {
             : "ascend"
           : null,
       render: (_, record) =>
-        record.section?.name || sectionMap.get(record.section_id)?.name || "-",
+        record.section?.name || sectionMap.get(record.section_id)?.name ? (
+          <Tag color="cyan">
+            {record.section?.name || sectionMap.get(record.section_id)?.name}
+          </Tag>
+        ) : (
+          "-"
+        ),
       width: 220,
     },
     {
       title: t("contents"),
       key: "contents",
       render: (_, record) =>
-        record.contents && record.contents.length
-          ? record.contents.map((item) => item.name).join(", ")
-          : "-",
+        record.contents && record.contents.length ? (
+          <div className="flex flex-wrap gap-1">
+            {record.contents.slice(0, 3).map((item) => (
+              <Tag key={item.id} icon={<TagsOutlined />}>
+                {item.name}
+              </Tag>
+            ))}
+            {record.contents.length > 3 && (
+              <Tooltip
+                title={record.contents
+                  .slice(3)
+                  .map((item) => item.name)
+                  .join(", ")}
+              >
+                <Tag>+{record.contents.length - 3}</Tag>
+              </Tooltip>
+            )}
+          </div>
+        ) : (
+          "-"
+        ),
       width: 280,
     },
     {
@@ -720,6 +932,60 @@ export const Books = () => {
             : "ascend"
           : null,
       width: 120,
+    },
+    {
+      title: t("availabilityTitle"),
+      key: "availability",
+      width: 340,
+      render: (_: unknown, record: BookWithRelations) => {
+        const availability = record.availability;
+        if (!availability) return "-";
+
+        const tags = [
+          <Tag key="available" color="green">
+            {t("availableNowShort")}: {availability.available_now}
+          </Tag>,
+        ];
+
+        if (availability.borrowed_copies > 0) {
+          tags.push(
+            <Tag key="borrowed" color="orange">
+              {t("borrowedShort")}: {availability.borrowed_copies}
+            </Tag>,
+          );
+        }
+        if (availability.on_hold_copies > 0) {
+          tags.push(
+            <Tag key="hold" color="red">
+              {t("onHoldShort")}: {availability.on_hold_copies}
+            </Tag>,
+          );
+        }
+        if (availability.unresolved_incidents > 0) {
+          tags.push(
+            <Tag key="incidents" color="red">
+              {t("unresolvedIncidentsShort")}:{" "}
+              {availability.unresolved_incidents}
+            </Tag>,
+          );
+        }
+        if (availability.damaged_copies > 0) {
+          tags.push(
+            <Tag key="damaged" color="volcano">
+              {t("damagedShort")}: {availability.damaged_copies}
+            </Tag>,
+          );
+        }
+        if (availability.missing_copies > 0) {
+          tags.push(
+            <Tag key="missing" color="magenta">
+              {t("missingShort")}: {availability.missing_copies}
+            </Tag>,
+          );
+        }
+
+        return <div className="flex flex-wrap gap-1">{tags}</div>;
+      },
     },
     ...(!isLibrarian
       ? [
@@ -772,7 +1038,7 @@ export const Books = () => {
   ];
 
   return (
-    <div>
+    <div className="space-y-5">
       <input
         ref={importFileInputRef}
         type="file"
@@ -780,99 +1046,355 @@ export const Books = () => {
         style={{ display: "none" }}
         onChange={handleImportMainData}
       />
-      <div className="mb-2 w-full gap-4 items-center flex">
-        <Input
-          placeholder={t("searchBooks")}
-          prefix={<SearchOutlined />}
-          onChange={(e) => {
-            setSearchText(e.target.value);
-            setPage(1);
-          }}
-          style={{ width: 300 }}
-        />
-        <Select
-          showSearch
-          allowClear
-          placeholder={t("filterBySection")}
-          value={sectionFilter}
-          optionFilterProp="label"
-          onChange={(value) => {
-            setSectionFilter(value);
-            setPage(1);
-          }}
-          style={{ width: 260 }}
-          options={sections.map((section) => ({
-            value: section.id,
-            label: section.name,
-          }))}
-        />
 
-        <Select
-          showSearch
-          allowClear
-          placeholder={t("filterByContent")}
-          value={contentFilter}
-          optionFilterProp="label"
-          onChange={(value) => {
-            setContentFilter(value);
-            setPage(1);
-          }}
-          style={{ width: 260 }}
-          options={contents.map((content) => ({
-            value: content.id,
-            label: content.name,
-          }))}
-        />
-        <Button
-          icon={<DownloadOutlined />}
-          onClick={handleExportMainData}
-          loading={exportingMainData}
-        >
-          {t("exportMainData")}
-        </Button>
-        {!isLibrarian && (
-          <Button
-            icon={<UploadOutlined />}
-            onClick={() => importFileInputRef.current?.click()}
-            loading={importingMainData}
-          >
-            {t("importMainData")}
-          </Button>
-        )}
-        <Button
-          icon={<PrinterOutlined />}
-          onClick={() => setPrintModalOpen(true)}
-        >
-          {t("printBookMaterials")}
-        </Button>
-        {!isLibrarian && (
-          <Button
-            className="ml-auto"
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={handleAdd}
-          >
-            {t("addBook")}
-          </Button>
-        )}
+      <div className="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-800 p-4 sm:p-6 text-white shadow-sm">
+        <div className="flex flex-col gap-3 sm:gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <div className="mb-2 sm:mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-0.5 sm:px-3 sm:py-1 text-xs sm:text-sm text-emerald-50 ring-1 ring-white/15">
+              <BookOutlined />
+              {t("catalogInventory")}
+            </div>
+            <h1 className="mb-1 sm:mb-2 text-2xl sm:text-3xl font-bold tracking-tight">
+              {t("books")}
+            </h1>
+            <p className="mb-0 max-w-3xl text-xs sm:text-sm leading-5 sm:leading-6 text-emerald-50/90">
+              {t("booksHelper")}
+            </p>
+          </div>
+          <Space wrap size="small" className="w-full sm:w-auto">
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={loadData}
+              loading={loading}
+              ghost
+              size="small"
+              className="sm:size-default"
+            >
+              <span className="hidden sm:inline">{t("refresh")}</span>
+            </Button>
+            <Button
+              icon={<PrinterOutlined />}
+              onClick={() => setPrintModalOpen(true)}
+              ghost
+              size="small"
+              className="sm:size-default"
+            >
+              <span className="hidden sm:inline">
+                {t("printBookMaterials")}
+              </span>
+            </Button>
+            {!isLibrarian && (
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={handleAdd}
+                size="small"
+                className="sm:size-default"
+              >
+                {t("addBook")}
+              </Button>
+            )}
+          </Space>
+        </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <Table
-          columns={columns}
-          dataSource={books}
-          rowKey="id"
-          loading={loading}
-          pagination={{
-            current: page,
-            pageSize,
-            total,
-            showSizeChanger: true,
-          }}
-          onChange={handleTableChange}
-          scroll={{ x: "max-content" }}
-        />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <Card className="rounded-2xl border-slate-100">
+          <Statistic
+            title={t("totalBooks")}
+            value={total}
+            prefix={<BookOutlined />}
+          />
+        </Card>
+        <Card className="rounded-2xl border-slate-100">
+          <Statistic
+            title={t("visibleNow")}
+            value={booksSummary.visibleBooks}
+          />
+        </Card>
+        <Card className="rounded-2xl border-slate-100">
+          <Statistic
+            title={t("visibleCopies")}
+            value={booksSummary.visibleCopies}
+          />
+        </Card>
+        <Card className="rounded-2xl border-slate-100">
+          <Statistic
+            title={t("availableNowShort")}
+            value={booksSummary.availableNow}
+            valueStyle={{ color: "#059669" }}
+          />
+        </Card>
       </div>
+
+      <Card className="rounded-2xl border-slate-100 shadow-sm">
+        <div className="mb-3 sm:mb-4 flex flex-col gap-2 sm:gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex flex-1 flex-col gap-2 sm:gap-3 lg:flex-row">
+            <Input
+              allowClear
+              className="lg:max-w-sm"
+              placeholder={t("searchBooks")}
+              prefix={<SearchOutlined />}
+              value={searchText}
+              size="small"
+              onChange={(e) => {
+                setSearchText(e.target.value);
+                setPage(1);
+              }}
+            />
+            <Select
+              showSearch
+              allowClear
+              className="lg:min-w-[240px]"
+              placeholder={t("filterBySection")}
+              value={sectionFilter}
+              optionFilterProp="label"
+              size="small"
+              onChange={(value) => {
+                setSectionFilter(value);
+                setPage(1);
+              }}
+              options={sections.map((section) => ({
+                value: section.id,
+                label: section.name,
+              }))}
+            />
+
+            <Select
+              showSearch
+              allowClear
+              className="lg:min-w-[240px]"
+              placeholder={t("filterByContent")}
+              value={contentFilter}
+              optionFilterProp="label"
+              size="small"
+              onChange={(value) => {
+                setContentFilter(value);
+                setPage(1);
+              }}
+              options={contents.map((content) => ({
+                value: content.id,
+                label: content.name,
+              }))}
+            />
+          </div>
+          <Space wrap size="small">
+            <Button
+              icon={<DownloadOutlined />}
+              onClick={handleExportMainData}
+              loading={exportingMainData}
+              size="small"
+            >
+              <span className="hidden sm:inline">{t("exportMainData")}</span>
+            </Button>
+            {!isLibrarian && (
+              <Button
+                icon={<UploadOutlined />}
+                onClick={() => importFileInputRef.current?.click()}
+                loading={importingMainData}
+                size="small"
+              >
+                <span className="hidden sm:inline">{t("importMainData")}</span>
+              </Button>
+            )}
+          </Space>
+        </div>
+        <div className="mb-3 sm:mb-4 flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <Tag
+            icon={<FilterOutlined />}
+            color={
+              searchText || sectionFilter || contentFilter ? "green" : "default"
+            }
+          >
+            {searchText || sectionFilter || contentFilter
+              ? t("filtersActive")
+              : t("allBooks")}
+          </Tag>
+          {sectionFilter && (
+            <Tag color="cyan">
+              {sections.find((section) => section.id === sectionFilter)?.name}
+            </Tag>
+          )}
+          {contentFilter && (
+            <Tag color="blue">
+              {contents.find((content) => content.id === contentFilter)?.name}
+            </Tag>
+          )}
+          {booksSummary.flaggedCopies > 0 && (
+            <Tag color="orange">
+              {t("attentionNeeded")}: {booksSummary.flaggedCopies}
+            </Tag>
+          )}
+        </div>
+        {/* Mobile Card View */}
+        <div className="block lg:hidden space-y-3">
+          {loading ? (
+            <Card className="rounded-xl">
+              <Empty description={t("loading")} />
+            </Card>
+          ) : books.length === 0 ? (
+            <Card className="rounded-xl">
+              <Empty description={t("noData")} />
+            </Card>
+          ) : (
+            books.map((book) => (
+              <Card
+                key={book.id}
+                className="rounded-xl shadow-sm hover:shadow-md transition-shadow"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Tag color="green" className="text-xs">
+                          {book.code}
+                        </Tag>
+                        {book.section && (
+                          <Tag color="cyan" className="text-xs">
+                            {book.section.name}
+                          </Tag>
+                        )}
+                      </div>
+                      <h3 className="font-semibold text-base text-slate-950 mb-0.5 line-clamp-2">
+                        {book.title}
+                      </h3>
+                      {book.author && (
+                        <p className="text-xs text-slate-500 mb-0">
+                          {book.author}
+                        </p>
+                      )}
+                    </div>
+                    {!isLibrarian && (
+                      <Dropdown
+                        menu={{
+                          items: [
+                            {
+                              key: "edit",
+                              label: t("edit"),
+                              icon: <EditOutlined />,
+                              onClick: () => handleEdit(book),
+                            },
+                            {
+                              key: "delete",
+                              label: t("delete"),
+                              icon: <DeleteOutlined />,
+                              danger: true,
+                              onClick: () => {
+                                Modal.confirm({
+                                  title: t("deleteBookConfirm"),
+                                  okText: t("yes"),
+                                  okType: "danger",
+                                  cancelText: t("no"),
+                                  onOk: () => handleDelete(book.id),
+                                });
+                              },
+                            },
+                          ],
+                        }}
+                        trigger={["click"]}
+                      >
+                        <Button
+                          type="text"
+                          size="small"
+                          icon={<MoreOutlined />}
+                        />
+                      </Dropdown>
+                    )}
+                  </div>
+
+                  {book.contents && book.contents.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {book.contents.slice(0, 2).map((content) => (
+                        <Tag
+                          key={content.id}
+                          icon={<TagsOutlined />}
+                          className="text-xs"
+                        >
+                          {content.name}
+                        </Tag>
+                      ))}
+                      {book.contents.length > 2 && (
+                        <Tag className="text-xs">
+                          +{book.contents.length - 2}
+                        </Tag>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                    <span className="text-xs text-slate-500">
+                      {t("totalCopiesColumn")}:{" "}
+                      <strong>{book.total_copies || 0}</strong>
+                    </span>
+                    <div className="flex flex-wrap gap-1 justify-end">
+                      {book.availability && (
+                        <>
+                          <Tag color="green" className="text-xs m-0">
+                            {book.availability.available_now}
+                          </Tag>
+                          {book.availability.borrowed_copies > 0 && (
+                            <Tag color="orange" className="text-xs m-0">
+                              {book.availability.borrowed_copies}
+                            </Tag>
+                          )}
+                          {book.availability.on_hold_copies > 0 && (
+                            <Tag color="red" className="text-xs m-0">
+                              {book.availability.on_hold_copies}
+                            </Tag>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            ))
+          )}
+          {!loading && books.length > 0 && (
+            <div className="flex justify-center pt-6 pb-2">
+              <Pagination
+                size="small"
+                current={page}
+                pageSize={pageSize}
+                total={total}
+                showSizeChanger={false}
+                onChange={(p) => {
+                  setPage(p);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                responsive
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Desktop Table View */}
+        <div className="hidden lg:block">
+          <Table
+            columns={columns}
+            dataSource={books}
+            rowKey="id"
+            loading={loading}
+            size="small"
+            pagination={{
+              current: page,
+              pageSize,
+              total,
+              showSizeChanger: true,
+              showQuickJumper: true,
+              position: ["bottomCenter"],
+              showTotal: (total) => (
+                <span className="text-xs sm:text-sm font-medium text-slate-500">
+                  {t("total")}: {total} {t("books")}
+                </span>
+              ),
+            }}
+            onChange={handleTableChange}
+            scroll={{ x: "max-content" }}
+            locale={{ emptyText: <Empty description={t("noData")} /> }}
+          />
+        </div>
+      </Card>
 
       {!isLibrarian && (
         <Modal
@@ -898,11 +1420,33 @@ export const Books = () => {
           >
             <div className="grid grid-cols-1 md:grid-cols-3 gap-x-4 gap-y-1">
               <Form.Item
+                name="section_id"
+                label={t("section")}
+                rules={[{ required: true }]}
+              >
+                <Select
+                  options={sections.map((s) => ({
+                    value: s.id,
+                    label: s.name,
+                  }))}
+                  onChange={(value) => {
+                    if (!editingBook && value) {
+                      void generateNextCode(value);
+                    }
+                  }}
+                />
+              </Form.Item>
+              <Form.Item
                 name="code"
                 label={t("code")}
                 rules={[{ required: true }]}
+                extra={
+                  !editingBook && loadingNextCode
+                    ? t("autoCodeHint")
+                    : undefined
+                }
               >
-                <Input />
+                <Input disabled={loadingNextCode} />
               </Form.Item>
               <Form.Item
                 name="title"
@@ -916,12 +1460,6 @@ export const Books = () => {
               </Form.Item>
 
               <Form.Item name="publisher" label={t("publisher")}>
-                <Input />
-              </Form.Item>
-              <Form.Item name="published_year" label={t("publishedYear")}>
-                <Input />
-              </Form.Item>
-              <Form.Item name="translator" label={t("translator")}>
                 <Input />
               </Form.Item>
 
@@ -940,18 +1478,6 @@ export const Books = () => {
                   className="w-full"
                   value={computedCopies}
                   disabled
-                />
-              </Form.Item>
-              <Form.Item
-                name="section_id"
-                label={t("section")}
-                rules={[{ required: true }]}
-              >
-                <Select
-                  options={sections.map((s) => ({
-                    value: s.id,
-                    label: s.name,
-                  }))}
                 />
               </Form.Item>
             </div>
@@ -995,22 +1521,26 @@ export const Books = () => {
                       </Form.Item>
                       <Form.Item
                         {...field}
+                        name={[field.name, "published_year"]}
+                        label={t("publishedYear")}
+                      >
+                        <Input />
+                      </Form.Item>
+                      <Form.Item
+                        {...field}
+                        name={[field.name, "received_date"]}
+                        label={t("receivedDate")}
+                        getValueProps={(v) => ({
+                          value: v ? moment(v.format("YYYY-MM-DD")) : undefined,
+                        })}
+                        normalize={(v) => (v ? dayjs(v.format("YYYY-MM-DD")) : v)}
+                      >
+                        <DualDatePicker className="w-full" />
+                      </Form.Item>
+                      <Form.Item
+                        {...field}
                         name={[field.name, "received_by"]}
                         label={t("receivedBy")}
-                      >
-                        <Input />
-                      </Form.Item>
-                      <Form.Item
-                        {...field}
-                        name={[field.name, "received_month"]}
-                        label={t("month")}
-                      >
-                        <Input />
-                      </Form.Item>
-                      <Form.Item
-                        {...field}
-                        name={[field.name, "received_year"]}
-                        label={t("year")}
                       >
                         <Input />
                       </Form.Item>
@@ -1029,7 +1559,7 @@ export const Books = () => {
                   <Button
                     type="dashed"
                     icon={<PlusOutlined />}
-                    onClick={() => add({})}
+                    onClick={() => add({ received_date: dayjs() })}
                   >
                     {t("addBook")}
                   </Button>
@@ -1069,12 +1599,12 @@ export const Books = () => {
               value={printScope}
               onChange={(event) => setPrintScope(event.target.value)}
             >
-              <Radio.Button value="ALL_FILTERED">
+              {/* <Radio.Button value="ALL_FILTERED">
                 {t("printScopeFiltered")}
               </Radio.Button>
               <Radio.Button value="CURRENT_PAGE">
                 {t("printScopeCurrentPage")}
-              </Radio.Button>
+              </Radio.Button> */}
               <Radio.Button value="SELECTED_BOOKS">
                 {t("printScopeSelectedBooks")}
               </Radio.Button>
@@ -1133,23 +1663,61 @@ export const Books = () => {
                 notFoundContent={t("printCodeSearchHint")}
                 style={{ width: "100%" }}
               />
+              {printMode === "SELECTED_COPIES" && (
+                <div className="mt-4">
+                  <div className="mb-1 font-medium">
+                    {t("selectBookCopyTitle")}
+                  </div>
+                  <Select
+                    mode="multiple"
+                    showSearch
+                    optionFilterProp="label"
+                    placeholder={t("selectBookCopyTitle")}
+                    value={selectedPrintCopyIds}
+                    onChange={(value) => {
+                      setSelectedPrintCopyIds(value);
+                      setSelectedPrintCopiesById((previous) => {
+                        const next = { ...previous };
+                        selectablePrintCopies.forEach((copy) => {
+                          if (value.includes(copy.id)) {
+                            next[copy.id] = copy;
+                          }
+                        });
+                        Object.keys(next).forEach((id) => {
+                          if (!value.includes(id)) {
+                            delete next[id];
+                          }
+                        });
+                        return next;
+                      });
+                    }}
+                    loading={loadingSelectablePrintBooks}
+                    disabled={!printSectionId || !selectablePrintCopies.length}
+                    options={selectablePrintCopyOptions}
+                    notFoundContent={t("printCodeSearchHint")}
+                    style={{ width: "100%" }}
+                  />
+                </div>
+              )}
             </div>
           )}
 
-          <div>
-            <div className="mb-1 font-medium">{t("printGranularity")}</div>
-            <Radio.Group
-              value={printMode}
-              onChange={(event) => setPrintMode(event.target.value)}
-            >
-              <Radio.Button value="COPIES">
-                {t("printGranularityCopies")}
-              </Radio.Button>
-              <Radio.Button value="BOOKS">
-                {t("printGranularityBooks")}
-              </Radio.Button>
-            </Radio.Group>
-          </div>
+          {printScope === "SELECTED_BOOKS" && (
+            <div>
+              <div className="mb-1 font-medium">{t("printGranularity")}</div>
+              <Radio.Group
+                value={printMode}
+                onChange={(event) => setPrintMode(event.target.value)}
+              >
+                <Radio.Button value="ALL_COPIES">
+                  {t("printGranularityAllCopies")}
+                </Radio.Button>
+                <Radio.Button value="SELECTED_COPIES">
+                  {t("printGranularityCopies")}
+                </Radio.Button>
+              </Radio.Group>
+            </div>
+          )}
         </div>
       </Modal>
     </div>

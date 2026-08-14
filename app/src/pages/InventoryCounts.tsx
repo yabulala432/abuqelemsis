@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Button,
-  DatePicker,
   Form,
   Input,
   InputNumber,
@@ -27,6 +26,8 @@ import {
   DeleteOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
+import moment from "moment";
+import DualDatePicker from "../components/DualDatePicker";
 import { apiService } from "../services/api.service";
 import type {
   InventoryCountItemWithBook,
@@ -631,8 +632,12 @@ export const InventoryCounts = () => {
             label={t("countDate")}
             rules={[{ required: true, message: t("selectDate") }]}
             initialValue={dayjs()}
+            getValueProps={(v) => ({
+              value: v ? moment(v.format("YYYY-MM-DD")) : undefined,
+            })}
+            normalize={(v) => (v ? dayjs(v.format("YYYY-MM-DD")) : v)}
           >
-            <DatePicker className="w-full" />
+            <DualDatePicker className="w-full" />
           </Form.Item>
           <Form.Item name="notes" label={t("notes")}>
             <Input.TextArea rows={3} />

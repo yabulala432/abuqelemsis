@@ -64,7 +64,7 @@ const corsOptions: cors.CorsOptions = {
     "X-Requested-With",
   ],
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  credentials: true,
+  // credentials: true,
   optionsSuccessStatus: 204,
 };
 
@@ -120,6 +120,18 @@ passport.deserializeUser((user: any, done) => {
 /**
  * Routes
  */
+
+app.get("/", (_req, res) => {
+  res.json({
+    status: "ok",
+    service: "abuqelemsis-api",
+    health: "/api/health",
+  });
+});
+
+app.get("/favicon.ico", (_req, res) => {
+  res.status(204).end();
+});
 
 app.use("/auth", authRoutes);
 app.use("/api", routes);

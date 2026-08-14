@@ -1,23 +1,23 @@
 {
   "development": {
-    "username": "postgres.ejnnhxbdpgcnaezxrllz",
-    "password": "Ay@&2704Ay@&",
+    "username": "postgres",
+    "password": "postgres",
     "database": "abuqelemsis",
-    "host": "aws-1-eu-west-1.pooler.supabase.com:5432",
+    "host": "localhost",
     "dialect": "postgres"
   },
   "test": {
-    "username": "postgres.ejnnhxbdpgcnaezxrllz",
-    "password": "Ay@&2704Ay@&",
+    "username": "postgres",
+    "password": "postgres",
     "database": "abuqelemsis",
-    "host": "aws-1-eu-west-1.pooler.supabase.com:5432",
+    "host": "localhost",
     "dialect": "postgres"
   },
   "production": {
-    "username": "postgres.ejnnhxbdpgcnaezxrllz",
-    "password": "Ay@&2704Ay@&",
+    "username": "postgres",
+    "password": "postgres",
     "database": "abuqelemsis",
-    "host": "aws-1-eu-west-1.pooler.supabase.com:5432",
+    "host": "localhost",
     "dialect": "postgres"
   }
 }

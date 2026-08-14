@@ -4,9 +4,12 @@ import {
   Card,
   Col,
   DatePicker,
+  Descriptions,
+  Modal,
   Progress,
   QRCode,
   Row,
+  Space,
   Spin,
   Statistic,
   Table,
@@ -30,6 +33,7 @@ import type {
   DashboardAnalytics,
   DashboardStats,
   JournalTrafficAnalytics,
+  LibrarianAttendanceLogWithRelations,
 } from "../types/entities";
 import { useAppSettings } from "../contexts/AppSettingsContext";
 import { EChart } from "../components/charts/EChart";
@@ -42,6 +46,13 @@ export const Dashboard = () => {
   const [analytics, setAnalytics] = useState<DashboardAnalytics | null>(null);
   const [journalAnalytics, setJournalAnalytics] =
     useState<JournalTrafficAnalytics | null>(null);
+  const [attendanceLogs, setAttendanceLogs] = useState<
+    LibrarianAttendanceLogWithRelations[]
+  >([]);
+  const [attendanceLogDetailsOpen, setAttendanceLogDetailsOpen] =
+    useState(false);
+  const [viewingAttendanceLog, setViewingAttendanceLog] =
+    useState<LibrarianAttendanceLogWithRelations | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [range, setRange] = useState<[Dayjs, Dayjs]>([
@@ -66,16 +77,22 @@ export const Dashboard = () => {
 
     try {
       const apiRange = buildApiRange(selectedRange);
-      const [statsData, analyticsData, journalAnalyticsData] =
-        await Promise.all([
-          apiService.getDashboardStats(),
-          apiService.getDashboardAnalytics(apiRange),
-          apiService.getJournalTrafficAnalytics(apiRange),
-        ]);
+      const [
+        statsData,
+        analyticsData,
+        journalAnalyticsData,
+        attendanceLogsData,
+      ] = await Promise.all([
+        apiService.getDashboardStats(),
+        apiService.getDashboardAnalytics(apiRange),
+        apiService.getJournalTrafficAnalytics(apiRange),
+        apiService.getAttendanceLogs(apiRange),
+      ]);
 
       setStats(statsData);
       setAnalytics(analyticsData);
       setJournalAnalytics(journalAnalyticsData);
+      setAttendanceLogs(attendanceLogsData || []);
     } catch (error) {
       console.error("Failed to load dashboard:", error);
       message.error(t("loadFailed"));
@@ -130,6 +147,36 @@ export const Dashboard = () => {
 
     return rows.sort((a, b) => b.user_count - a.user_count).slice(0, 18);
   }, [journalAnalytics]);
+
+  const dashboardServiceEventsRows = useMemo(() => {
+    const rows = Array.isArray(attendanceLogs) ? attendanceLogs : [];
+    return rows
+      .filter((log) => Boolean(log.service_events) || Boolean(log.notes))
+      .slice()
+      .sort((a, b) => {
+        const aKey = `${a.service_date || ""} ${a.arrival_time || ""}`;
+        const bKey = `${b.service_date || ""} ${b.arrival_time || ""}`;
+        return bKey.localeCompare(aKey);
+      });
+  }, [attendanceLogs]);
+
+  const formatMinutes = (minutes?: number | null) => {
+    const value = Number(minutes || 0);
+    if (!Number.isFinite(value) || value <= 0) return `0 ${t("minutesShort")}`;
+    const total = Math.round(value);
+    const hours = Math.floor(total / 60);
+    const mins = total % 60;
+    if (hours > 0 && mins > 0) return `${hours} ${t("hoursShort")} ${mins} ${t("minutesShort")}`;
+    if (hours > 0) return `${hours} ${t("hoursShort")}`;
+    return `${mins} ${t("minutesShort")}`;
+  };
+
+  const openAttendanceLogDetails = (
+    log: LibrarianAttendanceLogWithRelations,
+  ) => {
+    setViewingAttendanceLog(log);
+    setAttendanceLogDetailsOpen(true);
+  };
 
   const getIncidentTypeLabel = (type?: string) => {
     if (type === "DAMAGED") return t("incidentTypeDamaged");
@@ -253,6 +300,91 @@ export const Dashboard = () => {
     };
   }, [journalAnalytics]);
 
+  const timeManagementPieOption = useMemo(() => {
+    const tm = analytics?.time_management;
+    if (!tm) return null;
+    const scheduled = Math.max(0, Number(tm.summary.scheduled_minutes || 0));
+    const unserved = Math.max(
+      0,
+      Math.min(
+        scheduled,
+        Number(tm.summary.estimated_unserved_minutes_if_unlogged_closed || 0),
+      ),
+    );
+    const served = Math.max(0, scheduled - unserved);
+
+    return {
+      tooltip: { trigger: "item" },
+      legend: { bottom: 0 },
+      series: [
+        {
+          name: t("timeManagementTitle"),
+          type: "pie",
+          radius: ["45%", "70%"],
+          avoidLabelOverlap: true,
+          itemStyle: { borderRadius: 6, borderColor: "#fff", borderWidth: 2 },
+          label: { show: false },
+          emphasis: { label: { show: true, fontSize: 14, fontWeight: "bold" } },
+          labelLine: { show: false },
+          data: [
+            { value: served, name: t("servedTimeTitle") },
+            { value: unserved, name: t("unservedTimeTitle") },
+          ],
+        },
+      ],
+    };
+  }, [analytics, t]);
+
+  const timeManagementDailyStackOption = useMemo(() => {
+    const tm = analytics?.time_management;
+    if (!tm) return null;
+    const source = tm.by_day || [];
+    const labels = source.map((row) => row.date);
+    const unserved = source.map((row) => {
+      const scheduled = Math.max(0, Number(row.scheduled_minutes || 0));
+      const value = Math.max(
+        0,
+        Math.min(
+          scheduled,
+          Number(row.estimated_unserved_minutes_if_unlogged_closed || 0),
+        ),
+      );
+      return value;
+    });
+    const served = source.map((row, idx) => {
+      const scheduled = Math.max(0, Number(row.scheduled_minutes || 0));
+      return Math.max(0, scheduled - (unserved[idx] || 0));
+    });
+
+    return {
+      tooltip: { trigger: "axis" },
+      grid: { left: 50, right: 20, top: 20, bottom: 80 },
+      legend: { bottom: 0 },
+      xAxis: {
+        type: "category",
+        data: labels,
+        axisLabel: { rotate: 45 },
+      },
+      yAxis: { type: "value" },
+      series: [
+        {
+          name: t("servedTimeTitle"),
+          type: "bar",
+          stack: "time",
+          itemStyle: { color: "#52c41a" },
+          data: served,
+        },
+        {
+          name: t("unservedTimeTitle"),
+          type: "bar",
+          stack: "time",
+          itemStyle: { color: "#fa541c" },
+          data: unserved,
+        },
+      ],
+    };
+  }, [analytics, t]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-96">
@@ -340,11 +472,20 @@ export const Dashboard = () => {
         </Col>
       </Row>
 
-      <Card className="mt-6" title={t("dashboardPublicCatalogTitle")}>
+      <Card
+        className="mt-6"
+        color="white"
+        title={t("dashboardPublicCatalogTitle")}
+      >
         <Row gutter={[16, 16]} align="middle">
-          <Col xs={24} md={8}>
-            <div className="flex justify-center md:justify-start">
-              <QRCode value={catalogUrl} size={170} />
+          <Col xs={24} md={8} style={{ backgroundColor: "#fff", padding: 8 }}>
+            <div className="flex justify-center md:justify-center">
+              <QRCode
+                value={catalogUrl}
+                size={170}
+                bordered={false}
+                color="#000000"
+              />
             </div>
           </Col>
           <Col xs={24} md={16}>
@@ -352,10 +493,13 @@ export const Dashboard = () => {
               {t("dashboardPublicCatalogHint")}
             </Typography.Text>
             <div className="mt-3 flex gap-2 flex-wrap">
-              <Button type="primary" onClick={() => window.open(catalogUrl, "_blank")}>
+              <Button
+                type="primary"
+                onClick={() => window.open(catalogUrl, "_blank")}
+              >
                 {t("openPublicCatalog")}
               </Button>
-              <Button
+              {/* <Button
                 icon={<CopyOutlined />}
                 onClick={async () => {
                   try {
@@ -367,7 +511,7 @@ export const Dashboard = () => {
                 }}
               >
                 {t("copyPublicCatalogLink")}
-              </Button>
+              </Button> */}
             </div>
             <Typography.Text className="mt-2 block" code>
               {catalogUrl}
@@ -506,42 +650,193 @@ export const Dashboard = () => {
         </Col>
       </Row>
 
-      <Card className="mt-6" title={t("librarianPerformanceTitle")}>
+      <Card className="mt-6" title={t("timeManagementTitle")}>
+        {!analytics?.time_management ? (
+          <Typography.Text type="secondary">{t("noData")}</Typography.Text>
+        ) : (
+          <>
+            <Row gutter={[16, 16]}>
+              <Col xs={24} md={8}>
+                <Statistic
+                  title={t("scheduledServiceTimeTitle")}
+                  value={formatMinutes(
+                    analytics.time_management.summary.scheduled_minutes,
+                  )}
+                />
+              </Col>
+              <Col xs={24} md={8}>
+                <Statistic
+                  title={t("confirmedUnservedTimeTitle")}
+                  value={formatMinutes(
+                    analytics.time_management.summary.confirmed_unserved_minutes,
+                  )}
+                />
+              </Col>
+              <Col xs={24} md={8}>
+                <Statistic
+                  title={t("estimatedUnservedTimeTitle")}
+                  value={formatMinutes(
+                    analytics.time_management.summary
+                      .estimated_unserved_minutes_if_unlogged_closed,
+                  )}
+                />
+              </Col>
+              <Col xs={24} md={6}>
+                <Statistic
+                  title={t("slotLogCoverageRateTitle")}
+                  value={`${analytics.time_management.summary.data_completeness.slot_log_coverage_rate}%`}
+                />
+              </Col>
+              <Col xs={24} md={6}>
+                <Statistic
+                  title={t("startPunctualityRateTitle")}
+                  value={`${analytics.time_management.summary.start_punctuality_rate}%`}
+                />
+              </Col>
+              <Col xs={24} md={6}>
+                <Statistic
+                  title={t("avgLateStartTitle")}
+                  value={formatMinutes(
+                    analytics.time_management.summary.late_start_minutes.average,
+                  )}
+                />
+              </Col>
+              <Col xs={24} md={6}>
+                <Statistic
+                  title={t("p90LateStartTitle")}
+                  value={formatMinutes(
+                    analytics.time_management.summary.late_start_minutes.p90,
+                  )}
+                />
+              </Col>
+            </Row>
+
+            <Row gutter={[16, 16]} className="mt-4">
+              <Col xs={24} md={10}>
+                {timeManagementPieOption ? (
+                  <EChart option={timeManagementPieOption} height={300} />
+                ) : null}
+              </Col>
+              <Col xs={24} md={14}>
+                {timeManagementDailyStackOption ? (
+                  <EChart option={timeManagementDailyStackOption} height={300} />
+                ) : null}
+              </Col>
+            </Row>
+
+            <Typography.Paragraph className="mt-3 mb-0" type="secondary">
+              {t("graceMinutesTitle")}: {analytics.time_management.grace_minutes}{" "}
+              {t("minutesShort")}
+            </Typography.Paragraph>
+            <Typography.Paragraph className="mb-0" type="secondary">
+              {t("timeManagementNotBlamingNote")}
+            </Typography.Paragraph>
+            <Typography.Paragraph className="mb-0" type="secondary">
+              {t("timeManagementDefinitionConfirmed")}
+            </Typography.Paragraph>
+            <Typography.Paragraph className="mb-0" type="secondary">
+              {t("timeManagementDefinitionEstimated")}
+            </Typography.Paragraph>
+            {analytics.time_management.data_quality?.note &&
+            !analytics.time_management.data_quality.template_id ? (
+              <Typography.Paragraph className="mb-0" type="secondary">
+                {analytics.time_management.data_quality.note}
+              </Typography.Paragraph>
+            ) : null}
+
+            <div className="mt-4">
+              <Table
+                rowKey="date"
+                dataSource={analytics.time_management.by_day || []}
+                pagination={{ pageSize: 10 }}
+                columns={[
+                  { title: t("countDate"), dataIndex: "date", key: "date" },
+                  {
+                    title: t("scheduledSlotsTitle"),
+                    dataIndex: "scheduled_slots",
+                    key: "scheduled_slots",
+                  },
+                  {
+                    title: t("coverageTitle"),
+                    dataIndex: "slot_log_coverage_rate",
+                    key: "slot_log_coverage_rate",
+                    render: (value: number) => `${value}%`,
+                  },
+                  {
+                    title: t("startPunctualityRateTitle"),
+                    dataIndex: "start_punctuality_rate",
+                    key: "start_punctuality_rate",
+                    render: (value: number) => `${value}%`,
+                  },
+                  {
+                    title: t("confirmedUnservedTimeTitle"),
+                    dataIndex: "confirmed_unserved_minutes",
+                    key: "confirmed_unserved_minutes",
+                    render: (value: number) => formatMinutes(value),
+                  },
+                  {
+                    title: t("estimatedUnservedTimeTitle"),
+                    dataIndex: "estimated_unserved_minutes_if_unlogged_closed",
+                    key: "estimated_unserved_minutes_if_unlogged_closed",
+                    render: (value: number) => formatMinutes(value),
+                  },
+                ]}
+              />
+            </div>
+          </>
+        )}
+      </Card>
+
+      <Card className="mt-6" title={t("serviceEvents")}>
         <Table
-          rowKey="user_id"
-          dataSource={analytics?.librarian_performance || []}
+          rowKey="id"
+          dataSource={dashboardServiceEventsRows}
           pagination={{ pageSize: 8 }}
+          scroll={{ x: "max-content" }}
           columns={[
             {
+              title: t("countDate"),
+              dataIndex: "service_date",
+              key: "service_date",
+            },
+            {
               title: t("fullName"),
-              dataIndex: "full_name",
-              key: "full_name",
+              key: "user",
+              render: (_, record) => record.user?.full_name || "-",
             },
             {
-              title: t("issued"),
-              dataIndex: "loans_issued",
-              key: "loans_issued",
+              title: t("servingTime"),
+              key: "slot",
+              render: (_, record) =>
+                record.slot
+                  ? `${record.slot.start_time} - ${record.slot.end_time}`
+                  : "-",
             },
             {
-              title: t("returned"),
-              dataIndex: "returns_processed",
-              key: "returns_processed",
+              title: t("serviceEvents"),
+              dataIndex: "service_events",
+              key: "service_events",
+              ellipsis: true,
+              render: (value) => value || "-",
             },
             {
-              title: t("attendanceLogsTitle"),
-              dataIndex: "attendance_logs",
-              key: "attendance_logs",
+              title: t("notes"),
+              dataIndex: "notes",
+              key: "notes",
+              ellipsis: true,
+              render: (value) => value || "-",
             },
-            // {
-            //   title: t('lateArrivalsTitle'),
-            //   dataIndex: 'late_arrivals',
-            //   key: 'late_arrivals',
-            // },
             {
-              title: t("punctualityTitle"),
-              dataIndex: "punctuality_rate",
-              key: "punctuality_rate",
-              render: (value: number) => `${value}%`,
+              title: t("actions"),
+              key: "actions",
+              render: (_, record) => (
+                <Button
+                  size="small"
+                  onClick={() => openAttendanceLogDetails(record)}
+                >
+                  {t("view")}
+                </Button>
+              ),
             },
           ]}
         />
@@ -652,6 +947,48 @@ export const Dashboard = () => {
           </>
         )}
       </Card>
+
+      <Modal
+        title={t("attendanceLogDetailsTitle")}
+        open={attendanceLogDetailsOpen}
+        footer={null}
+        onCancel={() => {
+          setAttendanceLogDetailsOpen(false);
+          setViewingAttendanceLog(null);
+        }}
+      >
+        {viewingAttendanceLog ? (
+          <Space direction="vertical" style={{ width: "100%" }} size="middle">
+            <Descriptions column={1} size="small" bordered>
+              <Descriptions.Item label={t("countDate")}>
+                {viewingAttendanceLog.service_date || "-"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("fullName")}>
+                {viewingAttendanceLog.user?.full_name || "-"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("servingTime")}>
+                {viewingAttendanceLog.slot
+                  ? `${viewingAttendanceLog.slot.start_time} - ${viewingAttendanceLog.slot.end_time}`
+                  : "-"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("serviceEvents")}>
+                <Typography.Paragraph
+                  style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}
+                >
+                  {viewingAttendanceLog.service_events || "-"}
+                </Typography.Paragraph>
+              </Descriptions.Item>
+              <Descriptions.Item label={t("notes")}>
+                <Typography.Paragraph
+                  style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}
+                >
+                  {viewingAttendanceLog.notes || "-"}
+                </Typography.Paragraph>
+              </Descriptions.Item>
+            </Descriptions>
+          </Space>
+        ) : null}
+      </Modal>
     </div>
   );
 };

@@ -15,7 +15,9 @@
     "antd": "^6.3.0",
     "bcryptjs": "^3.0.3",
     "dayjs": "^1.11.19",
+    "ethiopic-js": "^1.2.5",
     "lucide-react": "^0.344.0",
+    "moment": "^2.30.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.13.0"

@@ -95,13 +95,10 @@ export interface Database {
           title: string;
           author: string | null;
           publisher: string | null;
-          published_year: string | null;
           translator: string | null;
           donor_name: string | null;
           price: number | null;
           received_by: string | null;
-          received_month: string | null;
-          received_year: string | null;
           acquisition_entries: Json[] | null;
           design_illustration: string | null;
           age_range: string | null;
@@ -115,13 +112,10 @@ export interface Database {
           title: string;
           author?: string | null;
           publisher?: string | null;
-          published_year?: string | null;
           translator?: string | null;
           donor_name?: string | null;
           price?: number | null;
           received_by?: string | null;
-          received_month?: string | null;
-          received_year?: string | null;
           acquisition_entries?: Json[] | null;
           design_illustration?: string | null;
           age_range?: string | null;
@@ -135,13 +129,10 @@ export interface Database {
           title?: string;
           author?: string | null;
           publisher?: string | null;
-          published_year?: string | null;
           translator?: string | null;
           donor_name?: string | null;
           price?: number | null;
           received_by?: string | null;
-          received_month?: string | null;
-          received_year?: string | null;
           acquisition_entries?: Json[] | null;
           design_illustration?: string | null;
           age_range?: string | null;
@@ -175,6 +166,7 @@ export interface Database {
           id: string;
           copy_label: string | null;
           copy_number: number | null;
+          published_year: string | null;
           status: CopyStatus;
           book_id: string;
           created_at: string;
@@ -183,6 +175,7 @@ export interface Database {
           id?: string;
           copy_label?: string | null;
           copy_number?: number | null;
+          published_year?: string | null;
           status?: CopyStatus;
           book_id: string;
           created_at?: string;
@@ -191,6 +184,7 @@ export interface Database {
           id?: string;
           copy_label?: string | null;
           copy_number?: number | null;
+          published_year?: string | null;
           status?: CopyStatus;
           book_id?: string;
           created_at?: string;
