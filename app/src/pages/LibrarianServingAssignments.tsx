@@ -188,7 +188,7 @@ export const LibrarianServingAssignments = () => {
       <span className="truncate font-medium">{user.full_name}</span>
       <span className="text-xs text-slate-500">
         {user.role}
-        {user.email ? ` - ${user.email}` : ""}
+        {/*{user.email ? ` - ${user.email}` : ""}*/}
       </span>
     </div>
   );
@@ -358,7 +358,7 @@ export const LibrarianServingAssignments = () => {
               className="rounded-2xl border-slate-100 shadow-sm"
               title={
                 <div className="flex flex-wrap items-center gap-2">
-                  <span>{day.label}</span>
+                <span>{day.label}</span>
                   <Badge
                     color={assignedCount === day.slots.length ? "green" : "gold"}
                     text={`${assignedCount}/${day.slots.length}`}

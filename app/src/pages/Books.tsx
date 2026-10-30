@@ -54,7 +54,7 @@ import type { Database } from "../types/database";
 import { authService } from "../services/auth.service";
 import { useAppSettings } from "../contexts/AppSettingsContext";
 
-type PrintTemplateType = "CARD" | "POCKET";
+type PrintTemplateType = "CARD" | "POCKET" | "TAG";
 type PrintScope = "CURRENT_PAGE" | "ALL_FILTERED" | "SELECTED_BOOKS";
 type PrintMode = "ALL_COPIES" | "SELECTED_COPIES";
 
@@ -141,20 +141,27 @@ const renderPocket = (item: PrintItem) => {
   `;
 };
 
+const renderTag = (item: PrintItem) => {
+  return `<div class="tag">
+      <strong>${safeText(item.book.code)}</strong>
+    </div>`
+}
+
 const buildPrintableHtml = (
   items: PrintItem[],
   templateType: PrintTemplateType,
 ) => {
-  const perPage = templateType === "CARD" ? 6 : 3;
+  const perPage = templateType === "CARD" ? 9 : templateType === "POCKET" ? 2: 125;
   const pages = chunkItems(items, perPage);
-  const pageClass = templateType === "CARD" ? "card-grid" : "pocket-grid";
-  const renderer = templateType === "CARD" ? renderCard : renderPocket;
+  const gridOrTag = templateType === "POCKET" ? "pocket-grid": "tag-grid";
+  const pageClass = templateType === "CARD" ? "card-grid" :  gridOrTag;
+  const renderer = templateType === "CARD" ? renderCard : templateType === "POCKET" ? renderPocket : renderTag;
 
   const pageHtml = pages
     .map(
       (pageItems) => `
       <section class="page">
-        <div class="grid ${pageClass}">
+        <div class="${pageClass === "tag-grid" ? "" : "grid"} ${pageClass}">
           ${pageItems.map(renderer).join("")}
         </div>
       </section>`,
@@ -168,7 +175,7 @@ const buildPrintableHtml = (
         <meta charset="utf-8" />
         <title>የመጽሐፍ ካርድ እና ፖኬት ህትመት</title>
         <style>
-          @page { size: A4 portrait; margin: 0; }
+          @page { size: A4 portrait; margin: 0;  }
           * { box-sizing: border-box; }
           body {
             margin: 0;
@@ -181,7 +188,7 @@ const buildPrintableHtml = (
             padding: 8mm;
             margin: 0 auto;
             background: #ffffff;
-            page-break-after: always;
+            page-break-after: always; 
           }
           .page:last-child { page-break-after: auto; }
           .grid {
@@ -191,14 +198,22 @@ const buildPrintableHtml = (
             gap: 6mm;
           }
           .card-grid {
-            grid-template-columns: repeat(2, 1fr);
+            grid-template-columns: repeat(3, 1fr);
             grid-template-rows: repeat(3, 1fr);
           }
           .pocket-grid {
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(2, 1fr);
             grid-template-rows: auto;
             align-content: start;
             height: auto;
+          }
+          .tag-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-template-rows: repeat(25, 1fr);
+            gap: 2mm;
+            width: 100%
+            height: 100%;
           }
           .slot {
             border: 1px solid #111827;
@@ -231,6 +246,19 @@ const buildPrintableHtml = (
           }
           .card .row strong {
             font-weight: 500;
+          }
+          .tag {
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2mm;
+            font-size: 9pt;
+            text-align: center;
+            overlfow: hidden;
+            overflow-wrap: anywhere;
+            border: 1px solid #ccc;
+            text-align: center;
           }
           .pocket {
             border-width: 0.35mm;
@@ -1590,6 +1618,9 @@ export const Books = () => {
               <Radio.Button value="POCKET">
                 {t("printTemplatePocket")}
               </Radio.Button>
+              <Radio.Button value="TAG">
+                {t("printTemplateTag")}
+              </Radio.Button>
             </Radio.Group>
           </div>
 
@@ -1633,8 +1664,8 @@ export const Books = () => {
                 style={{ width: "100%" }}
                 className="mb-2"
               />
-              <div className="mb-1 font-medium">{t("printSelectBooks")}</div>
-              <Select
+              {/* <div className="mb-1 font-medium">{t("printSelectBooks")}</div> */}
+              {/* <Select
                 mode="multiple"
                 showSearch
                 optionFilterProp="label"
@@ -1662,7 +1693,7 @@ export const Books = () => {
                 options={selectablePrintBookOptions}
                 notFoundContent={t("printCodeSearchHint")}
                 style={{ width: "100%" }}
-              />
+              /> */}
               {printMode === "SELECTED_COPIES" && (
                 <div className="mt-4">
                   <div className="mb-1 font-medium">
