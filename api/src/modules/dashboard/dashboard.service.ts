@@ -228,6 +228,32 @@ const buildLateBuckets = (values: number[]) => {
   return buckets.map(({ label, count }) => ({ label, count }));
 };
 
+const toDateInstance = (value: Date | string | null | undefined) => {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isFinite(date.getTime()) ? date : null;
+};
+
+const attendanceServedMinutesForSlot = (log: any, date: string, slot: any) => {
+  const startValue = log?.opening_time ?? log?.arrival_time;
+  const endValue = log?.leave_time;
+  const start = toDateInstance(startValue);
+  const end = toDateInstance(endValue);
+  if (!start || !end || end.getTime() <= start.getTime()) return 0;
+
+  const scheduledDuration = slotDurationMinutes(slot?.start_time, slot?.end_time);
+  if (!scheduledDuration) return 0;
+
+  const scheduledStart = new Date(`${date}T${slot.start_time}:00.000Z`);
+  const scheduledEnd = new Date(scheduledStart.getTime() + scheduledDuration * minuteMs);
+
+  const overlapStart = new Date(Math.max(start.getTime(), scheduledStart.getTime()));
+  const overlapEnd = new Date(Math.min(end.getTime(), scheduledEnd.getTime()));
+  if (overlapEnd.getTime() <= overlapStart.getTime()) return 0;
+
+  return Math.round((overlapEnd.getTime() - overlapStart.getTime()) / minuteMs);
+};
+
 const fitColumns = (worksheet: ExcelJS.Worksheet) => {
   worksheet.columns?.forEach((column) => {
     let maxLength = 10;
@@ -441,12 +467,17 @@ export class DashboardService {
     });
 
     const groupedLogs = new Map<string, any[]>();
+    const logsByDate = new Map<string, any[]>();
     attendanceLogs.forEach((log: any) => {
       if (!log.service_date || !log.slot_id) return;
       const key = `${log.service_date}|${log.slot_id}`;
       const list = groupedLogs.get(key) || [];
       list.push(log);
       groupedLogs.set(key, list);
+
+      const dateLogs = logsByDate.get(log.service_date) || [];
+      dateLogs.push(log);
+      logsByDate.set(log.service_date, dateLogs);
     });
 
     let scheduledSlotsTotal = 0;
@@ -494,7 +525,10 @@ export class DashboardService {
 
         const key = `${date}|${slot.id}`;
         const logs = groupedLogs.get(key) || [];
-        if (!logs.length) {
+        const dateLogs = logsByDate.get(date) || [];
+        const slotHasAttendance = logs.length > 0 || dateLogs.length > 0;
+
+        if (!slotHasAttendance) {
           dayRow.unlogged_slots += 1;
           unloggedSlotsTotal += 1;
           dayRow.estimated_unserved_minutes_if_unlogged_closed += duration;
@@ -509,12 +543,13 @@ export class DashboardService {
         const scheduledStart = new Date(`${date}T${slot.start_time}:00.000Z`);
         const scheduledEnd = new Date(scheduledStart.getTime() + duration * minuteMs);
 
-        const startCandidates = logs
+        const relevantLogs = logs.length ? logs : dateLogs;
+        const startCandidates = relevantLogs
           .map((log: any) => log.opening_time || log.arrival_time)
           .filter(Boolean)
           .map((value: any) => new Date(value))
           .filter((value: Date) => Number.isFinite(value.getTime()));
-        const endCandidates = logs
+        const endCandidates = relevantLogs
           .map((log: any) => log.leave_time)
           .filter(Boolean)
           .map((value: any) => new Date(value))
@@ -547,11 +582,17 @@ export class DashboardService {
           if (earlyCloseMinutes > 0) earlyCloseValues.push(earlyCloseMinutes);
         }
 
+        const actualServedMinutes = relevantLogs.reduce((total: number, log: any) => {
+          const overlap = attendanceServedMinutesForSlot(log, date, slot);
+          return total + overlap;
+        }, 0);
+        const servedWithinSchedule = Math.min(duration, actualServedMinutes);
+        const confirmedUnserved = Math.max(0, duration - servedWithinSchedule);
+
         if (lateStartMinutes != null && earlyCloseMinutes != null && lateStartMinutes + earlyCloseMinutes > duration) {
           earlyCloseMinutes = Math.max(0, duration - lateStartMinutes);
         }
 
-        const confirmedUnserved = (lateStartMinutes ?? 0) + (earlyCloseMinutes ?? 0);
         confirmedUnservedMinutesTotal += confirmedUnserved;
         dayRow.confirmed_unserved_minutes += confirmedUnserved;
         dayRow.estimated_unserved_minutes_if_unlogged_closed += confirmedUnserved;
@@ -625,6 +666,11 @@ export class DashboardService {
       ? Number((earlyCloseValues.reduce((a, b) => a + b, 0) / earlyCloseValues.length).toFixed(1))
       : 0;
 
+    const actualUnservedMinutesTotal = byDay.reduce(
+      (sum, row) => sum + Math.max(0, Number(row.estimated_unserved_minutes_if_unlogged_closed || 0)),
+      0,
+    );
+
     const startPunctualityRate = slotsWithRecordedStart
       ? clampRate((onTimeStartSlots / slotsWithRecordedStart) * 100)
       : 0;
@@ -639,6 +685,8 @@ export class DashboardService {
     const endTimeRecordRate = loggedSlotsTotal
       ? clampRate((slotsWithRecordedEnd / loggedSlotsTotal) * 100)
       : 0;
+
+    confirmedUnservedMinutesTotal = actualUnservedMinutesTotal;
 
     const timeManagement: TimeManagementAnalytics = {
       range,
@@ -656,7 +704,7 @@ export class DashboardService {
         late_start_slots: lateStartSlots,
         start_punctuality_rate: startPunctualityRate,
         confirmed_unserved_minutes: confirmedUnservedMinutesTotal,
-        estimated_unserved_minutes_if_unlogged_closed: confirmedUnservedMinutesTotal + unloggedMinutesTotal,
+        estimated_unserved_minutes_if_unlogged_closed: actualUnservedMinutesTotal,
         late_start_minutes: {
           average: lateStartAvg,
           p50: percentile(lateStartValues, 0.5),
