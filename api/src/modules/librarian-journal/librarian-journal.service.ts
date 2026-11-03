@@ -208,7 +208,7 @@ const toNonNegativeCount = (value: unknown) => {
 
 const parseHourFromTime = (value?: string | null) => {
   if (!value) return null;
-  const match = /^(\d{2}):(\d{2})$/.exec(value);
+  const match = /^(\d{2}):(\d{2})(?::\d{2})?$/.exec(value);
   if (!match) return null;
   const hour = Number(match[1]);
   if (!Number.isFinite(hour) || hour < 0 || hour > 23) return null;
