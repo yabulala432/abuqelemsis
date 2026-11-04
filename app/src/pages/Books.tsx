@@ -30,6 +30,7 @@ import {
   SearchOutlined,
   MoreOutlined,
   DownloadOutlined,
+  FilePdfOutlined,
   UploadOutlined,
   PrinterOutlined,
   MinusCircleOutlined,
@@ -44,6 +45,7 @@ import type {
   TablePaginationConfig,
 } from "antd/es/table/interface";
 import { apiService } from "../services/api.service";
+import { openCatalogPdfPreview } from "../utils/bookCatalogPdf";
 import type {
   BookCopy,
   BookWithRelations,
@@ -329,6 +331,7 @@ export const Books = () => {
   const [sortBy, setSortBy] = useState<string>("code");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [exportingMainData, setExportingMainData] = useState(false);
+  const [exportingPdfData, setExportingPdfData] = useState(false);
   const [importingMainData, setImportingMainData] = useState(false);
   const [printModalOpen, setPrintModalOpen] = useState(false);
   const [printingMaterials, setPrintingMaterials] = useState(false);
@@ -688,6 +691,41 @@ export const Books = () => {
       message.error(t("exportFailed"));
     } finally {
       setExportingMainData(false);
+    }
+  };
+
+  const handleExportPdfData = async () => {
+    const printWindow = window.open("", "_blank");
+    if (printWindow) {
+      printWindow.document.write(
+        "<!DOCTYPE html><html><head><meta charset='utf-8'><title>PDF Catalog Loading...</title><style>body{margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f8fafc;color:#334155}.card{background:#ffffff;padding:24px 32px;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);text-align:center}.spinner{width:36px;height:36px;border:3px solid #cbd5e1;border-top-color:#2563eb;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 16px}@keyframes spin{to{transform:rotate(360deg)}}</style></head><body><div class='card'><div class='spinner'></div><h3>የመጻሕፍት ካታሎግ ፒዲኤፍ እየተዘጋጀ ነው...</h3><p style='font-size:13px;color:#64748b'>እባክዎ ትንሽ ይጠብቁ (Preparing catalog data, please wait)</p></div></body></html>",
+      );
+      printWindow.document.close();
+    }
+
+    setExportingPdfData(true);
+    try {
+      const allBooks = await apiService.getBooks({
+        include_copies: "true",
+      });
+
+      if (!allBooks || !allBooks.length) {
+        if (printWindow && !printWindow.closed) printWindow.close();
+        message.warning(t("noBooksFound") || "No books found to export");
+        return;
+      }
+
+      const opened = openCatalogPdfPreview(allBooks, printWindow);
+      if (!opened && (!printWindow || printWindow.closed)) {
+        message.error(t("printPopupBlocked"));
+        return;
+      }
+      message.success(t("exportPdfStarted"));
+    } catch {
+      if (printWindow && !printWindow.closed) printWindow.close();
+      message.error(t("exportPdfFailed"));
+    } finally {
+      setExportingPdfData(false);
     }
   };
 
@@ -1214,6 +1252,14 @@ export const Books = () => {
               size="small"
             >
               <span className="hidden sm:inline">{t("exportMainData")}</span>
+            </Button>
+            <Button
+              icon={<FilePdfOutlined />}
+              onClick={handleExportPdfData}
+              loading={exportingPdfData}
+              size="small"
+            >
+              <span className="hidden sm:inline">{t("exportPdfData")}</span>
             </Button>
             {!isLibrarian && (
               <Button

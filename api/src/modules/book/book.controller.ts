@@ -31,6 +31,16 @@ export class BookController extends BaseController<Book> {
     }
   };
 
+  exportPdf = async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const html = await this.bookService.exportCatalogPdfHtml();
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      return res.send(html);
+    } catch (error) {
+      next(error);
+    }
+  };
+
   importMainData = async (req: Request, res: Response, next: NextFunction) => {
     try {
       if (!Buffer.isBuffer(req.body) || req.body.length === 0) {

@@ -26,6 +26,12 @@ router.get(
   authorize("read", "book"),
   controller.exportMainData,
 );
+router.get(
+  "/export/pdf",
+  authenticateHeader,
+  authorize("read", "book"),
+  controller.exportPdf,
+);
 router.post(
   "/import/main-data",
   authenticateHeader,

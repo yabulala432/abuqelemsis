@@ -17,7 +17,7 @@ import {
 } from "../utils/ethiopic-normalize";
 
 const EXCEL_PATH = path.resolve(
-  "/home/yeabsira/Documents/Side-Project/abuqelemsis/main_data.xlsx",
+  "C:/\Users/\yabul/\OneDrive/\Desktop/\abuqelemsis/\main_data.xlsx",
 );
 
 type ExtractedRow = {

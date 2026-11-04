@@ -1343,4 +1343,282 @@ export class BookService extends BaseService<Book> {
       buffer,
     };
   }
+
+  async exportCatalogPdfHtml(): Promise<string> {
+    const books = await Book.findAll({
+      include: [
+        {
+          association: "section",
+          attributes: ["id", "name", "sheet_index"],
+        },
+        {
+          association: "copies",
+          attributes: ["id", "copy_label", "copy_number", "status"],
+        },
+      ],
+      order: [
+        [col("section.sheet_index"), "ASC"],
+        [col("section.name"), "ASC"],
+        [codeSortSegments("Book")[0], "ASC"],
+        [codeSortSegments("Book")[1], "ASC"],
+        [col("Book.code"), "ASC"],
+        ["title", "ASC"],
+      ],
+    });
+
+    const extractCleanCodeNumber = (code?: string | null): string => {
+      if (!code) return "";
+      const trimmed = String(code).trim();
+      const match = trimmed.match(/\d+[\d.]*/);
+      return match ? match[0] : trimmed;
+    };
+
+    const getSectionIndex = (section?: any): number => {
+      if (section?.sheet_index != null && !Number.isNaN(Number(section.sheet_index))) {
+        return Number(section.sheet_index);
+      }
+      if (section?.name) {
+        const match = section.name.match(/\((\d+)\)/) || section.name.match(/(\d+)/);
+        if (match) {
+          const parsed = parseInt(match[1], 10);
+          if (!Number.isNaN(parsed)) return parsed;
+        }
+      }
+      return 9999;
+    };
+
+    const escapeHtml = (str?: any): string => {
+      if (str == null) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    };
+
+    const sectionMap = new Map<string, { section: any; books: any[] }>();
+    books.forEach((book: any) => {
+      const section = book.section || {
+        id: "unassigned",
+        name: "ያልተመደበ",
+        sheet_index: 9999,
+      };
+      const key = section.id || section.name;
+      if (!sectionMap.has(key)) {
+        sectionMap.set(key, { section, books: [] });
+      }
+      sectionMap.get(key)!.books.push(book);
+    });
+
+    const groups = Array.from(sectionMap.values()).map(({ section, books: sBooks }) => {
+      const sectionIndex = getSectionIndex(section);
+      // Sort books within section by clean code number
+      sBooks.sort((a: any, b: any) => {
+        const cleanA = extractCleanCodeNumber(a.code);
+        const cleanB = extractCleanCodeNumber(b.code);
+        const cmp = cleanA.localeCompare(cleanB, undefined, { numeric: true, sensitivity: "base" });
+        if (cmp !== 0) return cmp;
+        return (a.title || "").localeCompare(b.title || "");
+      });
+
+      const totalCopies = sBooks.reduce((sum: number, b: any) => {
+        const count = b.total_copies || (Array.isArray(b.copies) ? b.copies.length : 0) || 1;
+        return sum + count;
+      }, 0);
+
+      return {
+        section,
+        sectionIndex,
+        books: sBooks,
+        totalCopies,
+      };
+    });
+
+    // Sort sections: section 0 first, then section 1, etc.
+    groups.sort((a, b) => {
+      if (a.sectionIndex !== b.sectionIndex) {
+        return a.sectionIndex - b.sectionIndex;
+      }
+      return String(a.section?.name || "").localeCompare(String(b.section?.name || ""));
+    });
+
+    const totalBooksCount = books.length;
+    const grandTotalCopies = groups.reduce((acc, g) => acc + g.totalCopies, 0);
+
+    const sectionsHtml = groups
+      .map((group, groupIdx) => {
+        const isLast = groupIdx === groups.length - 1;
+        const rowsHtml = group.books
+          .map((book: any, idx: number) => {
+            const itemNo = idx + 1;
+            const title = escapeHtml(book.title || "-");
+            const author = (book.author || "").trim();
+            const translator = (book.translator || "").trim();
+            const authorTranslator = escapeHtml(
+              author && translator
+                ? `${author} / ${translator}`
+                : author || translator || "-",
+            );
+            const count =
+              book.total_copies || (Array.isArray(book.copies) ? book.copies.length : 0) || 1;
+            const code = escapeHtml(extractCleanCodeNumber(book.code));
+
+            return `
+              <tr>
+                <td style="width:5%;text-align:center;font-weight:600;color:#64748b;">${itemNo}</td>
+                <td style="width:44%;text-align:left;">${title}</td>
+                <td style="width:30%;text-align:left;color:#334155;">${authorTranslator}</td>
+                <td style="width:8%;text-align:center;font-weight:600;">${count}</td>
+                <td style="width:13%;text-align:center;font-family:Consolas,monospace;font-weight:700;color:#0369a1;">${code}</td>
+              </tr>
+            `;
+          })
+          .join("");
+
+        return `
+          <section class="pdf-section ${isLast ? "last-section" : ""}" id="section-${group.sectionIndex}">
+            <table class="catalog-table">
+              <thead>
+                <tr class="section-repeat-row">
+                  <th colspan="5" class="section-repeat-th">
+                    <div class="section-repeat-content">
+                      <span class="section-repeat-title">ክፍል፦ ${escapeHtml(group.section?.name || "ክፍል")}</span>
+                      <span class="section-repeat-meta">ጠቅላላ መጻሕፍት: <strong>${group.books.length}</strong> | ጠቅላላ ቅጂዎች: <strong>${group.totalCopies}</strong></span>
+                    </div>
+                  </th>
+                </tr>
+                <tr class="column-header-row">
+                  <th style="width:5%;text-align:center;">ተ.ቁ</th>
+                  <th style="width:44%;text-align:left;">የመፅሐፉ-ስም</th>
+                  <th style="width:30%;text-align:left;">ደራሲ/ተርጓሚ</th>
+                  <th style="width:8%;text-align:center;">ብዛት</th>
+                  <th style="width:13%;text-align:center;">የኮድ-ቁጥር</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml}
+              </tbody>
+              <tfoot>
+                <tr class="footer-summary-row">
+                  <td colspan="3" style="text-align:right;font-weight:bold;color:#334155;">የክፍሉ ድምር ብዛት:</td>
+                  <td style="text-align:center;font-weight:bold;color:#0f172a;">${group.totalCopies}</td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </section>
+        `;
+      })
+      .join("");
+
+    return `<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="utf-8" />
+  <title>የመጻሕፍት ዝርዝር ካታሎግ - Abuqelemsis</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 10mm 10mm 12mm 10mm;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 0; background: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Nyala", "Noto Sans Ethiopic", "Abyssinica SIL", Arial, sans-serif;
+      color: #0f172a;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    .screen-toolbar {
+      position: sticky; top: 0; z-index: 9999; background: #1e293b; color: #fff;
+      padding: 10px 20px; display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-size: 14px;
+    }
+    .btn {
+      padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 13px; font-family: inherit;
+    }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-secondary { background: #334155; color: #f1f5f9; }
+    .document-wrapper {
+      max-width: 210mm; margin: 20px auto; background: #fff;
+      padding: 12mm; box-shadow: 0 4px 20px rgba(0,0,0,0.08); min-height: 297mm;
+    }
+    .doc-header {
+      border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 18px;
+      display: flex; justify-content: space-between; align-items: flex-end;
+    }
+    .doc-header h1 { margin: 0 0 4px 0; font-size: 20px; font-weight: 800; color: #0f172a; }
+    .doc-header p { margin: 0; font-size: 13px; color: #475569; }
+    .doc-meta { text-align: right; font-size: 11px; color: #64748b; line-height: 1.4; }
+    .pdf-section { margin-bottom: 24px; page-break-after: always; break-after: page; }
+    .pdf-section.last-section { page-break-after: auto; break-after: auto; margin-bottom: 0; }
+    .section-repeat-row { page-break-inside: avoid !important; break-inside: avoid !important; }
+    .section-repeat-th {
+      background: #f1f5f9 !important; color: #0f172a !important; border: 1.5px solid #64748b !important;
+      border-bottom: 2px solid #0284c7 !important; padding: 8px 10px !important; text-align: left;
+    }
+    .section-repeat-content { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+    .section-repeat-title { font-size: 14px; font-weight: 800; color: #0f172a; letter-spacing: -0.2px; }
+    .section-repeat-meta {
+      font-size: 11px; font-weight: 600; color: #334155; background: #ffffff;
+      padding: 2px 8px; border-radius: 4px; border: 1px solid #cbd5e1;
+    }
+    .catalog-table { width: 100%; border-collapse: collapse; page-break-inside: auto; font-size: 11px; line-height: 1.35; }
+    .catalog-table thead { display: table-header-group; }
+    .catalog-table tr { page-break-inside: avoid; break-inside: avoid; }
+    .catalog-table th { background: #f8fafc; color: #1e293b; font-weight: 700; border: 1px solid #94a3b8; padding: 6px 8px; }
+    .catalog-table td { border: 1px solid #cbd5e1; padding: 5px 8px; vertical-align: middle; color: #1e293b; }
+    .catalog-table tbody tr:nth-child(even) { background-color: #f8fafc; }
+    .footer-summary-row { background: #f1f5f9; font-weight: 700; page-break-inside: avoid; break-inside: avoid; }
+    .footer-summary-row td { border-top: 2px solid #64748b; padding: 6px 8px; }
+    @media print {
+      body { background: #fff !important; }
+      .no-print, .screen-toolbar { display: none !important; }
+      .document-wrapper { max-width: 100% !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; }
+      .pdf-section { page-break-after: always !important; break-after: page !important; }
+      .pdf-section.last-section { page-break-after: auto !important; break-after: auto !important; }
+      .section-repeat-row { page-break-inside: avoid !important; break-inside: avoid !important; }
+      .section-repeat-th {
+        background: #f1f5f9 !important; border: 1.5px solid #64748b !important;
+        border-bottom: 2px solid #0284c7 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;
+      }
+      .section-repeat-title { color: #0f172a !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      .section-repeat-meta {
+        background: #ffffff !important; color: #334155 !important; border: 1px solid #cbd5e1 !important;
+        -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="screen-toolbar no-print">
+    <div><strong>የመጻሕፍት ካታሎግ ፒዲኤፍ (PDF Export)</strong> | ክፍሎች: ${groups.length} | መጻሕፍት: ${totalBooksCount} | ቅጂዎች: ${grandTotalCopies}</div>
+    <div>
+      <button class="btn btn-primary" onclick="window.print()">🖨️ አስቀምጥ እንደ ፒዲኤፍ / እትም (Save as PDF)</button>
+      <button class="btn btn-secondary" onclick="window.close()">✕ ዝጋ</button>
+    </div>
+  </div>
+  <div class="document-wrapper">
+    <header class="doc-header">
+      <div>
+        <h1>አቡቀለምሲስ ቤተ-መጻሕፍት</h1>
+        <p>የመጻሕፍት ካታሎግ ዝርዝር (በክፍል እና በኮድ ቅደም-ተከተል)</p>
+      </div>
+      <div class="doc-meta">
+        <div><strong>ጠቅላላ ክፍሎች:</strong> ${groups.length}</div>
+        <div><strong>ጠቅላላ መጻሕፍት:</strong> ${totalBooksCount} | <strong>ጠቅላላ ቅጂዎች:</strong> ${grandTotalCopies}</div>
+        <div><strong>የወጣበት ቀን:</strong> ${new Date().toLocaleDateString("en-CA")}</div>
+      </div>
+    </header>
+    ${sectionsHtml}
+  </div>
+  <script>
+    window.addEventListener('DOMContentLoaded', function () {
+      setTimeout(function () { window.focus(); window.print(); }, 350);
+    });
+  </script>
+</body>
+</html>`;
+  }
 }
